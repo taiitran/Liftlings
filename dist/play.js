@@ -45,7 +45,7 @@ const day=(n)=>{let d=new Date(db.start+'T12:00:00');d.setDate(d.getDate()+n);re
 const shortDate=d=>(d.getMonth()+1)+'.'+d.getDate(),period=w=>shortDate(day(w*7))+'-'+shortDate(day(w*7+6));
 function camp(){
 const i=db.pet,w=db.week,id=!db.logs[w+'A']?'A':!db.logs[w+'B']?'B':'',s=plan.weeks[w],xp=count()*100;
-show('<main class=camp><section class="panel stat"><div class=line><h2>'+nameAt()+'</h2><span class=bit>Lv. '+level()+'</span></div><div class=bar><i style="width:'+Math.min(100,(level()-(stage()===0?1:stage()===1?5:11))/(stage()===0?4:6)*100)+'%"></i></div><div class=line><span>'+xp+' XP</span><span>'+(stage()===2?'Final form':'Evolves at Lv. '+(stage()?11:5))+'</span></div></section><button data-act="pat" class=buddy aria-label="Pet '+nameAt()+'"><span class=beast>'+beast(i,stage())+'</span></button><section class="panel dock"><div class=line><span class=bit>Week '+(w+1)+' of 6</span><button class=link data-act=plan>View plan</button></div><div class=line><h2>'+(id?'Full body '+id:'Week cleared!')+'</h2><div class=center>'+['A','B'].map(l=>'<span class="token '+(db.logs[w+l]?'done':'')+'">'+l+'</span>').join('')+'</div></div>'+
+show('<main class=camp><section class="panel stat"><div class=line><h2>'+nameAt()+'</h2><span class=bit>Lv. '+level()+'</span></div><div class=bar><i style="width:'+(stage()===2?100:Math.min(100,(level()-(stage()===0?1:5))/(stage()===0?4:6)*100))+'%"></i></div><div class=line><span>'+xp+' XP</span><span>'+(stage()===2?'Final form':'Evolves at Lv. '+(stage()?11:5))+'</span></div></section><button data-act="pat" class=buddy aria-label="Pet '+nameAt()+'"><span class=beast>'+beast(i,stage())+'</span></button><section class="panel dock"><div class=line><span class=bit>Week '+(w+1)+' of 6</span><button class=link data-act=plan>View plan</button></div><div class=line><h2>'+(id?'Full body '+id:'Week cleared!')+'</h2><div class=center>'+['A','B'].map(l=>'<span class="token '+(db.logs[w+l]?'done':'')+'">'+l+'</span>').join('')+'</div></div>'+
 (id?'<p>'+s.sessions.find(v=>v.id===id).exercises.length+' exercises · '+s.focus+'</p><div class=actions>'+button('log:'+w+id,db.drafts[w+id]?'Resume':'Start workout','btn gold')+button('log:'+w+id+':short','Short')+'</div>':'<p>'+place[w]+' is open. Rest as long as you need.</p>'+button(w===5?'end':'next',w===5?'View journey':'Next week','btn gold wide'))+
 (w>1&&!db.logs[w+'C']?button('log:'+w+'C','Optional arms & delts','link'):'')+'</section></main><nav>'+button('play',icon('heart',20,'#e45b51')+'Play','btn')+button('guide',icon('paw',20,'#216456')+'Collection','btn')+button('journal',icon('book')+'Journal','btn')+'</nav>')}
 function render(){db.pet===null?choose():camp()}
@@ -105,7 +105,7 @@ case 'journey':journey();break;
 case 'journal':journal();break;
 case 'record':record(id);break;
 case 'edit':{let x=db.logs[id].sets[arg];dialog('Edit set','<h3>'+esc(x.name)+'</h3><label>Weight in lb<input id=load type=number min=0 step=any value="'+esc(x.lb)+'"></label><label>Reps<input id=reps type=number min=1 value="'+esc(x.rep)+'"></label>'+button('update:'+id+':'+arg,'Save changes','btn wide gold'));break}
-case 'update':{let lb=$('#load').value,rep=$('#reps').value;if(!lb||!Number.isFinite(+lb)||+lb<0||!Number.isInteger(+rep)||+rep<=0)return notice('Check pounds and reps.');Object.assign(db.logs[id].sets[arg],{lb,rep});save();record(id);break}
+case 'update':{let lb=$('#load').value.trim(),rep=$('#reps').value.trim();if(!lb||!Number.isFinite(+lb)||+lb<0||!rep||!Number.isInteger(+rep)||+rep<=0)return notice('Check pounds and reps.');Object.assign(db.logs[id].sets[arg],{lb,rep});save();record(id);break}
 case 'play':play();break;
 case 'flip':flip(i);break;
 case 'plan':planView();break;
@@ -133,5 +133,5 @@ case 'export':{let link=document.createElement('a');link.download='liftlings-his
 const shortDateISO=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const allEntries=()=>[...(db.past||[]),db].flatMap(p=>Object.values(p.logs));
 document.addEventListener('click',ev=>{let b=ev.target.closest('[data-act]');if(!b||b.disabled)return;if(!b.dataset.act.startsWith('sound'))chime([460]);perform(b.dataset.act)});
-window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){db=JSON.parse(e.newValue);pop.close();cur=null;render();notice('Updated from another tab.')}});
+window.addEventListener('storage',e=>{if(e.key!==key||!e.newValue)return;let incoming;try{incoming=JSON.parse(e.newValue)}catch{return notice('Ignored unreadable update from another tab.')}if(!incoming||typeof incoming!=='object'||!incoming.logs||typeof incoming.logs!=='object')return;let activeDraft=cur&&db.drafts[cur]?db.drafts[cur]:null;db=incoming;db.drafts??={};if(activeDraft){db.drafts[cur]=activeDraft;notice('Updated from another tab. Active draft kept.');return}pop.close();cur=null;render();notice('Updated from another tab.')});
 render();

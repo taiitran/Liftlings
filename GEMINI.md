@@ -35,8 +35,8 @@ Liftlings is a mobile-first, interactive pixel-art creature-collecting RPG & coz
 ## 4. Creatures & Gameplay Loop
 - **Starter Lines:** Leaf (`Mossby -> Mossbell -> Grovecrest`), Fire (`Cinder -> Flintuff -> Solram`), Water (`Ripplet -> Tideroll -> Oceara`). Evolutions at Lv. 5 and Lv. 11.
 - **Wild Liftlings & Party:** Each Region has original recruitable wild Liftlings. Players build a **4-slot Party** and can switch their **Lead Partner** (walks behind the Trainer in the overworld and cheers in the Training Hall).
-- **Workout Loop:** Workout A clears the island trail (story/NPC encounter); Workout B unlocks that week's Dojo Challenge to earn the Badge. Optional Workout C unlocks bonus cosmetics/spars without locking badges or evolutions.
-- **Rest-Day Trials:** Original 3-action cooperative/tactical turn-based spars (`Strike`, `Guard`, `Encourage`) earning Hearts, Journal Stickers, and Camp Decorations.
+- **Workout Loop:** Workout A clears the island trail (story/Rival Koa encounter & wild Liftling route); Workout B unlocks that week's Dojo Master battle to earn the Badge. Optional Workout C unlocks bonus spars/cosmetics without locking badges or evolutions.
+- **Turn-Based Monster Combat & Move Bench:** Follow `docs/CREATURES.md` — 6-type effectiveness chart (`Leaf`/`Fire`/`Water`/`Stone`/`Gale`/`Glow`) with STAB, 6 scaled stats (`HP`/`ATK`/`DEF`/`SP.ATK`/`SP.DEF`/`SPD`), signature passive Abilities, 4-move active movesets, level-up move learning prompts, and a Move Bench at Grove Camp to freely add, remove, or swap unlocked moves. Rest-day Arena spars earn Hearts, Move Manuals, Stickers, and Cosmetics (never workout XP).
 
 ## 5. Phased Roadmap
 Work in small, reviewable phases. Do not skip ahead or push/deploy without explicit permission:
