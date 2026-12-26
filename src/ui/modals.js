@@ -1,0 +1,218 @@
+import { getSmartSwaps, findExerciseById, findExerciseByName } from '../data/exerciseDb.js';
+import { FRONTIER_WORKOUTS } from '../data/frontier.js';
+import { REGION_THEMES } from '../data/plans/cartridge.js';
+import { PREMADE_REGIONS, getAllRegions } from '../data/plans/index.js';
+import { getRegionClears, frontierKey, periodLabel, dayOffset, totalSets, getCount } from '../state/selectors.js';
+import { button, esc, kin } from './kit.js';
+
+const PREMADE_IDS = new Set(PREMADE_REGIONS.map(r => r.id));
+
+export function renderRegionsModal(db) {
+  const regions = getAllRegions(db.customRegions);
+  return `
+    <p>Switch active Regions anytime. Your levels, pet, stamps, and progress in every Region stay safely saved.</p>
+    ${regions.map(r => {
+      const isActive = r.id === db.activeRegionId;
+      const isCustom = !PREMADE_IDS.has(r.id);
+      const saved = isActive ? { logs: db.logs, week: db.week } : db.regionProgress?.[r.id];
+      const clearedWeeks = saved ? getRegionClears({ logs: saved.logs || {} }, r) : 0;
+      const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
+      return `
+        <section class="card ${isActive ? 'active-card' : ''}">
+          <div class="line wrap">
+            <div>
+              <h3>${esc(r.regionName)}</h3>
+              <p>${esc(r.tagline)}</p>
+            </div>
+            <span class="pill" style="background:${theme.chip};color:${theme.ink};border-color:${theme.accent}">${esc(theme.label)}</span>
+          </div>
+          <div class="meta-row">
+            <span class="pill">${r.weeks.length} weeks</span>
+            <span class="pill">${esc(r.weeklyGoal.join('/'))} core</span>
+            <span class="pill">${clearedWeeks}/${r.weeks.length} badges</span>
+            ${isCustom ? '<span class="pill accent">Custom</span>' : ''}
+          </div>
+          <div class="region-actions" style="margin-top:10px">
+            ${isActive
+              ? button('plan', 'Active · View plan', 'btn gold sm')
+              : button(`switchregion:${r.id}`, 'Switch here', 'btn gold sm')}
+            ${button(`bdup:${r.id}`, 'Duplicate', 'btn sm')}
+            ${isCustom ? button(`bedit:${r.id}`, 'Edit', 'btn sm') : ''}
+            ${isCustom ? button(`bdel:${r.id}`, 'Delete', 'btn sm danger') : ''}
+          </div>
+        </section>
+      `;
+    }).join('')}
+    ${button('builder', '+ Build Custom Region', 'btn gold wide')}
+    ${button('home', 'Back to camp', 'btn wide')}
+  `;
+}
+
+export function renderFrontierModal(db, mode = 'full') {
+  const isShort = mode === 'short';
+  const stampCount = (db.frontierStamps || []).length;
+  return `
+    <p>Quick scouting expeditions off the ferry dock. Every session grants <strong>+100 XP / +1 Level</strong> and a Frontier Stamp without touching your active Region week.</p>
+    <div class="line card">
+      <span><strong>Frontier Stamps earned</strong></span>
+      <span class="bit">${stampCount}</span>
+    </div>
+    <div class="actions modes">
+      ${button('fmode:full', 'Full', `btn ${!isShort ? 'gold' : ''}`)}
+      ${button('fmode:short', 'Short (3 lifts · 1 set)', `btn ${isShort ? 'gold' : ''}`)}
+    </div>
+    ${FRONTIER_WORKOUTS.map(f => {
+      const fkey = frontierKey(f.id);
+      const hasDraft = !!db.drafts?.[fkey];
+      const theme = REGION_THEMES[f.theme] || REGION_THEMES.verdant;
+      const doneCount = (db.frontierLogs || []).filter(l => l.frontierId === f.id).length;
+      const liftCount = isShort ? Math.min(3, f.exercises.length) : f.exercises.length;
+      return `
+        <section class="card">
+          <div class="line wrap">
+            <h3>${esc(f.title)}</h3>
+            <span class="pill" style="background:${theme.chip};color:${theme.ink};border-color:${theme.accent}">${esc(f.stamp)}</span>
+          </div>
+          <p>${esc(f.summary)}</p>
+          <div class="meta-row">
+            <span class="pill">${liftCount} lifts · ${isShort ? '1 set each' : 'full sets'}</span>
+            ${doneCount ? `<span class="pill match">Stamped ×${doneCount}</span>` : ''}
+          </div>
+          ${button(`fstart:${f.id}:${isShort ? 'short' : 'full'}`, hasDraft ? 'Resume expedition' : `Start ${isShort ? 'Short' : 'Full'}`, 'btn gold sm wide')}
+        </section>
+      `;
+    }).join('')}
+    ${button('home', 'Back to camp', 'btn wide')}
+  `;
+}
+
+export function renderSwapModal(exercise, currentName, query = '') {
+  const source = findExerciseById(exercise?.id) || findExerciseByName(currentName) || exercise;
+  const matches = getSmartSwaps(source, { query, limit: 16 });
+  return `
+    ${exercise?.swapOrNote ? `<p>${esc(exercise.swapOrNote)}</p>` : ''}
+    <label>Search exercise library
+      <input id="swap-search" maxlength="60" placeholder="Search name, muscle, or equipment..." value="${esc(query)}">
+    </label>
+    <div class="swap-list" id="swap-results">
+      ${matches.length ? matches.map(m => `
+        <button type="button" class="swap-item ${m.isTagMatch ? 'suggested' : ''}" data-act="pickswap:${esc(m.id)}">
+          <div class="line">
+            <b>${esc(m.name)}</b>
+            ${m.isTagMatch ? '<span class="pill match">Smart match</span>' : `<span class="pill">${esc(m.equipment)}</span>`}
+          </div>
+          <div class="meta-row">
+            <span class="pill">${esc(m.primaryMuscle)}</span>
+            <span class="pill">${esc(m.pattern)}</span>
+            <span class="pill">${esc(m.equipment)}</span>
+          </div>
+        </button>
+      `).join('') : '<p class="small-note">No library matches. Enter a custom name below.</p>'}
+    </div>
+    <label>Or type a custom exercise name
+      <input id="change" maxlength="65" value="${esc(currentName)}">
+    </label>
+    <p class="small-note">Existing logged sets keep their original names.</p>
+    ${button('name:' + (exercise?._idx ?? 0), 'Use custom name', 'btn gold wide')}
+    ${button('default:' + (exercise?._idx ?? 0), 'Use original', 'btn wide')}
+  `;
+}
+
+export function renderJournalModal(db, region, restoreState = null) {
+  const visits = getCount(db);
+  const fLogs = db.frontierLogs || [];
+  const fStamps = db.frontierStamps || [];
+
+  let restoreSection = `
+    <div class="card">
+      <h3>Backup & Restore</h3>
+      <p>Saved in this browser only. Download a copy before clearing site data.</p>
+      ${button('export', 'Download backup JSON', 'btn wide')}
+      <label style="margin-top:12px">Restore from backup JSON file
+        <input type="file" id="restore-file" accept=".json,application/json" aria-label="Choose backup JSON file to restore">
+      </label>
+      <details>
+        <summary>Or paste backup JSON</summary>
+        <textarea id="restore-paste" placeholder='{"schemaVersion":2,"logs":{...}}'></textarea>
+        ${button('restoreparse', 'Validate pasted JSON', 'btn sm wide')}
+      </details>
+    </div>
+  `;
+
+  if (restoreState?.errors?.length) {
+    restoreSection += `
+      <section class="card err-card" role="alert">
+        <h3>${restoreState.duplicate ? 'Duplicate backup skipped' : 'Backup rejected'}</h3>
+        <p>${restoreState.errors.map(e => esc(e)).join('<br>')}</p>
+        <p class="small-note">Your current save was not changed.</p>
+        ${button('restoreclear', 'Dismiss', 'btn sm')}
+      </section>
+    `;
+  } else if (restoreState?.pending && restoreState?.summary) {
+    const s = restoreState.summary;
+    const petName = s.pet != null ? kin[s.pet][0][0] : 'No starter yet';
+    restoreSection += `
+      <section class="card ok-card">
+        <h3>Preview backup before restoring</h3>
+        <div class="meta-row">
+          <span class="pill match">Valid v${esc(s.schemaVersion)}</span>
+          <span class="pill">Pet: ${esc(petName)}</span>
+          <span class="pill">Lv. ${s.level}</span>
+          <span class="pill">${s.visits} visits</span>
+          <span class="pill">♥ ${s.hearts}</span>
+        </div>
+        <p class="small-note">${s.regionVisits} Region visits · ${s.frontierVisits} Frontier visits · ${s.pastCycles} past cycle(s) · ${s.customRegions} custom Region(s)${s.latestVisit ? ` · Latest: ${new Date(s.latestVisit).toLocaleDateString()}` : ''}</p>
+        ${button('export', 'Download current save first', 'btn sm wide')}
+        <label class="checkline">
+          <input type="checkbox" id="restore-confirm" ${restoreState.confirmed ? 'checked' : ''}>
+          <span>I understand this replaces my current browser save.</span>
+        </label>
+        <div class="actions wrap">
+          ${button('restoreapply', 'Confirm Restore', `btn gold ${restoreState.confirmed ? '' : ''}`)}
+          ${button('restoreclear', 'Cancel', 'btn')}
+        </div>
+      </section>
+    `;
+  }
+
+  return `
+    <div class="line card wrap">
+      <span><strong>${visits}</strong> visits</span>
+      <span><strong>${visits * 100}</strong> XP</span>
+      <span>♥ ${db.hearts}</span>
+      <span>${fStamps.length} stamps</span>
+    </div>
+    ${restoreSection}
+    ${fLogs.length ? `
+      <section class="card">
+        <h3>Wild Frontier Expeditions (${fLogs.length})</h3>
+        ${fLogs.slice().reverse().slice(0, 12).map((fl, revIdx) => {
+          const idx = fLogs.length - 1 - revIdx;
+          return `<div class="line lift">
+            <span>${esc(fl.title)} · ${esc(fl.stamp)}</span>
+            ${button(`frecord:${idx}`, `${fl.short ? 'Short' : 'Full'} · ${totalSets(fl)} ${totalSets(fl) === 1 ? 'set' : 'sets'}`, 'link')}
+          </div>`;
+        }).join('')}
+      </section>
+    ` : ''}
+    <h3>${esc(region.regionName)}</h3>
+    ${region.weeks.map((t, w) => `
+      <section class="card">
+        <h3>${periodLabel(db.start, w)} · ${dayOffset(db.start, w * 7).getFullYear()}</h3>
+        ${t.sessions.map(s => {
+          const id = w + s.id;
+          const v = db.logs[id];
+          return `<div class="line lift">
+            <span>${esc(s.id)} · ${esc(s.name)}</span>
+            ${v ? button(`record:${id}`, `${v.short ? 'Short' : 'Full'} · ${totalSets(v)} ${totalSets(v) === 1 ? 'set' : 'sets'}`, 'link')
+              : db.drafts[id] ? button(`log:${id}`, 'Resume', 'link')
+              : `<span>${s.optional ? 'Optional' : 'Not logged'}</span>`}
+          </div>`;
+        }).join('')}
+        <label>${esc(t.reflection)}
+          <input data-ref="${w}" value="${esc(db.refs[w])}" maxlength="180">
+        </label>
+      </section>
+    `).join('')}
+  `;
+}

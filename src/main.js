@@ -1,0 +1,973 @@
+import './styles/main.css';
+import { getAllRegions, getRegionById } from './data/plans/index.js';
+import { REGION_THEMES, validateCartridge } from './data/plans/cartridge.js';
+import { findExerciseById, findExerciseByName, searchExercises, getSmartSwaps } from './data/exerciseDb.js';
+import { SAVE_KEY, validateSaveBackup, isValidISODate } from './state/schema.js';
+import {
+  isFrontierKey,
+  frontierKey,
+  getActiveRegion,
+  getCount,
+  getLevel,
+  getStage,
+  getSession,
+  isShortAllowed,
+  getLifts,
+  totalSets,
+  isWeekCleared,
+  getClears,
+  isRegionComplete,
+  getLastSet,
+  dayOffset,
+  periodLabel,
+  getNextRecoveryDate,
+  parseSessionKey
+} from './state/selectors.js';
+import { createStore } from './state/store.js';
+import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
+import {
+  createBuilderDraft,
+  buildCartridgeFromDraft,
+  addBuilderSession,
+  addExerciseToBuilderSession,
+  renderBuilderHTML
+} from './ui/builder.js';
+import {
+  renderRegionsModal,
+  renderFrontierModal,
+  renderSwapModal,
+  renderJournalModal
+} from './ui/modals.js';
+
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const pop = $('#pop');
+
+const store = createStore(globalThis.localStorage);
+let pick = 1;
+let tm = null;
+let ac = null;
+let game = null;
+let cur = null;
+let swapIdx = null;
+let swapQuery = '';
+let frontierMode = 'full';
+let restoreState = null;
+let builderDraft = null;
+
+const db = () => store.getDb();
+const region = () => getActiveRegion(db());
+const count = () => getCount(db());
+const level = () => getLevel(db());
+const stage = () => getStage(db());
+const cleared = w => isWeekCleared(db(), w, region());
+const clears = () => getClears(db(), region());
+const petName = (i = db().pet, s = stage()) => nameAt(i, s);
+
+function notice(t) {
+  let n = pop.open ? $('#status') : $('#toast');
+  if (!n) n = $('#toast');
+  if (!n) return;
+  n.textContent = t;
+  clearTimeout(tm);
+  tm = setTimeout(() => { n.textContent = ''; }, 2900);
+}
+
+function chime(seq = [620]) {
+  ac = playChime(ac, db().sound, seq);
+}
+
+function header() {
+  const s = db();
+  return '<header><div class="logo outline">'
+    + svg('<path stroke="#152433" stroke-width="3" paint-order="stroke" fill="#ffd244" d="M1 10h2V6h2V4h4v6h6V4h4v2h2v4h2v4h-2v4h-2v2h-4v-6H9v6H5v-2H3v-4H1Z"/><path fill="#fff3a7" d="M5 5h2v11H5zm11 0h2v11h-2zM9 10h6v1H9z"/>', 49)
+    + 'Liftlings</div><div class="tools">'
+    + tool('sound', s.sound ? 'Mute sounds' : 'Turn on sounds', s.sound ? 'sound' : 'mute')
+    + tool('help', 'How to play', 'help')
+    + '</div></header>';
+}
+
+function show(html) {
+  app.innerHTML = header() + html + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
+  window.scrollTo(0, 0);
+}
+
+function dialog(title, content) {
+  pop.innerHTML = '<div class="line top"><h2 id="dt">' + esc(title) + '</h2>' + tool('close', 'Close', 'cross') + '</div>'
+    + content + '<div id="status" role="status"></div>';
+  pop.setAttribute('aria-labelledby', 'dt');
+  if (!pop.open) pop.showModal();
+  pop.scrollTop = 0;
+}
+
+function choose() {
+  show(
+    '<main class="landing">'
+    + '<div class="hero"><h1><span class="spark"></span>Choose your starter<span class="spark"></span></h1><p>Every workout helps your partner grow.</p></div>'
+    + '<div class="choices" aria-label="Starter creatures">'
+    + kin.map(([names], i) =>
+      '<button type="button" class="choice ' + (pick === i ? 'active' : '') + '" data-act="pick:' + i + '" aria-pressed="' + (pick === i) + '">'
+      + marker + '<span class="beast">' + beast(i) + '</span><span class="nametag">' + elem(i) + names[0] + '</span></button>'
+    ).join('')
+    + '</div>'
+    + '<section class="speech panel line" aria-live="polite"><div><div class="row"><h2>' + kin[pick][0][0]
+    + '</h2><span class="typebadge" style="color:' + kin[pick][3] + ';border-color:currentColor;background:' + kin[pick][4] + '">'
+    + elem(pick) + kin[pick][1] + '</span></div><p>' + kin[pick][2] + '</p></div>'
+    + button('adopt', icon('paw') + 'Choose ' + kin[pick][0][0], 'btn gold')
+    + '</section></main>'
+  );
+}
+
+function camp() {
+  const s = db();
+  const r = region();
+  const i = s.pet;
+  const w = Math.max(0, Math.min(r.weeks.length - 1, s.week));
+  if (w !== s.week) s.week = w;
+  const weekData = r.weeks[w];
+  const coreIds = r.weeklyGoal.filter(sid => weekData.sessions.some(x => x.id === sid));
+  const required = coreIds.length ? coreIds : weekData.sessions.filter(x => !x.optional).map(x => x.id);
+  const nextCore = required.find(sid => !s.logs[w + sid]) || '';
+  const optionalPending = weekData.sessions.filter(x => x.optional && !s.logs[w + x.id]);
+  const badge = r.badges[w];
+  const xp = count() * 100;
+  const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
+  const nextSession = nextCore ? weekData.sessions.find(v => v.id === nextCore) : null;
+  const isLastWeek = w === r.weeks.length - 1;
+  const progressWidth = stage() === 2 ? 100 : Math.min(100, (level() - (stage() === 0 ? 1 : 5)) / (stage() === 0 ? 4 : 6) * 100);
+
+  show(
+    '<main class="camp">'
+    + '<section class="panel stat"><div class="line"><h2>' + esc(petName()) + '</h2><span class="bit">Lv. ' + level() + '</span></div>'
+    + '<div class="bar"><i style="width:' + progressWidth + '%"></i></div>'
+    + '<div class="line"><span>' + xp + ' XP</span><span>' + (stage() === 2 ? 'Final form' : 'Evolves at Lv. ' + (stage() ? 11 : 5)) + '</span></div></section>'
+    + '<button type="button" data-act="pat" class="buddy" aria-label="Pet ' + esc(petName()) + '"><span class="beast">' + beast(i, stage()) + '</span></button>'
+    + '<section class="panel dock">'
+    + '<div class="line wrap"><button type="button" class="region-pill" style="background:' + theme.chip + ';color:' + theme.ink + ';border-color:' + theme.accent + '" data-act="regions">' + esc(r.regionName) + ' ▾</button>'
+    + '<button type="button" class="link" data-act="plan">View plan</button></div>'
+    + '<div class="line"><span class="bit">Week ' + (w + 1) + ' of ' + r.weeks.length + '</span>'
+    + '<div class="center">' + required.map(l => '<span class="token ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</div></div>'
+    + '<h2>' + (nextSession ? esc(nextSession.name) + ' ' + esc(nextCore) : 'Week cleared!') + '</h2>'
+    + (nextSession
+      ? '<p>' + nextSession.exercises.length + ' exercises · ' + esc(weekData.focus) + '</p>'
+        + '<div class="actions">' + button('log:' + w + nextCore, s.drafts[w + nextCore] ? 'Resume' : 'Start workout', 'btn gold')
+        + (isShortAllowed(s, w + nextCore, r) ? button('log:' + w + nextCore + ':short', 'Short') : '') + '</div>'
+      : '<p>' + esc(badge?.island || r.regionName) + ' is open. Rest as long as you need.</p>'
+        + button(isLastWeek ? 'end' : 'next', isLastWeek ? 'View journey' : 'Next week', 'btn gold wide'))
+    + (optionalPending.length ? '<div class="actions wrap">' + optionalPending.map(op => button('log:' + w + op.id, 'Optional: ' + op.name, 'link')).join('') + '</div>' : '')
+    + '</section></main>'
+    + '<nav>'
+    + button('play', icon('heart', 20, '#e45b51') + 'Play', 'btn')
+    + button('frontier', icon('compass', 20, '#1f648a') + 'Frontier', 'btn')
+    + button('guide', icon('paw', 20, '#216456') + 'Guide', 'btn')
+    + button('journal', icon('book') + 'Journal', 'btn')
+    + '</nav>'
+  );
+}
+
+function render() {
+  db().pet === null ? choose() : camp();
+}
+
+function guide() {
+  const stages = stage();
+  const unlocked = clears();
+  const s = db();
+  dialog(
+    'Field guide',
+    '<p>Your partner changes at levels 5 and 11. Every pair of core workouts brings a new friend to camp.</p>'
+    + kin.map(([names, type], i) =>
+      '<h3>' + type + ' family</h3><div class="trio">'
+      + names.map((n, j) => {
+        const got = i === s.pet ? stages >= j : unlocked > j * 2 + (i === (s.pet + 1) % 3 ? 0 : 1);
+        return '<div class="tile ' + (got ? '' : 'locked') + '">' + beast(i, j) + '<span>'
+          + (got ? n : i === s.pet ? 'Lv. ' + [1, 5, 11][j] : 'Habitat ' + (j * 2 + (i === (s.pet + 1) % 3 ? 1 : 2)))
+          + '</span></div>';
+      }).join('')
+      + '</div>'
+    ).join('')
+    + '<p>With ' + unlocked + ' of 6 habitats open, you’ve met ' + (1 + stages + unlocked) + ' of 9 forms.</p>'
+    + button('journey', 'Explore habitats', 'btn wide gold')
+  );
+}
+
+function journey() {
+  const r = region();
+  const s = db();
+  dialog(
+    r.regionName + ' trail',
+    r.weeks.map((wk, i) => {
+      const b = r.badges[i];
+      const earned = cleared(i);
+      const countUp = r.weeks.slice(0, i + 1).filter((_, j) => cleared(j)).length;
+      const habitatIdx = Math.min(2, Math.floor((countUp - 1) / 2));
+      return '<div class="line card"><div><h3>' + esc(b?.island || `Week ${i + 1}`) + '</h3>'
+        + '<p>Week ' + (i + 1) + ' · ' + esc(b?.name || 'Badge') + ' · ' + periodLabel(s.start, i) + '</p></div>'
+        + (earned ? beast((s.pet + 1 + i % 2) % 3, Math.max(0, habitatIdx)) : '<strong>Find ' + esc(r.weeklyGoal.join('+')) + '</strong>')
+        + '</div>';
+    }).join('')
+    + button('regions', 'Switch Regions', 'btn wide')
+    + button('guide', 'Collection', 'btn wide')
+  );
+}
+
+function planView(w = db().week) {
+  const s = db();
+  const r = region();
+  const safeW = Math.max(0, Math.min(r.weeks.length - 1, w));
+  const t = r.weeks[safeW];
+  dialog(
+    'Workout plan',
+    '<div class="line wrap"><span class="pill accent">' + esc(r.regionName) + '</span>' + button('regions', 'Regions', 'link') + '</div>'
+    + '<p>' + dayOffset(s.start, 0).getFullYear() + ' · Starts ' + dayOffset(s.start, 0).toLocaleDateString() + '</p>'
+    + '<div class="weeks">' + r.weeks.map((_, i) => button('week:' + i, periodLabel(s.start, i), 'chip ' + (safeW === i ? 'selected' : ''))).join('') + '</div>'
+    + '<h3>Week ' + (safeW + 1) + ' of ' + r.weeks.length + '</h3><p>' + esc(t.effort) + '</p>'
+    + t.sessions.map(sess => {
+      const id = safeW + sess.id;
+      const done = s.logs[id];
+      const open = safeW === s.week && !done;
+      return '<section class="card"><h3>' + esc(sess.id) + '. ' + esc(sess.name) + (sess.optional ? ' (optional)' : '') + '</h3>'
+        + sess.exercises.map(e => '<div class="line lift"><span>' + esc(e.name) + '</span><b>' + e.sets + ' × ' + e.repRange.join('–') + '</b></div>').join('')
+        + (done ? button('record:' + id, 'View visit', 'link')
+          : open ? '<div class="actions">' + button('log:' + id, s.drafts[id] ? 'Resume' : 'Full workout', 'btn gold')
+            + (isShortAllowed(s, id, r) ? button('log:' + id + ':short', 'Short') : '') + '</div>'
+          : '')
+        + '</section>';
+    }).join('')
+    + '<p>Days are flexible. Leave a full rest day between sessions. No catch-up sets.</p>'
+    + button('dates', 'Change start date', 'btn wide')
+  );
+}
+
+function explain() {
+  const s = db();
+  dialog(
+    'How to play',
+    '<div class="trio">' + [0, 1, 2].map(j => '<div class="tile">' + beast(s.pet ?? pick, j) + '<span>Lv. ' + [1, 5, 11][j] + '</span></div>').join('') + '</div>'
+    + '<h3>Train together</h3><p>Choose a partner. Finish a workout for 100 XP and a level. Pick Short for one set of the first three core lifts. Both versions count equally.</p>'
+    + '<h3>Regions & Wild Frontier</h3><p>Each workout program is a playable Region. Switch Regions anytime or run a quick Wild Frontier expedition without losing progress or XP. You can even build your own Region!</p>'
+    + '<h3>Rest and play</h3><p>Take a full rest day between gym visits. Play Meadow match for hearts anytime. Time away never takes away levels.</p>'
+    + '<p>Your visits and partner are saved in this browser. Download a backup JSON from the Journal before clearing site data.</p>'
+    + button('close', 'Got it', 'btn wide gold')
+  );
+}
+
+function workout(id, short) {
+  const s = db();
+  const r = region();
+  const sess = getSession(s, id, r);
+  if (!sess) return;
+  if (!isFrontierKey(id)) {
+    const parsed = parseSessionKey(id);
+    if (!parsed || s.logs[id] || parsed.weekIndex !== s.week) return;
+  }
+  if (!s.drafts[id]) {
+    s.drafts[id] = { sets: {}, short: !!short, notes: '', enjoy: '', names: {}, rest: 0 };
+  }
+  if (short) s.drafts[id].short = true;
+  cur = id;
+  store.save();
+  logger();
+}
+
+function logger() {
+  const s = db();
+  const r = region();
+  const d = s.drafts[cur];
+  const sess = getSession(s, cur, r);
+  if (!d || !sess) return;
+  const isFrontier = isFrontierKey(cur);
+  const parsed = parseSessionKey(cur);
+  const w = !isFrontier && parsed ? r.weeks[parsed.weekIndex] : null;
+  const unit = r.weightUnit || 'lb';
+  const lifts = getLifts(s, cur, d.short, r);
+  const effort = isFrontier
+    ? 'Frontier expedition! Leave 2–4 clean reps in reserve. Grants +100 XP and a Frontier Stamp.'
+    : w.effort;
+  const warmup = isFrontier
+    ? 'Warm up 5–10 minutes with light practice sets. Log 0 for bodyweight movements.'
+    : w.warmup;
+
+  let html = '<div class="line"><span class="bit">'
+    + (isFrontier ? 'Wild Frontier · ' + esc(sess.stamp) : 'Week ' + w.week + ' / ' + esc(parsed.sessionId))
+    + '</span>' + button('home', 'Save & leave', 'link') + '</div>'
+    + '<h2>' + esc(sess.name) + '</h2><p>' + esc(effort) + '</p>'
+    + '<details><summary>Warm-up & logging</summary><p>' + esc(warmup)
+    + ' Log ' + esc(unit) + ' per dumbbell or machine. Use 0 for bodyweight. Skip painful lifts.</p></details>';
+
+  if (isShortAllowed(s, cur, r)) {
+    html += '<div class="actions modes">' + ['Full', 'Short'].map((x, k) => button('mode:' + k, x, 'btn ' + (!!k === d.short ? 'gold' : ''))).join('') + '</div>';
+  }
+
+  html += lifts.map((e, i) => {
+    const name = d.names[i] || e.name;
+    const prev = getLastSet(s, cur, name);
+    let h = '<section class="card" id="ex' + i + '"><div class="line"><h3>' + esc(name) + '</h3>' + button('swap:' + i, 'Swap', 'link') + '</div>'
+      + '<p>' + e.sets + ' × ' + e.repRange.join('–') + ' reps' + (prev ? ' · Last week: ' + esc(prev.lb) + ' ' + esc(unit) + ' × ' + esc(prev.rep) : '') + '</p>';
+    for (let j = 0; j < e.sets; j++) {
+      const k = i + '.' + j;
+      const x = d.sets[k] || {};
+      h += '<div class="setrow"><span>Set ' + (1 + j) + '</span>'
+        + '<label>' + esc(unit) + '<input data-code="' + k + '" data-f="lb" aria-label="' + esc(name) + ' set ' + (j + 1) + ' ' + esc(unit) + '" inputmode="decimal" type="number" min="0" step="any" value="' + esc(x.lb) + '" ' + (x.done ? 'disabled' : '') + '></label>'
+        + '<label>Reps<input data-code="' + k + '" data-f="rep" aria-label="' + esc(name) + ' set ' + (j + 1) + ' reps" inputmode="numeric" type="number" min="1" value="' + esc(x.rep) + '" ' + (x.done ? 'disabled' : '') + '></label>'
+        + button('set:' + k, x.done ? 'Edit' : 'Log set', 'btn ' + (x.done ? 'mint' : 'gold'))
+        + '</div>';
+    }
+    return h + '</section>';
+  }).join('');
+
+  dialog(
+    isFrontier ? 'Frontier Training' : 'Training',
+    html + '<p>' + totalSets(d) + ' working sets saved. Switching modes keeps your logged sets.</p>'
+    + '<label>Next time<input id="notes" maxlength="200" placeholder="A lift to keep or change" value="' + esc(d.notes) + '"></label>'
+    + '<div class="line">Enjoyed it? <select id="feel"><option value="">Optional</option>'
+    + ['Yes', 'So-so', 'No'].map(n => '<option ' + (n === d.enjoy ? 'selected' : '') + '>' + n + '</option>').join('')
+    + '</select></div>'
+    + '<div class="foot"><div id="clock"></div>' + button('finish', 'Finish workout', 'btn gold wide') + '</div>'
+  );
+  clock();
+}
+
+function logSet(k) {
+  const s = db();
+  const r = region();
+  const d = s.drafts[cur];
+  if (!d) return;
+  const x = d.sets[k];
+  const i = +k.split('.')[0];
+  const sess = getSession(s, cur, r);
+  const name = d.names[i] || sess.exercises[i].name;
+  const scroll = pop.scrollTop;
+  if (x?.done) {
+    x.done = false;
+    d.rest = 0;
+  } else {
+    const lbVal = x?.lb == null ? '' : String(x.lb).trim();
+    const repVal = x?.rep == null ? '' : String(x.rep).trim();
+    if (!x || !lbVal || !Number.isFinite(+lbVal) || +lbVal < 0 || !repVal || !Number.isInteger(+repVal) || +repVal < 1) {
+      return notice(`Enter ${r.weightUnit || 'lb'} (0 for bodyweight) and whole reps.`);
+    }
+    x.lb = lbVal;
+    x.rep = repVal;
+    x.name = name;
+    x.done = true;
+    d.rest = Date.now() + (i < 3 ? 120000 : 60000);
+    chime([590, 790]);
+  }
+  store.save();
+  logger();
+  pop.scrollTop = scroll;
+}
+
+function clock() {
+  const c = $('#clock');
+  if (!c || !cur) return;
+  const n = Math.ceil(((db().drafts[cur]?.rest || 0) - Date.now()) / 1000);
+  if (n < 1) { c.innerHTML = ''; return; }
+  if (!$('#seconds')) c.innerHTML = '<div class="line"><span id="seconds"></span>' + button('rest', 'Skip timer', 'link') + '</div>';
+  $('#seconds').textContent = 'Rest ' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+}
+setInterval(clock, 500);
+
+function completeWorkout(id) {
+  const s = db();
+  const r = region();
+  const oldStage = stage();
+  const result = store.finishWorkout(id);
+  if (!result) return;
+  cur = null;
+  camp();
+  chime([440, 555, 660, 880]);
+
+  if (result.kind === 'frontier') {
+    const nSets = totalSets(result.record);
+    dialog(
+      stage() > oldStage ? 'Evolution!' : 'Stamp Earned!',
+      '<div class="celebrate">' + beast(db().pet, stage())
+      + '<h2>' + esc(petName()) + ' • Lv. ' + level() + '</h2>'
+      + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
+      + '<div class="card ok-card"><h3>' + esc(result.frontier.stamp) + ' stamped!</h3>'
+      + '<p>' + esc(result.frontier.title) + ' expedition complete. Your active Region week stayed untouched.</p></div>'
+      + button('home', 'Back to camp', 'btn wide gold')
+    );
+    return;
+  }
+
+  const parsed = parseSessionKey(id);
+  const wIdx = parsed?.weekIndex ?? 0;
+  const badge = r.badges[wIdx];
+  const gained = !db().past?.length && cleared(wIdx) && !r.weeks[wIdx]?.sessions.find(x => x.id === parsed.sessionId)?.optional;
+  const n = Math.max(0, clears() - 1);
+  const nSets = totalSets(result.record);
+  dialog(
+    stage() > oldStage ? 'Evolution!' : 'Level up!',
+    '<div class="celebrate">' + beast(db().pet, stage())
+    + '<h2>' + esc(petName()) + ' • Lv. ' + level() + '</h2>'
+    + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
+    + (gained
+      ? '<div class="line card">' + beast((db().pet + 1 + n % 2) % 3, Math.min(2, Math.floor(n / 2)))
+        + '<div><h3>' + esc(badge?.name || badge?.island || 'Badge earned!') + '</h3>'
+        + '<p>' + esc(petName((db().pet + 1 + n % 2) % 3, Math.min(2, Math.floor(n / 2)))) + ' joined your collection!</p></div></div>'
+      : '')
+    + '<p>Enjoy the rest day. Your partner will be here when you get back.</p>'
+    + button('home', 'Back to camp', 'btn wide gold')
+  );
+}
+
+function showJournal() {
+  dialog('Training journal', renderJournalModal(db(), region(), restoreState));
+}
+
+function showRecord(id) {
+  const s = db();
+  const r = region();
+  const v = s.logs[id];
+  if (!v) return;
+  const parsed = parseSessionKey(id);
+  dialog(
+    'Workout ' + (parsed?.sessionId || id),
+    '<p>Week ' + ((parsed?.weekIndex ?? 0) + 1) + ' · ' + new Date(v.time).toLocaleDateString() + ' · ' + (v.short ? 'Short' : 'Full') + '</p>'
+    + Object.entries(v.sets).map(([code, x]) =>
+      '<div class="line card"><div>' + esc(x.name) + '<p>Set ' + (+code.split('.')[1] + 1) + '</p></div><b>'
+      + esc(x.lb) + ' ' + esc(r.weightUnit) + ' × ' + esc(x.rep) + '</b>' + button('edit:' + id + ':' + code, 'Edit', 'link') + '</div>'
+    ).join('')
+    + '<p>Enjoyed it? ' + esc(v.enjoy || 'Not rated') + '</p><p>Next time: ' + esc(v.notes || '—') + '</p>'
+    + button('journal', 'Journal', 'btn wide')
+  );
+}
+
+function showFrontierRecord(idx) {
+  const fl = db().frontierLogs?.[idx];
+  if (!fl) return;
+  dialog(
+    fl.title + ' Expedition',
+    '<p>' + esc(fl.stamp) + ' · ' + new Date(fl.time).toLocaleDateString() + ' · ' + (fl.short ? 'Short' : 'Full') + '</p>'
+    + Object.entries(fl.sets).map(([code, x]) =>
+      '<div class="line card"><div>' + esc(x.name) + '<p>Set ' + (+code.split('.')[1] + 1) + '</p></div><b>'
+      + esc(x.lb) + ' lb × ' + esc(x.rep) + '</b></div>'
+    ).join('')
+    + '<p>Enjoyed it? ' + esc(fl.enjoy || 'Not rated') + '</p><p>Next time: ' + esc(fl.notes || '—') + '</p>'
+    + button('journal', 'Journal', 'btn wide')
+  );
+}
+
+function play() {
+  const a = [0, 1, 2, 3, 0, 1, 2, 3];
+  for (let i = 7; i; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  game = { a, face: [], pairs: [], moves: 0, won: false };
+  board();
+}
+
+function board() {
+  const g = game;
+  dialog(
+    'Meadow match',
+    '<p>Find four pairs to earn a heart. Play even on rest days. Hearts are for fun and don’t change XP.</p>'
+    + '<div class="line bit"><span>' + g.moves + ' guesses</span><span style="color:#a22f48">♥ ' + db().hearts + '</span></div>'
+    + '<div class="board">' + g.a.map((x, i) => {
+      const revealed = g.pairs.includes(x) || g.face.includes(i);
+      return '<button type="button" aria-label="' + (revealed ? (x === 3 ? 'Heart' : kin[x][0][0]) : 'Tile ' + (i + 1)) + '" class="tilecard px ' + (revealed ? 'turned' : '') + '" data-act="flip:' + i + '" ' + (revealed ? 'disabled' : '') + '>'
+        + (revealed ? (x === 3 ? icon('heart', 39, '#eb5461') : beast(x)) : '?') + '</button>';
+    }).join('') + '</div>'
+    + (g.won ? '<h3>All matched! +1 heart</h3>' + button('play', 'Play again', 'btn wide gold') : '')
+    + button('home', 'Back to camp', 'btn wide')
+  );
+}
+
+function flip(n) {
+  const g = game;
+  if (!g || g.pairs.includes(g.a[n]) || g.face.includes(n) || g.face.length === 2) return;
+  g.face.push(n);
+  if (g.face.length === 2) {
+    g.moves++;
+    if (g.a[n] === g.a[g.face[0]]) {
+      g.pairs.push(g.a[n]);
+      g.face = [];
+      chime([780, 990]);
+      if (g.pairs.length === 4 && !g.won) {
+        g.won = true;
+        db().hearts++;
+        store.save();
+      }
+    } else {
+      setTimeout(() => {
+        if (game === g && pop.open && $('.board')) {
+          g.face = [];
+          board();
+        }
+      }, 800);
+    }
+  }
+  board();
+}
+
+function downloadJSON(filename, data) {
+  const link = document.createElement('a');
+  link.download = filename;
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+}
+
+function showRegions() {
+  dialog('Regions', renderRegionsModal(db()));
+}
+
+function showFrontier() {
+  dialog('Wild Frontier', renderFrontierModal(db(), frontierMode));
+}
+
+function showBuilder(source = null) {
+  if (source !== undefined && source !== null) builderDraft = createBuilderDraft(source);
+  else if (!builderDraft) builderDraft = createBuilderDraft(null);
+  dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(db().customRegions)));
+}
+
+function updateSwapResultsOnly() {
+  const box = $('#swap-results');
+  if (!box || swapIdx == null || !cur) return;
+  const s = db();
+  const sess = getSession(s, cur, region());
+  const ex = sess?.exercises[swapIdx];
+  const currentName = s.drafts[cur]?.names?.[swapIdx] || ex?.name || '';
+  const source = findExerciseById(ex?.id) || findExerciseByName(currentName) || ex;
+  const matches = getSmartSwaps(source, { query: swapQuery, limit: 16 });
+  box.innerHTML = matches.length ? matches.map(m => `
+    <button type="button" class="swap-item ${m.isTagMatch ? 'suggested' : ''}" data-act="pickswap:${esc(m.id)}">
+      <div class="line">
+        <b>${esc(m.name)}</b>
+        ${m.isTagMatch ? '<span class="pill match">Smart match</span>' : `<span class="pill">${esc(m.equipment)}</span>`}
+      </div>
+      <div class="meta-row">
+        <span class="pill">${esc(m.primaryMuscle)}</span>
+        <span class="pill">${esc(m.pattern)}</span>
+        <span class="pill">${esc(m.equipment)}</span>
+      </div>
+    </button>
+  `).join('') : '<p class="small-note">No library matches. Enter a custom name below.</p>';
+}
+
+function updateBuilderResultsOnly() {
+  const box = $('#b-results');
+  if (!box || !builderDraft) return;
+  const results = searchExercises({
+    query: builderDraft.query,
+    pattern: builderDraft.pattern,
+    equipment: builderDraft.equipment
+  }).slice(0, 14);
+  box.innerHTML = results.length ? results.map(ex => `
+    <button type="button" class="swap-item" data-act="baddex:${esc(ex.id)}">
+      <div class="line"><b>${esc(ex.name)}</b><span class="pill">+ Add</span></div>
+      <div class="meta-row">
+        <span class="pill">${esc(ex.pattern)}</span>
+        <span class="pill">${esc(ex.equipment)}</span>
+        <span class="pill">${esc(ex.primaryMuscle)}</span>
+      </div>
+    </button>
+  `).join('') : '<p class="small-note">No matching exercises. Try clearing filters or add a custom lift below.</p>';
+}
+
+function handleRestoreText(rawText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    restoreState = { pending: null, errors: ['File is not valid JSON.'], duplicate: false, summary: null, confirmed: false };
+    showJournal();
+    return;
+  }
+  const res = validateSaveBackup(parsed, db());
+  if (!res.ok) {
+    restoreState = { pending: null, errors: res.errors, duplicate: res.duplicate, summary: res.summary, confirmed: false };
+  } else {
+    restoreState = { pending: res.save, errors: [], duplicate: false, summary: res.summary, confirmed: false };
+  }
+  showJournal();
+}
+
+function startWorkoutWithRestCheck(id, modeArg) {
+  const s = db();
+  if (!isFrontierKey(id) && s.logs[id]) return;
+  const nextDate = getNextRecoveryDate(s);
+  if (nextDate && Date.now() < +nextDate && !s.drafts[id]) {
+    const startAct = isFrontierKey(id)
+      ? 'fbacklog:' + id.slice('frontier:'.length) + ':' + (modeArg || 'full')
+      : 'backlog:' + id + ':' + (modeArg || 'full');
+    dialog(
+      'Recovery day',
+      '<p>Leave a full rest day between sessions. Your next suggested visit is ' + nextDate.toLocaleDateString() + '. Your level is safe.</p>'
+      + button('play', 'Play Meadow match', 'btn wide gold')
+      + button(startAct, 'Log a visit I already did', 'link')
+    );
+    return;
+  }
+  workout(id, modeArg === 'short');
+}
+
+function perform(a) {
+  const parts = a.split(':');
+  const cmd = parts[0];
+  const id = parts[1];
+  const arg = parts[2];
+  const i = +id;
+  const s = db();
+  const r = region();
+  const d = cur ? s.drafts[cur] : null;
+
+  switch (cmd) {
+    case 'pick': pick = i; choose(); chime([523, 659, 784].slice(0, 1 + i)); break;
+    case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
+    case 'help': explain(); break;
+    case 'adopt': if (s.pet !== null) break; s.pet = pick; store.save(); chime([392, 494, 587, 784]); camp(); break;
+    case 'close': pop.close(); break;
+    case 'home': pop.close(); cur = null; game = null; restoreState = null; render(); break;
+    case 'pat': $('.buddy')?.animate?.([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 360 }); notice(petName() + ' ♥'); chime([650, 820]); break;
+    case 'guide': guide(); break;
+    case 'journey': journey(); break;
+    case 'regions': showRegions(); break;
+    case 'switchregion': {
+      const res = store.switchRegion(id);
+      if (res.ok) {
+        cur = null;
+        notice('Switched to ' + res.region.regionName);
+        pop.close();
+        render();
+      }
+      break;
+    }
+    case 'frontier': showFrontier(); break;
+    case 'fmode': frontierMode = id === 'short' ? 'short' : 'full'; showFrontier(); break;
+    case 'fstart': startWorkoutWithRestCheck(frontierKey(id), arg || frontierMode); break;
+    case 'fbacklog': workout(frontierKey(id), arg === 'short'); break;
+    case 'frecord': showFrontierRecord(i); break;
+    case 'journal': restoreState = null; showJournal(); break;
+    case 'record': showRecord(id); break;
+    case 'edit': {
+      const x = s.logs[id]?.sets?.[arg];
+      if (!x) break;
+      dialog(
+        'Edit set',
+        '<h3>' + esc(x.name) + '</h3>'
+        + '<label>Weight in ' + esc(r.weightUnit) + '<input id="load" type="number" min="0" step="any" value="' + esc(x.lb) + '"></label>'
+        + '<label>Reps<input id="reps" type="number" min="1" value="' + esc(x.rep) + '"></label>'
+        + button('update:' + id + ':' + arg, 'Save changes', 'btn wide gold')
+      );
+      break;
+    }
+    case 'update': {
+      const lb = $('#load').value.trim();
+      const rep = $('#reps').value.trim();
+      if (!lb || !Number.isFinite(+lb) || +lb < 0 || !rep || !Number.isInteger(+rep) || +rep <= 0) {
+        return notice(`Check ${r.weightUnit === 'kg' ? 'kilograms' : 'pounds'} and reps.`);
+      }
+      Object.assign(s.logs[id].sets[arg], { lb, rep });
+      store.save();
+      showRecord(id);
+      break;
+    }
+    case 'play': play(); break;
+    case 'flip': flip(i); break;
+    case 'plan': planView(); break;
+    case 'week': planView(i); break;
+    case 'dates':
+      dialog(
+        'Schedule',
+        '<p>Choose the first day of this Region. This moves weekly labels, not your workout history.</p>'
+        + '<input type="date" id="start" min="2000-01-01" max="2099-12-31" value="' + esc(s.start) + '">'
+        + button('calendar', 'Set start date', 'btn wide gold')
+      );
+      break;
+    case 'calendar': {
+      const val = $('#start').value;
+      if (!val || !isValidISODate(val)) return notice('Choose a valid start date.');
+      s.start = val;
+      store.save();
+      planView();
+      break;
+    }
+    case 'next': {
+      const lastW = r.weeks.length - 1;
+      if (cleared(s.week) && s.week < lastW) {
+        const pendingOpt = r.weeks[s.week].sessions.some(x => x.optional && !s.logs[s.week + x.id]);
+        if (pendingOpt) {
+          dialog(
+            'Move on?',
+            '<p>Bonus sessions are optional. Moving on closes them for this week. No friend or evolution requires them.</p>'
+            + button('advance', 'Start next week', 'btn gold wide')
+            + button('home', 'Stay here', 'btn wide')
+          );
+        } else {
+          perform('advance');
+        }
+      }
+      break;
+    }
+    case 'advance':
+      if (cleared(s.week) && s.week < r.weeks.length - 1) {
+        s.week++;
+        store.save();
+        perform('home');
+      }
+      break;
+    case 'end':
+      dialog(
+        'Region cleared!',
+        '<div class="celebrate">' + beast(s.pet, stage()) + '</div>'
+        + '<h3>' + count() + ' visits with ' + esc(petName()) + '</h3>'
+        + '<p>Keep all your visits and start another cycle of ' + esc(r.regionName) + ', or switch to a new Region. Your partner keeps every level.</p>'
+        + button('new', 'Start another cycle', 'btn gold wide')
+        + button('regions', 'Choose another Region', 'btn wide')
+        + button('guide', 'Field guide', 'btn wide')
+      );
+      break;
+    case 'new':
+      if (isRegionComplete(s, r)) {
+        store.startNewCycle();
+        perform('home');
+      }
+      break;
+    case 'log': startWorkoutWithRestCheck(id, arg || 'full'); break;
+    case 'backlog': workout(id, arg === 'short'); break;
+    case 'mode': if (d) { d.short = !!i; store.save(); logger(); } break;
+    case 'set': logSet(id); break;
+    case 'rest': if (d) { d.rest = 0; store.save(); clock(); } break;
+    case 'swap': {
+      const sess = getSession(s, cur, r);
+      const ex = sess?.exercises[i];
+      if (!ex || !d) break;
+      swapIdx = i;
+      swapQuery = '';
+      dialog('Change lift', renderSwapModal({ ...ex, _idx: i }, d.names[i] || ex.name, ''));
+      break;
+    }
+    case 'pickswap': {
+      if (swapIdx == null || !d) break;
+      const ex = findExerciseById(id);
+      if (!ex) break;
+      d.names[swapIdx] = ex.name;
+      store.save();
+      notice('Swapped to ' + ex.name);
+      logger();
+      break;
+    }
+    case 'default': if (d) { delete d.names[i]; store.save(); logger(); } break;
+    case 'name': {
+      const v = $('#change')?.value.trim();
+      if (!v) return notice('Enter an exercise.');
+      if (d) { d.names[i] = v; store.save(); logger(); }
+      break;
+    }
+    case 'finish':
+      if (!d || !totalSets(d)) return notice('Log at least one working set to finish.');
+      {
+        const n = totalSets(d);
+        dialog(
+          'Finish this visit?',
+          '<p>' + n + ' ' + (n === 1 ? 'set' : 'sets') + ' logged. Unlogged sets will be skipped. A short visit earns the same level.</p>'
+          + button('complete:' + cur, 'Finish & level up', 'btn gold wide')
+          + button('resume', 'Back to workout', 'btn wide')
+        );
+      }
+      break;
+    case 'resume': logger(); break;
+    case 'complete': completeWorkout(parts.slice(1).join(':')); break;
+    case 'export': downloadJSON('liftlings-history.json', s); break;
+    case 'restoreparse': {
+      const text = $('#restore-paste')?.value || '';
+      if (!text.trim()) return notice('Paste backup JSON first.');
+      handleRestoreText(text);
+      break;
+    }
+    case 'restoreclear': restoreState = null; showJournal(); break;
+    case 'restoreapply': {
+      if (!restoreState?.pending) break;
+      if (!$('#restore-confirm')?.checked) return notice('Check the confirmation box before restoring.');
+      store.replaceDb(restoreState.pending);
+      restoreState = null;
+      cur = null;
+      notice('Backup restored safely!');
+      render();
+      showJournal();
+      break;
+    }
+    case 'builder': builderDraft = createBuilderDraft(null); showBuilder(null); break;
+    case 'bdup': {
+      const src = getRegionById(id, s.customRegions);
+      builderDraft = createBuilderDraft(src);
+      dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      break;
+    }
+    case 'bedit': {
+      const src = (s.customRegions || []).find(c => c.id === id);
+      if (!src) break;
+      builderDraft = createBuilderDraft(src);
+      dialog('Edit Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      break;
+    }
+    case 'bdel': {
+      store.deleteCustomRegion(id);
+      notice('Custom Region removed.');
+      showRegions();
+      render();
+      break;
+    }
+    case 'bclone': {
+      const cloneId = $('#b-clone')?.value;
+      const src = getRegionById(cloneId, s.customRegions);
+      builderDraft = createBuilderDraft(src);
+      dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      break;
+    }
+    case 'bsel': if (builderDraft) { builderDraft.activeSessionIdx = i; dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions))); } break;
+    case 'baddsession': if (builderDraft) { addBuilderSession(builderDraft); dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions))); } break;
+    case 'bremsession':
+      if (builderDraft && builderDraft.sessions.length > 1) {
+        builderDraft.sessions.splice(i, 1);
+        builderDraft.activeSessionIdx = Math.max(0, Math.min(builderDraft.sessions.length - 1, builderDraft.activeSessionIdx));
+        dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      }
+      break;
+    case 'baddex':
+      if (builderDraft && addExerciseToBuilderSession(builderDraft, id)) {
+        dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+        notice('Added exercise!');
+      }
+      break;
+    case 'baddcustom': {
+      if (!builderDraft) break;
+      const name = ($('#b-custom')?.value || builderDraft.customLift || '').trim();
+      if (!name) return notice('Enter a lift name.');
+      addExerciseToBuilderSession(builderDraft, name);
+      builderDraft.customLift = '';
+      dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      break;
+    }
+    case 'bmove': {
+      if (!builderDraft) break;
+      const list = builderDraft.sessions[builderDraft.activeSessionIdx]?.exercises;
+      const delta = Number(arg);
+      const target = i + delta;
+      if (list && target >= 0 && target < list.length) {
+        [list[i], list[target]] = [list[target], list[i]];
+        dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      }
+      break;
+    }
+    case 'bremex': {
+      if (!builderDraft) break;
+      builderDraft.sessions[builderDraft.activeSessionIdx]?.exercises.splice(i, 1);
+      dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      break;
+    }
+    case 'bsave': {
+      if (!builderDraft) break;
+      const built = buildCartridgeFromDraft(builderDraft);
+      if (!built.ok) return notice(built.errors[0]);
+      const saved = store.saveCustomRegion(built.cartridge);
+      if (!saved.ok) return notice(saved.errors[0]);
+      builderDraft = null;
+      notice('Saved "' + saved.cartridge.regionName + '"!');
+      showRegions();
+      break;
+    }
+    case 'bexport': {
+      if (!builderDraft) break;
+      const built = buildCartridgeFromDraft(builderDraft);
+      if (!built.ok) return notice(built.errors[0]);
+      downloadJSON(built.cartridge.id + '.json', built.cartridge);
+      notice('Exported cartridge JSON.');
+      break;
+    }
+  }
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  const v = t.value;
+  const k = t.dataset?.code;
+  const s = db();
+  if (k && cur && s.drafts[cur]) {
+    const x = s.drafts[cur].sets[k] ??= {};
+    x[t.dataset.f] = v;
+    store.save();
+    return;
+  }
+  if (t.id === 'notes' && cur && s.drafts[cur]) { s.drafts[cur].notes = v; store.save(); return; }
+  if (t.id === 'feel' && cur && s.drafts[cur]) { s.drafts[cur].enjoy = v; store.save(); return; }
+  if (t.dataset?.ref != null) { s.refs[t.dataset.ref] = v; store.save(); return; }
+  if (t.id === 'swap-search') { swapQuery = v; updateSwapResultsOnly(); return; }
+  if (t.id === 'restore-confirm' && restoreState) { restoreState.confirmed = !!t.checked; return; }
+
+  if (!builderDraft) return;
+  if (t.id === 'b-name') builderDraft.regionName = v;
+  else if (t.id === 'b-weeks') builderDraft.weekCount = v;
+  else if (t.id === 'b-unit') builderDraft.weightUnit = v;
+  else if (t.id === 'b-theme') builderDraft.theme = v;
+  else if (t.id === 'b-sname') { const sess = builderDraft.sessions[builderDraft.activeSessionIdx]; if (sess) sess.name = v; }
+  else if (t.id === 'b-sopt') { const sess = builderDraft.sessions[builderDraft.activeSessionIdx]; if (sess) sess.optional = !!t.checked; }
+  else if (t.id === 'b-search') { builderDraft.query = v; updateBuilderResultsOnly(); }
+  else if (t.id === 'b-pat') { builderDraft.pattern = v; updateBuilderResultsOnly(); }
+  else if (t.id === 'b-eq') { builderDraft.equipment = v; updateBuilderResultsOnly(); }
+  else if (t.id === 'b-custom') builderDraft.customLift = v;
+  else if (t.dataset?.bex != null) {
+    const ex = builderDraft.sessions[builderDraft.activeSessionIdx]?.exercises?.[+t.dataset.bex];
+    if (ex) {
+      if (t.dataset.bf === 'sets') ex.sets = Number(v);
+      else if (t.dataset.bf === 'r0') ex.repRange[0] = Number(v);
+      else if (t.dataset.bf === 'r1') ex.repRange[1] = Number(v);
+    }
+  }
+});
+
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'restore-file' && t.files?.[0]) {
+    const text = await t.files[0].text();
+    handleRestoreText(text);
+    return;
+  }
+  if (t.id === 'b-import-file' && t.files?.[0] && builderDraft) {
+    const text = await t.files[0].text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      builderDraft.importError = 'File is not valid JSON.';
+      dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(db().customRegions)));
+      return;
+    }
+    const res = validateCartridge(parsed);
+    if (!res.ok) {
+      builderDraft.importError = res.errors.join(' ');
+      dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(db().customRegions)));
+      return;
+    }
+    const saved = store.saveCustomRegion(res.cartridge);
+    builderDraft = null;
+    notice('Imported "' + saved.cartridge.regionName + '"!');
+    showRegions();
+  }
+});
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  if (!b.dataset.act.startsWith('sound')) chime([460]);
+  perform(b.dataset.act);
+});
+
+window.addEventListener('storage', e => {
+  if (e.key !== SAVE_KEY || !e.newValue) return;
+  const res = store.applyExternalStorage(e.newValue, cur);
+  if (!res.ok) return notice('Ignored unreadable update from another tab.');
+  if (res.preservedDraft) return notice('Updated from another tab. Active draft kept.');
+  pop.close();
+  cur = null;
+  render();
+  notice('Updated from another tab.');
+});
+
+render();

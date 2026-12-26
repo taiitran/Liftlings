@@ -1,6 +1,11 @@
-const plan={
+{
+  "schemaVersion": 1,
   "id": "back-to-bodybuilding-v1",
   "title": "Back to Bodybuilding",
+  "regionName": "The Verdant Archipelago",
+  "kind": "region",
+  "theme": "verdant",
+  "tagline": "Full Body A/B (+ optional C) · 6 weeks",
   "weightUnit": "lb",
   "defaultStart": "2026-12-28",
   "weeklyGoal": [
@@ -15,6 +20,50 @@ const plan={
     "exerciseCount": 3,
     "setsPerExercise": 1
   },
+  "badges": [
+    {
+      "week": 1,
+      "id": "dewdrop",
+      "name": "Dewdrop Badge",
+      "island": "Daisy Lake",
+      "master": "Master Lin"
+    },
+    {
+      "week": 2,
+      "id": "briar",
+      "name": "Briar Badge",
+      "island": "Bramble Pass",
+      "master": "Master Rowan"
+    },
+    {
+      "week": 3,
+      "id": "sunburst",
+      "name": "Sunburst Badge",
+      "island": "Sunpool",
+      "master": "Master Sol"
+    },
+    {
+      "week": 4,
+      "id": "orchard",
+      "name": "Orchard Badge",
+      "island": "Stonefruit Hill",
+      "master": "Master Bould"
+    },
+    {
+      "week": 5,
+      "id": "canopy",
+      "name": "Canopy Badge",
+      "island": "Cloudberry Wood",
+      "master": "Master Fern"
+    },
+    {
+      "week": 6,
+      "id": "starlight",
+      "name": "Starlight Badge",
+      "island": "Starlit Shore",
+      "master": "Champion Mira"
+    }
+  ],
   "weeks": [
     {
       "week": 1,
@@ -1120,4 +1169,4 @@ const plan={
       "after": "Next month, keep A and B if they fit. Repeat your favorite version and replace one lift you no longer enjoy."
     }
   ]
-};
+}
