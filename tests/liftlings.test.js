@@ -5,7 +5,7 @@ import { exercises, PATTERNS, EQUIPMENT, findExerciseById, getSmartSwaps, search
 import { PREMADE_REGIONS, DEFAULT_REGION_ID, getRegionById } from '../src/data/plans/index.js';
 import { validateCartridge } from '../src/data/plans/cartridge.js';
 import { FRONTIER_WORKOUTS } from '../src/data/frontier.js';
-import { SAVE_KEY, SAVE_SCHEMA_VERSION, migrateSave, validateSaveBackup } from '../src/state/schema.js';
+import { SAVE_KEY, SAVE_SCHEMA_VERSION, migrateSave, validateSaveBackup, sanitizeTrainerName } from '../src/state/schema.js';
 import { createStore } from '../src/state/store.js';
 import {
   frontierKey,
@@ -16,8 +16,21 @@ import {
   getLifts,
   getClears,
   isWeekCleared,
-  totalSets
+  totalSets,
+  getBadgeRecord,
+  getTotalBadges,
+  getTrainerRank,
+  hasStoryBeat
 } from '../src/state/selectors.js';
+import {
+  createGroveCampMap,
+  createIslandMap,
+  canMoveTo,
+  findPath,
+  findApproachPath,
+  getNearbyInteractable
+} from '../src/world/maps.js';
+import { getStoryBeat, storyBeatKey } from '../src/data/story.js';
 import {
   createBuilderDraft,
   addBuilderSession,
@@ -89,7 +102,7 @@ test('Smart swap prioritizes matching swapTags and supports search & custom fall
   assert.ok(bwSearch.some(e => e.id === 'glute-bridge'));
 });
 
-test('Legacy liftlings.v1 save migrates cleanly to schemaVersion 2 without data loss', () => {
+test('Legacy liftlings.v1 save migrates cleanly to schemaVersion 3 without data loss', () => {
   const legacy = {
     pet: 1,
     sound: true,
@@ -340,4 +353,176 @@ test('Multi-tab storage event rejects bad JSON and preserves active draft', () =
   assert.equal(ok.preservedDraft, true);
   assert.equal(store.getDb().hearts, 7);
   assert.equal(store.getDb().drafts['0A'].sets['0.0'].lb, '45');
+});
+
+test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills cleared badges', () => {
+  const custom = buildCartridgeFromDraft(Object.assign(createBuilderDraft(null), { regionName: 'Sky Dock', weekCount: 2 }));
+  assert.equal(custom.ok, true);
+  const v2 = {
+    schemaVersion: 2,
+    pet: 2,
+    sound: false,
+    week: 1,
+    start: '2026-12-28',
+    hearts: 4,
+    activeRegionId: 'back-to-bodybuilding-v1',
+    logs: {
+      '0A': { sets: { '0.0': { lb: '30', rep: '10', done: true, name: 'Incline machine press' } }, short: false, time: 1700000000100 },
+      '0B': { sets: { '0.0': { lb: '40', rep: '10', done: true, name: 'Close-grip lat pulldown' } }, short: true, time: 1700000000200 }
+    },
+    drafts: {
+      '1A': { sets: { '0.0': { lb: '35', rep: '9', done: true, name: 'Leg press' } }, short: false, notes: 'keep', enjoy: '', names: {}, rest: 0 }
+    },
+    frontierStamps: [{ id: 's1', frontierId: 'frontier-push', title: 'Push', stamp: 'Forge Stamp', time: 1700000000300 }],
+    frontierLogs: [{ id: 's1', frontierId: 'frontier-push', title: 'Push', stamp: 'Forge Stamp', sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Flat machine chest press' } }, time: 1700000000300 }],
+    customRegions: [custom.cartridge],
+    regionProgress: {},
+    past: []
+  };
+  const migrated = migrateSave(v2);
+  assert.equal(migrated.schemaVersion, 3);
+  assert.equal(migrated.trainerName, 'Trainer');
+  assert.equal(migrated.activeMap, 'grove-camp');
+  assert.deepEqual(migrated.seenStoryBeats, {});
+  assert.equal(migrated.overworldPos['grove-camp'].x, 7);
+  assert.equal(migrated.customRegions.length, 1);
+  assert.equal(migrated.frontierStamps.length, 1);
+  assert.equal(migrated.drafts['1A'].sets['0.0'].lb, '35');
+  assert.equal(getBadgeRecord(migrated, 'back-to-bodybuilding-v1', 'dewdrop')?.tier, 'bronze');
+  assert.equal(getTotalBadges(migrated), 1);
+
+  const check = validateSaveBackup(v2, migrateSave({ logs: {} }));
+  assert.equal(check.ok, true);
+  assert.equal(check.save.schemaVersion, 3);
+  assert.equal(check.summary.totalBadges, 1);
+});
+
+test('Overworld tile collision, BFS pathfinding, map transitions, and NPC interaction triggers', () => {
+  const camp = createGroveCampMap();
+  assert.equal(canMoveTo(camp, camp.spawn.x, camp.spawn.y), true);
+  assert.equal(canMoveTo(camp, 0, 0), false, 'Border tree must be solid');
+  assert.equal(canMoveTo(camp, 0, 9), false, 'South water must be solid');
+  assert.equal(canMoveTo(camp, 3, 1), false, 'Training Hall wall must be solid');
+  assert.equal(canMoveTo(camp, 11, 5), false, 'Rival Koa prop must be solid');
+  assert.equal(canMoveTo(camp, 7, 8), true, 'Ferry pier must be walkable');
+
+  const pathToFerry = findPath(camp, 7, 5, 7, 8);
+  assert.ok(Array.isArray(pathToFerry) && pathToFerry.length > 0);
+  assert.deepEqual(pathToFerry[pathToFerry.length - 1], { x: 7, y: 8 });
+
+  const koa = camp.interactables.find(it => it.action === 'rival');
+  const approachKoa = findApproachPath(camp, 7, 5, koa);
+  assert.ok(Array.isArray(approachKoa) && approachKoa.length > 0);
+  const nearHall = getNearbyInteractable(camp, 4, 3, 'up');
+  assert.equal(nearHall?.action, 'train');
+  const nearMatch = getNearbyInteractable(camp, 11, 4, 'up');
+  assert.equal(nearMatch?.action, 'match');
+  const nearBoard = getNearbyInteractable(camp, 8, 3, 'up');
+  assert.equal(nearBoard?.action, 'board');
+
+  const island = createIslandMap(getRegionById('cinderforge-ppl-v1'), 2);
+  assert.equal(island.theme, 'cinder');
+  assert.equal(island.name, 'Basalt Steps');
+  assert.equal(canMoveTo(island, 0, 5), false, 'Island water edge must be solid');
+  assert.equal(getNearbyInteractable(island, 7, 4, 'up')?.action, 'master');
+  assert.equal(getNearbyInteractable(island, 12, 5, 'up')?.action, 'wild-route');
+  assert.equal(getNearbyInteractable(island, 7, 8, 'down')?.action, 'return-camp');
+
+  const store = createStore(makeMemoryStorage());
+  assert.equal(store.setActiveMap('island', { x: 7, y: 7, dir: 'up' }), true);
+  assert.equal(store.getDb().activeMap, 'island');
+  assert.equal(store.setOverworldPos('island', 8, 5, 'right', true), true);
+  assert.equal(store.getDb().overworldPos.island.x, 8);
+  assert.equal(store.setActiveMap('grove-camp'), true);
+  assert.equal(store.getDb().activeMap, 'grove-camp');
+});
+
+test('Story beats cover Region 1 arc, deduplicate seen beats, and provide fallbacks for all Regions', () => {
+  const verdant = getRegionById('back-to-bodybuilding-v1');
+  const welcome = getStoryBeat(verdant, 'welcome', 0);
+  assert.ok(welcome.length >= 2);
+  assert.ok(welcome.some(l => l.speaker.includes('Koa')));
+
+  for (let w = 0; w < 6; w++) {
+    const a = getStoryBeat(verdant, 'trailA', w);
+    const b = getStoryBeat(verdant, 'dojoB', w);
+    const r = getStoryBeat(verdant, 'rival', w);
+    assert.ok(a.length >= 1 && a[0].speaker === verdant.badges[w].master);
+    assert.ok(b.some(l => l.text.includes(verdant.badges[w].name)));
+    assert.ok(r.length >= 1 && r[0].speaker === 'Rival Koa');
+    if (w >= 2) {
+      const c = getStoryBeat(verdant, 'optionalC', w);
+      assert.ok(c.length >= 1);
+    }
+  }
+
+  // Fallback story beats for other premade regions + custom region
+  for (const reg of PREMADE_REGIONS.filter(r => r.id !== verdant.id)) {
+    const m = getStoryBeat(reg, 'dojoB', 0);
+    assert.ok(m[0].text.includes(reg.badges[0].name));
+    assert.equal(m[0].speaker, reg.badges[0].master);
+  }
+  const customDraft = createBuilderDraft(null);
+  customDraft.regionName = 'Coral Loft';
+  const customReg = buildCartridgeFromDraft(customDraft).cartridge;
+  const customBeat = getStoryBeat(customReg, 'dojoB', 0);
+  assert.ok(customBeat[0].text.includes(customReg.badges[0].name));
+
+  // Deduplication
+  const store = createStore(makeMemoryStorage());
+  const key = storyBeatKey(verdant.id, 'welcome');
+  assert.equal(hasStoryBeat(store.getDb(), key), false);
+  assert.equal(store.markStoryBeatSeen(key), true);
+  assert.equal(hasStoryBeat(store.getDb(), key), true);
+  assert.equal(store.markStoryBeatSeen(key), false);
+});
+
+test('Badge awarding, Master Circuit tier upgrades, Trainer Name, and Rank progression', () => {
+  const store = createStore(makeMemoryStorage());
+  store.getDb().pet = 1;
+  assert.equal(sanitizeTrainerName('   '), 'Trainer');
+  assert.equal(store.setTrainerName('  Milo  '), 'Milo');
+  assert.equal(store.getDb().trainerName, 'Milo');
+  assert.equal(getTrainerRank(store.getDb()).name, 'Rookie');
+
+  const finishWeek = (wIdx, short = false) => {
+    for (const s of ['A', 'B']) {
+      const k = wIdx + s;
+      store.getDb().drafts[k] = { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short, notes: '', enjoy: '', names: {}, rest: 0 };
+      const res = store.finishWorkout(k);
+      assert.ok(res);
+      if (s === 'B') return res;
+    }
+  };
+
+  // Cycle 1 -> Bronze
+  const w0Res = finishWeek(0, true);
+  assert.equal(w0Res.badgeAward?.isNew, true);
+  assert.equal(w0Res.badgeAward?.record.tier, 'bronze');
+  for (let w = 1; w < 6; w++) {
+    store.getDb().week = w;
+    finishWeek(w);
+  }
+  assert.equal(getTotalBadges(store.getDb()), 6);
+  assert.equal(getTrainerRank(store.getDb()).name, 'Regional Champion');
+
+  // Cycle 2 -> Silver
+  assert.equal(store.startNewCycle(), true);
+  assert.equal(getTotalBadges(store.getDb()), 6, 'Badges remain after starting Master Circuit');
+  const c2w0 = finishWeek(0);
+  assert.equal(c2w0.badgeAward?.upgraded, true);
+  assert.equal(c2w0.badgeAward?.record.tier, 'silver');
+
+  // Cycle 3 -> Gold
+  for (let w = 1; w < 6; w++) { store.getDb().week = w; finishWeek(w); }
+  assert.equal(store.startNewCycle(), true);
+  const c3w0 = finishWeek(0);
+  assert.equal(c3w0.badgeAward?.record.tier, 'gold');
+
+  // Cycle 4 -> Starlight
+  for (let w = 1; w < 6; w++) { store.getDb().week = w; finishWeek(w); }
+  assert.equal(store.startNewCycle(), true);
+  const c4w0 = finishWeek(0);
+  assert.equal(c4w0.badgeAward?.record.tier, 'starlight');
+  assert.equal(getTrainerRank(store.getDb()).name, 'Grand Warden');
 });

@@ -1,5 +1,8 @@
 import { getRegionById } from '../data/plans/index.js';
 import { findFrontierById } from '../data/frontier.js';
+import { BADGE_TIERS, tierForCycleCount } from './schema.js';
+
+export { BADGE_TIERS, tierForCycleCount };
 
 export const FRONTIER_PREFIX = 'frontier:';
 
@@ -128,4 +131,65 @@ export function getNextRecoveryDate(db) {
   lastVisit.setHours(0, 0, 0, 0);
   lastVisit.setDate(lastVisit.getDate() + 2);
   return lastVisit;
+}
+
+export function getRegionCycleCount(db, regionId = db.activeRegionId) {
+  return (db.past || []).filter(p => (p?.regionId || 'back-to-bodybuilding-v1') === regionId).length;
+}
+
+export function getBadgeRecord(db, regionId, badgeId) {
+  return db.badges?.[regionId]?.[badgeId] || null;
+}
+
+export function getRegionEarnedBadgeCount(db, regionId, region = getRegionById(regionId, db.customRegions)) {
+  if (!region) return 0;
+  return (region.badges || []).filter(b => !!getBadgeRecord(db, regionId, b.id)).length;
+}
+
+export function getTotalBadges(db) {
+  return Object.values(db.badges || {}).reduce((n, m) => n + Object.keys(m || {}).length, 0);
+}
+
+export function hasStoryBeat(db, beatKey) {
+  return !!db.seenStoryBeats?.[beatKey];
+}
+
+export const TRAINER_RANKS = [
+  { name: 'Rookie', minVisits: 0, maxVisits: 2 },
+  { name: 'Trailblazer', minVisits: 3, maxVisits: 5 },
+  { name: 'Circuit Ace', minVisits: 6, maxVisits: 11 },
+  { name: 'Regional Champion', minVisits: 12, maxVisits: 23 },
+  { name: 'Grand Warden', minVisits: 24, maxVisits: Infinity }
+];
+
+export function getTrainerRank(db) {
+  const visits = getCount(db);
+  const totalBadges = getTotalBadges(db);
+  const pastCycles = (db.past || []).length;
+  const hasStarlight = Object.values(db.badges || {}).some(m => Object.values(m || {}).some(b => b?.tier === 'starlight'));
+
+  let idx = 0;
+  for (let i = 0; i < TRAINER_RANKS.length; i++) {
+    if (visits >= TRAINER_RANKS[i].minVisits) idx = i;
+  }
+  if (hasStarlight || pastCycles >= 2) idx = Math.max(idx, 4);
+  else if (pastCycles >= 1) idx = Math.max(idx, 3);
+
+  const rank = TRAINER_RANKS[idx];
+  const next = TRAINER_RANKS[idx + 1] || null;
+  const progress = next
+    ? Math.max(0, Math.min(100, Math.round(((visits - rank.minVisits) / (next.minVisits - rank.minVisits)) * 100)))
+    : 100;
+
+  return {
+    name: rank.name,
+    tierIndex: idx,
+    visits,
+    level: visits + 1,
+    totalBadges,
+    pastCycles,
+    nextName: next ? next.name : null,
+    nextAt: next ? next.minVisits : null,
+    progress
+  };
 }

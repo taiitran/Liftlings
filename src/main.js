@@ -21,9 +21,16 @@ import {
   dayOffset,
   periodLabel,
   getNextRecoveryDate,
-  parseSessionKey
+  parseSessionKey,
+  getRegionCycleCount,
+  hasStoryBeat
 } from './state/selectors.js';
 import { createStore } from './state/store.js';
+import { getStoryBeat, storyBeatKey } from './data/story.js';
+import { createGroveCampMap, createIslandMap } from './world/maps.js';
+import { createOverworldEngine } from './world/engine.js';
+import { createDialogueController } from './ui/dialogue.js';
+import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
 import {
   createBuilderDraft,
@@ -42,6 +49,7 @@ import {
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const pop = $('#pop');
+const dialogueRoot = $('#dialogue-root');
 
 const store = createStore(globalThis.localStorage);
 let pick = 1;
@@ -54,6 +62,13 @@ let swapQuery = '';
 let frontierMode = 'full';
 let restoreState = null;
 let builderDraft = null;
+let overworld = null;
+let currentNearby = null;
+let showTouchPad = false;
+let pendingBeat = null;
+let tcTab = null;
+let tcBadgeId = null;
+let tcPolishKey = null;
 
 const db = () => store.getDb();
 const region = () => getActiveRegion(db());
@@ -63,6 +78,11 @@ const stage = () => getStage(db());
 const cleared = w => isWeekCleared(db(), w, region());
 const clears = () => getClears(db(), region());
 const petName = (i = db().pet, s = stage()) => nameAt(i, s);
+
+const dialogue = createDialogueController({
+  rootEl: dialogueRoot,
+  getPet: () => ({ pet: db().pet ?? 0, stage: stage() })
+});
 
 function notice(t) {
   let n = pop.open ? $('#status') : $('#toast');
@@ -101,6 +121,9 @@ function dialog(title, content) {
 }
 
 function choose() {
+  overworld?.destroy();
+  overworld = null;
+  dialogue.close(true);
   show(
     '<main class="landing">'
     + '<div class="hero"><h1><span class="spark"></span>Choose your starter<span class="spark"></span></h1><p>Every workout helps your partner grow.</p></div>'
@@ -118,51 +141,249 @@ function choose() {
   );
 }
 
-function camp() {
+function getNextSessionInfo() {
   const s = db();
   const r = region();
-  const i = s.pet;
   const w = Math.max(0, Math.min(r.weeks.length - 1, s.week));
-  if (w !== s.week) s.week = w;
   const weekData = r.weeks[w];
   const coreIds = r.weeklyGoal.filter(sid => weekData.sessions.some(x => x.id === sid));
   const required = coreIds.length ? coreIds : weekData.sessions.filter(x => !x.optional).map(x => x.id);
   const nextCore = required.find(sid => !s.logs[w + sid]) || '';
   const optionalPending = weekData.sessions.filter(x => x.optional && !s.logs[w + x.id]);
-  const badge = r.badges[w];
+  const nextSession = nextCore ? weekData.sessions.find(v => v.id === nextCore) : null;
+  return { w, weekData, required, nextCore, nextSession, optionalPending, badge: r.badges[w], isLastWeek: w === r.weeks.length - 1 };
+}
+
+function triggerQuickTrain() {
+  const s = db();
+  const info = getNextSessionInfo();
+  if (info.nextSession) {
+    startWorkoutWithRestCheck(info.w + info.nextCore, s.drafts[info.w + info.nextCore]?.short ? 'short' : 'full');
+  } else if (info.isLastWeek) {
+    perform('end');
+  } else {
+    perform('next');
+  }
+}
+
+function playStoryBeat(kind, weekIdx = db().week, { force = false, cycle = null, badgeTier = 'bronze', action = null } = {}) {
+  const s = db();
+  const r = region();
+  const effCycle = cycle ?? getRegionCycleCount(s, r.id);
+  const key = storyBeatKey(r.id, kind, weekIdx, effCycle);
+  if (!force && hasStoryBeat(s, key)) return false;
+  const lines = getStoryBeat(r, kind, weekIdx, { cycle: effCycle, badgeTier });
+  dialogue.play(lines, {
+    action,
+    onDone: () => {
+      store.markStoryBeatSeen(key);
+    }
+  });
+  return true;
+}
+
+function flushPendingBeat() {
+  if (!pendingBeat) return;
+  const beat = pendingBeat;
+  pendingBeat = null;
+  playStoryBeat(beat.kind, beat.weekIdx, { force: true, cycle: beat.cycle, badgeTier: beat.badgeTier });
+}
+
+function showFerryMenu() {
+  const s = db();
+  const r = region();
+  const info = getNextSessionInfo();
+  const islandName = info.badge?.island || `${r.regionName} Stage ${info.w + 1}`;
+  const isIsland = s.activeMap === 'island';
+  dialog(
+    'Ferry Dock',
+    `<p>Choose where to sail next. Your progress stays safely saved across every island and Region.</p>
+    <div class="card active-card">
+      <h3>${isIsland ? 'Grove Camp (Home Hub)' : esc(islandName)}</h3>
+      <p>${isIsland ? 'Return to the Training Hall, Dojo Board, and Meadow Match Table.' : `Visit ${esc(info.badge?.master || 'the Dojo Master')} on Week ${info.w + 1} of ${esc(r.regionName)}.`}</p>
+      ${button(isIsland ? 'sail:grove-camp' : 'sail:island', isIsland ? 'Sail to Grove Camp' : `Board Ferry to ${esc(islandName)}`, 'btn gold wide')}
+    </div>
+    <div class="actions wrap">
+      ${button('regions', 'Switch Regions', 'btn')}
+      ${button('frontier', 'Wild Frontier', 'btn')}
+    </div>
+    ${button('close', 'Stay here', 'btn wide')}`
+  );
+}
+
+function showTrainerCard({ preserveTab = true } = {}) {
+  const s = db();
+  if (!preserveTab || !tcTab) tcTab = s.activeRegionId;
+  dialog('Trainer Card', renderTrainerCardModal(s, {
+    activeRegionTab: tcTab,
+    selectedBadgeId: tcBadgeId,
+    polishKey: tcPolishKey
+  }));
+}
+
+function handleWorldInteract(interactable) {
+  if (!interactable) return;
+  chime([520]);
+  const s = db();
+  const info = getNextSessionInfo();
+  switch (interactable.action) {
+    case 'train':
+      triggerQuickTrain();
+      break;
+    case 'board':
+      planView(info.w);
+      break;
+    case 'match':
+      play();
+      break;
+    case 'ferry':
+      showFerryMenu();
+      break;
+    case 'return-camp':
+      store.setActiveMap('grove-camp', { x: 7, y: 7, dir: 'up' });
+      notice('Returned to Grove Camp!');
+      camp();
+      break;
+    case 'rival':
+      playStoryBeat('rival', info.w, { force: true });
+      break;
+    case 'master':
+      playStoryBeat('master-greet', info.w, {
+        force: true,
+        action: info.nextSession ? { label: 'Start Workout', onClick: () => triggerQuickTrain() } : null
+      });
+      break;
+    case 'wild-route':
+      playStoryBeat('wild-route', info.w, { force: true });
+      break;
+    case 'card':
+      showTrainerCard({ preserveTab: false });
+      break;
+    default:
+      break;
+  }
+}
+
+function updateInteractBtnLabel() {
+  const btn = $('#dpad-interact');
+  if (!btn) return;
+  if (currentNearby) {
+    btn.textContent = currentNearby.label || 'Talk';
+    btn.classList.add('gold');
+    btn.disabled = false;
+  } else {
+    btn.textContent = 'Act';
+    btn.classList.remove('gold');
+    btn.disabled = true;
+  }
+}
+
+function camp() {
+  overworld?.destroy();
+  overworld = null;
+
+  const s = db();
+  const r = region();
+  const i = s.pet;
+  const info = getNextSessionInfo();
+  const { w, weekData, required, nextCore, nextSession, optionalPending, badge, isLastWeek } = info;
+  if (w !== s.week) s.week = w;
   const xp = count() * 100;
   const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
-  const nextSession = nextCore ? weekData.sessions.find(v => v.id === nextCore) : null;
-  const isLastWeek = w === r.weeks.length - 1;
   const progressWidth = stage() === 2 ? 100 : Math.min(100, (level() - (stage() === 0 ? 1 : 5)) / (stage() === 0 ? 4 : 6) * 100);
+  const isIsland = s.activeMap === 'island';
+  const mapObj = isIsland ? createIslandMap(r, w) : createGroveCampMap();
+  const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : 'Grove Camp';
 
   show(
-    '<main class="camp">'
-    + '<section class="panel stat"><div class="line"><h2>' + esc(petName()) + '</h2><span class="bit">Lv. ' + level() + '</span></div>'
-    + '<div class="bar"><i style="width:' + progressWidth + '%"></i></div>'
-    + '<div class="line"><span>' + xp + ' XP</span><span>' + (stage() === 2 ? 'Final form' : 'Evolves at Lv. ' + (stage() ? 11 : 5)) + '</span></div></section>'
-    + '<button type="button" data-act="pat" class="buddy" aria-label="Pet ' + esc(petName()) + '"><span class="beast">' + beast(i, stage()) + '</span></button>'
-    + '<section class="panel dock">'
-    + '<div class="line wrap"><button type="button" class="region-pill" style="background:' + theme.chip + ';color:' + theme.ink + ';border-color:' + theme.accent + '" data-act="regions">' + esc(r.regionName) + ' ▾</button>'
-    + '<button type="button" class="link" data-act="plan">View plan</button></div>'
-    + '<div class="line"><span class="bit">Week ' + (w + 1) + ' of ' + r.weeks.length + '</span>'
-    + '<div class="center">' + required.map(l => '<span class="token ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</div></div>'
-    + '<h2>' + (nextSession ? esc(nextSession.name) + ' ' + esc(nextCore) : 'Week cleared!') + '</h2>'
+    '<main class="camp rpg-camp">'
+    + '<section class="panel hud-strip">'
+    + '<button type="button" class="hud-pet-btn" data-act="card" aria-label="Open Trainer Card for ' + esc(petName()) + '">'
+    + '<img class="hud-pet-img" alt="' + esc(petName()) + '" src="./' + stage() + i + '.png" draggable="false">'
+    + '<div class="hud-pet-meta"><div class="line"><strong>' + esc(petName()) + '</strong><span class="bit">Lv.' + level() + '</span></div>'
+    + '<div class="bar hud-bar"><i style="width:' + progressWidth + '%"></i></div>'
+    + '<div class="hud-sub">' + xp + ' XP · ' + esc(s.trainerName || 'Trainer') + '</div></div></button>'
+    + '<div class="hud-right">'
+    + '<button type="button" class="region-pill" style="background:' + theme.chip + ';color:' + theme.ink + ';border-color:' + theme.accent + '" data-act="regions">' + esc(r.regionName) + ' ▾</button>'
+    + '<span class="hud-tokens">' + required.map(l => '<span class="token sm ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</span>'
+    + '</div></section>'
+
+    + '<section class="panel world-shell" aria-label="Interactive pixel overworld">'
+    + '<div class="world-top">'
+    + '<span class="world-loc bit">' + esc(mapLabel) + '</span>'
+    + '<div class="world-top-btns">'
+    + button(isIsland ? 'sail:grove-camp' : 'sail:island', isIsland ? '⇄ Camp' : '⇄ Island', 'btn sm')
+    + button('tpad', showTouchPad ? 'Hide pad' : 'D-pad', 'btn sm ' + (showTouchPad ? 'gold' : ''))
+    + '</div></div>'
+    + '<div class="world-frame">'
+    + '<canvas id="world-canvas" width="256" height="160" aria-label="' + esc(mapObj.name) + ' overworld map. Tap a tile or landmark to walk, or use WASD and Arrow keys."></canvas>'
+    + '</div>'
+    + '<div class="world-hint">Tap map or landmark to walk · WASD / Arrows + Space'
+    + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit Ferry, Hall, Table, or Koa')
+    + '</div>'
+    + (showTouchPad
+      ? '<div class="dpad-bar" aria-label="Touch movement controls">'
+        + '<div class="dpad">'
+        + '<span class="dpad-empty"></span><button type="button" class="btn dpad-btn" data-dpad="up" aria-label="Move up">▲</button><span class="dpad-empty"></span>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="left" aria-label="Move left">◀</button>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="down" aria-label="Move down">▼</button>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="right" aria-label="Move right">▶</button>'
+        + '</div>'
+        + '<button type="button" class="btn dpad-act" id="dpad-interact" data-dpad="act">Act</button>'
+        + '</div>'
+      : '')
+    + '</section>'
+
+    + '<section class="panel workout-ribbon">'
+    + '<div class="ribbon-info"><span class="bit">W' + (w + 1) + '/' + r.weeks.length + '</span>'
+    + '<strong>' + (nextSession ? esc(nextSession.name) + ' ' + esc(nextCore) : 'Week cleared!') + '</strong>'
+    + '<span class="small-note">' + (nextSession ? esc(weekData.focus) : esc(badge?.island || r.regionName) + ' ready') + '</span></div>'
+    + '<div class="ribbon-btns">'
     + (nextSession
-      ? '<p>' + nextSession.exercises.length + ' exercises · ' + esc(weekData.focus) + '</p>'
-        + '<div class="actions">' + button('log:' + w + nextCore, s.drafts[w + nextCore] ? 'Resume' : 'Start workout', 'btn gold')
-        + (isShortAllowed(s, w + nextCore, r) ? button('log:' + w + nextCore + ':short', 'Short') : '') + '</div>'
-      : '<p>' + esc(badge?.island || r.regionName) + ' is open. Rest as long as you need.</p>'
-        + button(isLastWeek ? 'end' : 'next', isLastWeek ? 'View journey' : 'Next week', 'btn gold wide'))
-    + (optionalPending.length ? '<div class="actions wrap">' + optionalPending.map(op => button('log:' + w + op.id, 'Optional: ' + op.name, 'link')).join('') + '</div>' : '')
-    + '</section></main>'
-    + '<nav>'
-    + button('play', icon('heart', 20, '#e45b51') + 'Play', 'btn')
-    + button('frontier', icon('compass', 20, '#1f648a') + 'Frontier', 'btn')
-    + button('guide', icon('paw', 20, '#216456') + 'Guide', 'btn')
-    + button('journal', icon('book') + 'Journal', 'btn')
+      ? button('log:' + w + nextCore, s.drafts[w + nextCore] ? 'Resume' : 'Start', 'btn gold sm')
+        + (isShortAllowed(s, w + nextCore, r) ? button('log:' + w + nextCore + ':short', 'Short', 'btn sm') : '')
+      : button(isLastWeek ? 'end' : 'next', isLastWeek ? 'Journey' : 'Next wk', 'btn gold sm'))
+    + '</div>'
+    + (optionalPending.length ? '<div class="ribbon-opt">' + optionalPending.map(op => button('log:' + w + op.id, 'Optional: ' + op.name, 'link')).join('') + '</div>' : '')
+    + '</section>'
+    + '</main>'
+
+    + '<nav class="quick-dock" aria-label="Quick actions">'
+    + button('qtrain', icon('weight', 18, '#a66212') + '<span>Train</span>', 'btn gold')
+    + button('regions', icon('map', 18, '#216456') + '<span>Regions</span>', 'btn')
+    + button('frontier', icon('compass', 18, '#1f648a') + '<span>Frontier</span>', 'btn')
+    + button('card', icon('paw', 18, '#6c52bd') + '<span>Card</span>', 'btn')
+    + button('journal', icon('book', 18) + '<span>Journal</span>', 'btn')
     + '</nav>'
   );
+
+  const canvas = $('#world-canvas');
+  if (canvas) {
+    currentNearby = null;
+    overworld = createOverworldEngine({
+      canvas,
+      map: mapObj,
+      initialPos: s.overworldPos?.[mapObj.id] || mapObj.spawn,
+      petIdx: s.pet ?? 0,
+      petStage: stage(),
+      clearedCount: clears(),
+      isBlocked: () => pop.open || dialogue.isOpen(),
+      onMove: (x, y, dir, moved) => {
+        store.setOverworldPos(mapObj.id, x, y, dir, moved);
+      },
+      onInteract: handleWorldInteract,
+      onNearbyChange: near => {
+        currentNearby = near;
+        updateInteractBtnLabel();
+      }
+    });
+    updateInteractBtnLabel();
+  }
+
+  // Trigger first arrival at Grove Camp welcome beat once
+  if (!pop.open && !dialogue.isOpen() && !hasStoryBeat(db(), storyBeatKey(r.id, 'welcome'))) {
+    playStoryBeat('welcome', 0);
+  }
 }
 
 function render() {
@@ -396,21 +617,34 @@ function completeWorkout(id) {
   const parsed = parseSessionKey(id);
   const wIdx = parsed?.weekIndex ?? 0;
   const badge = r.badges[wIdx];
-  const gained = !db().past?.length && cleared(wIdx) && !r.weeks[wIdx]?.sessions.find(x => x.id === parsed.sessionId)?.optional;
+  const gained = !!result.badgeAward;
+  const badgeRec = result.badgeAward?.record;
   const n = Math.max(0, clears() - 1);
   const nSets = totalSets(result.record);
+  const cycleCount = getRegionCycleCount(db(), r.id);
+
+  // Queue story beat to play right after closing the celebration modal
+  if (result.isOptional) {
+    pendingBeat = { kind: 'optionalC', weekIdx: wIdx, cycle: cycleCount, badgeTier: badgeRec?.tier || 'bronze' };
+  } else if (gained || result.weekCleared) {
+    pendingBeat = { kind: 'dojoB', weekIdx: wIdx, cycle: cycleCount, badgeTier: badgeRec?.tier || 'bronze' };
+  } else if (parsed?.sessionId === 'A') {
+    pendingBeat = { kind: 'trailA', weekIdx: wIdx, cycle: cycleCount, badgeTier: badgeRec?.tier || 'bronze' };
+  }
+
   dialog(
-    stage() > oldStage ? 'Evolution!' : 'Level up!',
+    stage() > oldStage ? 'Evolution!' : (gained ? 'Badge Earned!' : 'Level up!'),
     '<div class="celebrate">' + beast(db().pet, stage())
     + '<h2>' + esc(petName()) + ' • Lv. ' + level() + '</h2>'
     + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
     + (gained
-      ? '<div class="line card">' + beast((db().pet + 1 + n % 2) % 3, Math.min(2, Math.floor(n / 2)))
+      ? '<div class="line card ok-card">' + beast((db().pet + 1 + n % 2) % 3, Math.min(2, Math.floor(n / 2)))
         + '<div><h3>' + esc(badge?.name || badge?.island || 'Badge earned!') + '</h3>'
-        + '<p>' + esc(petName((db().pet + 1 + n % 2) % 3, Math.min(2, Math.floor(n / 2)))) + ' joined your collection!</p></div></div>'
+        + '<p>' + (result.badgeAward.upgraded ? 'Upgraded to ' + esc(badgeRec.tier.toUpperCase()) + ' tier!' : esc(badgeRec.tier.toUpperCase()) + ' Badge added to your Trainer Card!') + '</p></div></div>'
       : '')
     + '<p>Enjoy the rest day. Your partner will be here when you get back.</p>'
-    + button('home', 'Back to camp', 'btn wide gold')
+    + (pendingBeat ? button('storybeat', 'Watch story scene', 'btn gold wide') : '')
+    + button('home', 'Back to camp', pendingBeat ? 'btn wide' : 'btn wide gold')
   );
 }
 
@@ -622,8 +856,46 @@ function perform(a) {
     case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
     case 'help': explain(); break;
     case 'adopt': if (s.pet !== null) break; s.pet = pick; store.save(); chime([392, 494, 587, 784]); camp(); break;
-    case 'close': pop.close(); break;
-    case 'home': pop.close(); cur = null; game = null; restoreState = null; render(); break;
+    case 'close': pop.close(); flushPendingBeat(); break;
+    case 'home': pop.close(); cur = null; game = null; restoreState = null; render(); flushPendingBeat(); break;
+    case 'storybeat': pop.close(); render(); flushPendingBeat(); break;
+    case 'qtrain': triggerQuickTrain(); break;
+    case 'tpad': showTouchPad = !showTouchPad; camp(); break;
+    case 'sail': {
+      const dest = id === 'island' ? 'island' : 'grove-camp';
+      store.setActiveMap(dest, dest === 'island' ? { x: 7, y: 7, dir: 'up' } : { x: 7, y: 7, dir: 'up' });
+      pop.close();
+      camp();
+      notice(dest === 'island' ? `Sailed to ${region().badges?.[db().week]?.island || region().regionName}!` : 'Returned to Grove Camp!');
+      break;
+    }
+    case 'card': tcPolishKey = null; showTrainerCard({ preserveTab: false }); break;
+    case 'tctab': tcTab = id; tcBadgeId = null; tcPolishKey = null; showTrainerCard(); break;
+    case 'tcsave': {
+      const val = $('#trainer-name-input')?.value || '';
+      const savedName = store.setTrainerName(val);
+      notice(`Saved trainer name: ${savedName}`);
+      showTrainerCard();
+      break;
+    }
+    case 'tcbadge': {
+      const rid = id;
+      const bid = arg;
+      tcTab = rid;
+      tcBadgeId = bid;
+      const earnedRec = s.badges?.[rid]?.[bid];
+      if (earnedRec) {
+        tcPolishKey = `${rid}:${bid}`;
+        chime([660, 880, 1100]);
+      } else {
+        tcPolishKey = null;
+      }
+      showTrainerCard();
+      if (earnedRec) {
+        setTimeout(() => { tcPolishKey = null; }, 750);
+      }
+      break;
+    }
     case 'pat': $('.buddy')?.animate?.([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 360 }); notice(petName() + ' ♥'); chime([650, 820]); break;
     case 'guide': guide(); break;
     case 'journey': journey(); break;
@@ -953,6 +1225,13 @@ document.addEventListener('change', async e => {
 });
 
 document.addEventListener('click', ev => {
+  const dp = ev.target.closest('[data-dpad]');
+  if (dp && overworld) {
+    const dir = dp.dataset.dpad;
+    if (dir === 'act') overworld.interact();
+    else overworld.moveDir(dir);
+    return;
+  }
   const b = ev.target.closest('[data-act]');
   if (!b || b.disabled) return;
   if (!b.dataset.act.startsWith('sound')) chime([460]);

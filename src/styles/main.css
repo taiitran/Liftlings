@@ -218,3 +218,125 @@ input:disabled{opacity:1;background:#d9f7e0}
 @media(max-width:760px) and (min-height:731px) and (max-height:814px){.choices{bottom:36%}.speech{bottom:3%}}
 @media(min-width:761px) and (max-height:765px){.choices{bottom:29%}.speech{bottom:4%;padding:16px 22px}.hero{top:16%}.hero p{margin-top:9px}.marker{top:-33%}}
 @media(min-width:761px) and (max-aspect-ratio:1.1){.hero h1{font-size:6vw}.choices{bottom:30%}.speech{bottom:7%}}
+
+/* === Phase 2: RPG Overworld, Dialogue Box, Trainer Card & Badge Case === */
+.rpg-camp{justify-content:flex-start;gap:10px;padding:max(72px,9vh) 10px 18px;max-width:740px;width:100%;margin:0 auto}
+.hud-strip{width:100%;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hud-pet-btn{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;flex:1 1 180px}
+.hud-pet-img{width:44px;height:44px;image-rendering:pixelated;border:2px solid var(--ink);border-radius:8px;background:#e9f7df;flex:none}
+.hud-pet-meta{min-width:0;flex:1}
+.hud-pet-meta strong{font-family:bit,monospace;font-size:15px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-pet-meta .bit{font-size:13px;white-space:nowrap}
+.hud-bar{height:9px;border-width:2px;margin:3px 0 2px}
+.hud-sub{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hud-tokens{display:flex;gap:4px;align-items:center}
+.token.sm{min-width:26px;min-height:26px;font-size:12px;border-radius:6px}
+
+.world-shell{width:100%;padding:8px;display:grid;gap:6px}
+.world-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.world-loc{font-size:14px;padding:3px 9px;background:#efe4c6;border:2px solid var(--ink);border-radius:7px}
+.world-top-btns{display:flex;gap:6px;align-items:center}
+.world-top-btns .btn.sm{min-height:34px;padding:4px 9px;font-size:12px;box-shadow:inset 0 2px #fffdf6,inset 0 -3px #e5d2a9,0 2px var(--ink)}
+.world-frame{width:100%;border:3px solid var(--ink);border-radius:8px;overflow:hidden;background:#1e3631;line-height:0;display:flex;justify-content:center}
+#world-canvas{display:block;width:100%;max-width:min(100%,calc(52svh * 1.6));height:auto;aspect-ratio:16 / 10;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer;touch-action:manipulation}
+.world-hint{font-size:11px;color:var(--dim);text-align:center;line-height:1.3}
+
+.dpad-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 4px 2px}
+.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,42px);gap:4px}
+.dpad-empty{pointer-events:none}
+.dpad-btn{min-height:42px;padding:0;font-size:16px;box-shadow:inset 0 2px #fffdf6,inset 0 -3px #e5d2a9,0 2px var(--ink)}
+.dpad-act{min-width:96px;min-height:54px;font-size:16px;align-self:center}
+
+.workout-ribbon{width:100%;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ribbon-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 180px}
+.ribbon-info strong{font-family:bit,monospace;font-size:15px;font-weight:400}
+.ribbon-info .bit{font-size:12px;padding:2px 6px;border-radius:6px;background:#efe4c6;border:2px solid var(--ink)}
+.ribbon-btns{display:flex;gap:6px;flex:none}
+.ribbon-btns .btn.sm{min-height:40px;font-size:13px;padding:6px 12px}
+.ribbon-opt{width:100%;display:flex;gap:10px;flex-wrap:wrap;border-top:1px dashed #d7ccae;padding-top:4px}
+.ribbon-opt .link{min-height:32px;font-size:13px}
+
+nav.quick-dock{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;max-width:740px;margin:0 auto;padding:8px 10px max(10px,env(safe-area-inset-bottom));background:rgba(24,44,40,0.88);backdrop-filter:blur(6px);border-top:3px solid var(--ink)}
+nav.quick-dock .btn{flex-direction:column;gap:2px;min-height:48px;padding:6px 4px;font-size:11px;border-width:2px;box-shadow:inset 0 2px #fffdf6,inset 0 -3px #e5d2a9,0 2px var(--ink)}
+nav.quick-dock .btn.gold{box-shadow:inset 0 2px #ffec94,inset 0 -3px #ed9f2d,0 2px var(--ink)}
+nav.quick-dock .btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* Dialogue box overlay */
+#dialogue-root{position:fixed;inset:auto 0 0 0;z-index:25;padding:10px 10px max(14px,env(safe-area-inset-bottom));pointer-events:none}
+#dialogue-root[hidden]{display:none}
+.dlg-box{pointer-events:auto;max-width:720px;margin:0 auto;padding:12px 14px;border:4px solid var(--ink);border-radius:14px;box-shadow:inset 0 0 0 3px #fffbed,inset 0 0 0 6px #d4be92,0 6px var(--ink);background:var(--milk)}
+.dlg-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.dlg-speaker-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.dlg-nameplate{font-family:bit,monospace;font-size:15px;padding:3px 10px;background:var(--gold);border:2px solid var(--ink);border-radius:7px}
+.dlg-role{font-size:12px;color:var(--dim)}
+.dlg-controls{display:flex;align-items:center;gap:8px;flex:none}
+.dlg-count{font-family:bit,monospace;font-size:12px;color:var(--dim)}
+.dlg-skip{font-size:12px;font-weight:700;padding:4px 10px;min-height:30px;border:2px solid var(--ink);border-radius:7px;background:#efe4c6}
+.dlg-body{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.dlg-portrait{width:54px;height:54px;flex:none;display:grid;place-items:center;border:3px solid var(--ink);border-radius:10px;background:#eef5e6;overflow:hidden}
+.dlg-portrait img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+.dlg-text-wrap{flex:1;min-width:0;display:grid;gap:8px}
+.dlg-text{font-size:15px;line-height:1.42;min-height:2.8em;color:var(--ink)}
+.dlg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dlg-prompt{font-family:bit,monospace;font-size:12px;color:#2b7547;margin-left:auto}
+.dlg-cta{min-height:36px;padding:5px 12px;font-size:13px}
+
+/* Trainer Card & Badge Case */
+.tc-hero{background:#fffef8}
+.tc-identity{display:flex;gap:12px;align-items:center}
+.tc-pet{width:76px;height:76px;flex:none;display:grid;place-items:center;border:3px solid var(--ink);border-radius:10px;background:#eef7e2}
+.tc-pet img{width:68px;height:68px;image-rendering:pixelated}
+.tc-meta{flex:1;min-width:0}
+.tc-name-row{display:flex;gap:6px;align-items:center}
+.tc-name-row input{margin:0;min-height:40px;padding:6px 9px}
+.tc-name-row .btn{margin:0;min-height:40px;flex:none}
+.tc-rank-bar-wrap{margin-top:6px}
+.tc-rank-bar-wrap .bar{height:10px;margin:2px 0 3px;border-width:2px}
+.tc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.tc-stat{text-align:center;padding:8px 4px;border:2px solid #c8ba98;border-radius:8px;background:#f9f4e2}
+.tc-stat b{display:block;font-family:bit,monospace;font-size:16px}
+.tc-stat span{font-size:11px;color:var(--dim)}
+.tc-tabs{flex-wrap:wrap;gap:6px;padding-bottom:2px}
+.tc-tabs .chip{flex:1 1 auto;white-space:normal;text-align:center;min-height:38px;font-size:12px;padding:5px 8px}
+
+.badge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.badge-slot{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:3px solid #c8ba98;border-radius:10px;background:#f6f0dc;text-align:center;position:relative;overflow:hidden}
+.badge-slot.unearned{border-style:dashed;opacity:.75;background:#ebe6d7}
+.badge-slot.earned.tier-bronze{border-color:#a36535;background:#fbf0e4}
+.badge-slot.earned.tier-silver{border-color:#7b8fa3;background:#eef4f8}
+.badge-slot.earned.tier-gold{border-color:#c78c18;background:#fff7d6;box-shadow:inset 0 2px #fffdf0}
+.badge-slot.earned.tier-starlight{border-color:#6c52bd;background:linear-gradient(135deg,#f1ebff,#fff8d9);box-shadow:0 0 0 2px #c3abff}
+.badge-slot.is-selected{outline:3px solid var(--ink);outline-offset:1px}
+.badge-label{font-family:bit,monospace;font-size:11px;line-height:1.2}
+.badge-sub{font-size:10px;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.badge-svg.silhouette{filter:brightness(.7) opacity(.65)}
+.badge-detail{margin-top:12px;padding:10px 12px;border:2px solid #c8ba98;border-radius:9px;background:#fffef8}
+.badge-detail.tier-bronze{border-color:#a36535;background:#fbf0e4}
+.badge-detail.tier-silver{border-color:#7b8fa3;background:#eef4f8}
+.badge-detail.tier-gold{border-color:#c78c18;background:#fff7d6}
+.badge-detail.tier-starlight{border-color:#6c52bd;background:#f3eeff}
+
+@keyframes badgePolish{
+  0%{transform:scale(1) rotate(0deg);filter:brightness(1)}
+  35%{transform:scale(1.1) rotate(-3deg);filter:brightness(1.35)}
+  65%{transform:scale(1.06) rotate(3deg);filter:brightness(1.25)}
+  100%{transform:scale(1) rotate(0deg);filter:brightness(1)}
+}
+.badge-slot.polishing{animation:badgePolish .65s ease-out}
+
+@media(max-width:540px){
+  .rpg-camp{padding-top:68px;padding-inline:8px;gap:8px}
+  .hud-strip{padding:7px 9px;gap:7px}
+  .hud-right{width:100%;justify-content:space-between}
+  .badge-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tc-identity{flex-direction:column;align-items:flex-start}
+  .tc-name-row{width:100%}
+  .tc-stats{grid-template-columns:repeat(2,1fr)}
+  nav.quick-dock .btn{font-size:10px;padding:5px 2px}
+}
+@media(max-width:365px){
+  .world-loc{font-size:12px}
+  .ribbon-info strong{font-size:14px}
+  .badge-label{font-size:10px}
+}

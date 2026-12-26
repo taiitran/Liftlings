@@ -1,12 +1,24 @@
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { normalizeCartridge, validateCartridge } from '../data/plans/cartridge.js';
 import { findFrontierById } from '../data/frontier.js';
-import { SAVE_KEY, createDefaultSave, migrateSave } from './schema.js';
+import {
+  SAVE_KEY,
+  BADGE_TIERS,
+  VALID_DIRS,
+  VALID_MAPS,
+  createDefaultSave,
+  migrateSave,
+  sanitizeTrainerName,
+  tierForCycleCount
+} from './schema.js';
 import {
   isFrontierKey,
   frontierIdFromKey,
   getActiveRegion,
+  getRegionCycleCount,
   isRegionComplete,
+  isWeekCleared,
+  parseSessionKey,
   shortDateISO,
   totalSets
 } from './selectors.js';
@@ -175,14 +187,117 @@ export function createStore(storage = globalThis.localStorage) {
     delete record.rest;
     for (const k in record.sets) if (!record.sets[k].done) delete record.sets[k];
 
+    const region = getActiveRegion(db);
+    const parsed = parseSessionKey(id);
+    const weekIdx = parsed?.weekIndex ?? 0;
+    const sessionDef = region.weeks[weekIdx]?.sessions.find(x => x.id === parsed?.sessionId);
+    const wasWeekCleared = isWeekCleared(db, weekIdx, region);
+
     db.logs[id] = record;
     delete db.drafts[id];
+    const nowWeekCleared = isWeekCleared(db, weekIdx, region);
+
+    let badgeAward = null;
+    const prevBadgeJson = JSON.stringify(db.badges?.[region.id] || {});
+    if (nowWeekCleared && !sessionDef?.optional) {
+      const badge = region.badges?.[weekIdx];
+      if (badge) {
+        badgeAward = awardBadgeInternal(region.id, badge, weekIdx);
+      }
+    }
+
     if (!persist()) {
       delete db.logs[id];
       db.drafts[id] = d;
+      if (badgeAward) {
+        db.badges[region.id] = JSON.parse(prevBadgeJson);
+      }
       return null;
     }
-    return { kind: 'region', record };
+    return {
+      kind: 'region',
+      record,
+      regionId: region.id,
+      weekIdx,
+      sessionId: parsed?.sessionId || '',
+      isOptional: !!sessionDef?.optional,
+      weekCleared: nowWeekCleared && !wasWeekCleared,
+      badgeAward
+    };
+  }
+
+  function awardBadgeInternal(regionId, badge, weekIdx) {
+    if (!regionId || !badge?.id) return null;
+    db.badges ??= {};
+    db.badges[regionId] ??= {};
+    const cycles = getRegionCycleCount(db, regionId);
+    const nextTier = tierForCycleCount(cycles);
+    const existing = db.badges[regionId][badge.id];
+    const isNew = !existing;
+    const existingTierIdx = existing ? BADGE_TIERS.indexOf(existing.tier) : -1;
+    const nextTierIdx = BADGE_TIERS.indexOf(nextTier);
+    const upgraded = !!existing && nextTierIdx > existingTierIdx;
+    const finalTier = upgraded ? nextTier : (existing ? existing.tier : nextTier);
+    const finalCycles = existing ? Math.max(existing.cycles || 1, cycles + 1) : cycles + 1;
+    const rec = {
+      id: badge.id,
+      name: badge.name || badge.id,
+      island: badge.island || '',
+      master: badge.master || '',
+      week: badge.week || weekIdx + 1,
+      tier: finalTier,
+      cycles: finalCycles,
+      earnedAt: isNew || upgraded ? Date.now() : (existing.earnedAt || Date.now())
+    };
+    db.badges[regionId][badge.id] = rec;
+    return { record: rec, isNew, upgraded, previousTier: existing?.tier || null };
+  }
+
+  function awardBadge(regionId, badge, weekIdx) {
+    const res = awardBadgeInternal(regionId, badge, weekIdx);
+    if (res) persist();
+    return res;
+  }
+
+  function setTrainerName(name) {
+    const next = sanitizeTrainerName(name);
+    db.trainerName = next;
+    persist();
+    return next;
+  }
+
+  function setActiveMap(mapId, pos = null) {
+    if (!VALID_MAPS.includes(mapId)) return false;
+    db.activeMap = mapId;
+    if (pos) {
+      db.overworldPos ??= {};
+      db.overworldPos[mapId] = {
+        x: Math.max(0, Math.min(31, Math.round(pos.x))),
+        y: Math.max(0, Math.min(31, Math.round(pos.y))),
+        dir: VALID_DIRS.includes(pos.dir) ? pos.dir : 'down'
+      };
+    }
+    return persist();
+  }
+
+  function setOverworldPos(mapId, x, y, dir = 'down', persistNow = false) {
+    if (!VALID_MAPS.includes(mapId)) return false;
+    db.overworldPos ??= {};
+    db.overworldPos[mapId] = {
+      x: Math.max(0, Math.min(31, Math.round(x))),
+      y: Math.max(0, Math.min(31, Math.round(y))),
+      dir: VALID_DIRS.includes(dir) ? dir : 'down'
+    };
+    return persistNow ? persist() : true;
+  }
+
+  function markStoryBeatSeen(beatKey) {
+    if (!beatKey) return false;
+    db.seenStoryBeats ??= {};
+    if (db.seenStoryBeats[beatKey]) return false;
+    db.seenStoryBeats[beatKey] = Date.now();
+    persist();
+    return true;
   }
 
   function saveCustomRegion(rawCartridge) {
@@ -213,6 +328,11 @@ export function createStore(storage = globalThis.localStorage) {
     switchRegion,
     startNewCycle,
     finishWorkout,
+    awardBadge,
+    setTrainerName,
+    setActiveMap,
+    setOverworldPos,
+    markStoryBeatSeen,
     saveCustomRegion,
     deleteCustomRegion
   };
