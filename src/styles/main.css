@@ -453,3 +453,20 @@ nav.quick-dock .btn span{white-space:nowrap;overflow:hidden;text-overflow:ellips
   .move-row{flex-direction:column;align-items:stretch}
   .move-row-btns{justify-content:flex-start}
 }
+
+/* === Phase 4: Offline Pill, Update Banner & PWA Status UI === */
+.pwa-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:100%;max-width:740px;margin:0 auto;padding:0 10px}
+.pwa-bar:empty{display:none}
+.pwa-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:2px solid var(--ink);border-radius:999px;font-size:12px;font-weight:700;line-height:1.2;box-shadow:0 2px var(--ink);white-space:nowrap}
+.pwa-pill.offline,.offline-inline{background:#ffe5a8;border-color:#7c4e0e;color:#4a2d02}
+.pwa-pill.offline::before{content:"";width:7px;height:7px;border-radius:50%;background:#c26d0b;display:inline-block;flex:none}
+.pwa-pill.update{background:#d7f5dc;border-color:#1f5e3b;color:#124026;cursor:pointer;font-family:bit,monospace;font-weight:400;font-size:12px;min-height:32px}
+.pwa-pill.update:hover{filter:brightness(1.06)}
+.dlg-pwa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-6px 0 10px}
+.dlg-pwa:empty{display:none}
+.pwa-card .small-note{margin:6px 0 4px}
+.pwa-ios-hint{background:#eef4f8;border:1.5px solid #8ea6ba;border-radius:7px;padding:6px 9px;color:#1f3950}
+.pwa-floating{position:fixed;top:max(72px,calc(3.4vh + 52px));left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;width:max-content;max-width:92vw}
+.pwa-floating .pwa-pill{pointer-events:auto}
+#app:has(.rpg-camp) .pwa-floating{position:relative;z-index:4;transform:none;width:100%;max-width:740px;margin:max(68px,calc(3.4vh + 48px)) auto -58px;padding:0 10px;pointer-events:auto}
+#app:has(.rpg-camp) .pwa-floating:empty{display:none;margin:0}

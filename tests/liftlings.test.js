@@ -20,8 +20,21 @@ import {
   getBadgeRecord,
   getTotalBadges,
   getTrainerRank,
-  hasStoryBeat
+  hasStoryBeat,
+  dayOffset,
+  periodLabel,
+  shortDateISO,
+  getNextRecoveryDate
 } from '../src/state/selectors.js';
+import {
+  isActivityBlockingUpdate,
+  shouldShowUpdateBanner,
+  isIosSafari,
+  isStandaloneDisplay,
+  computeRestRemaining,
+  formatRestClock,
+  createPwaController
+} from '../src/state/pwa.js';
 import {
   createGroveCampMap,
   createIslandMap,
@@ -801,4 +814,136 @@ test('Phase 3: Party Manager, Move Bench, Manual teaching, Level-Up prompts, Sho
   assert.equal(store.toggleDecorPlaced(CAMP_DECOR[0].id).placed, false);
   assert.equal(store.toggleDecorPlaced(CAMP_DECOR[0].id).placed, true);
   assert.ok(store.getDb().stickers.includes('camp-stylist'));
+});
+
+test('Phase 4: DST spring-forward and fall-back date stability across 6-week schedules and recovery days', () => {
+  // US Spring-forward 2026 starts March 8 (week starts March 2 -> crosses Mar 8)
+  const springStart = '2026-03-02';
+  const expectedSpringPeriods = [
+    '3.2-3.8',
+    '3.9-3.15',
+    '3.16-3.22',
+    '3.23-3.29',
+    '3.30-4.5',
+    '4.6-4.12'
+  ];
+  for (let w = 0; w < 6; w++) {
+    assert.equal(periodLabel(springStart, w), expectedSpringPeriods[w]);
+    const startD = dayOffset(springStart, w * 7);
+    assert.equal(startD.getHours(), 12, `Week ${w} spring-forward start should remain noon local`);
+  }
+  assert.equal(shortDateISO(dayOffset('2026-03-07', 1)), '2026-03-08');
+  assert.equal(shortDateISO(dayOffset('2026-03-07', 2)), '2026-03-09');
+
+  // US Fall-back 2026 occurs November 1 (week starts Oct 26 -> crosses Nov 1)
+  const fallStart = '2026-10-26';
+  const expectedFallPeriods = [
+    '10.26-11.1',
+    '11.2-11.8',
+    '11.9-11.15',
+    '11.16-11.22',
+    '11.23-11.29',
+    '11.30-12.6'
+  ];
+  for (let w = 0; w < 6; w++) {
+    assert.equal(periodLabel(fallStart, w), expectedFallPeriods[w]);
+    const startD = dayOffset(fallStart, w * 7);
+    assert.equal(startD.getHours(), 12, `Week ${w} fall-back start should remain noon local`);
+  }
+  assert.equal(shortDateISO(dayOffset('2026-10-31', 1)), '2026-11-01');
+  assert.equal(shortDateISO(dayOffset('2026-10-31', 2)), '2026-11-02');
+
+  // Recovery-day gate across DST boundaries lands cleanly on local midnight +2 calendar days
+  const springVisit = new Date(2026, 2, 7, 23, 30, 0).getTime(); // Sat Mar 7 11:30pm
+  const springRec = getNextRecoveryDate({ logs: { '0A': { time: springVisit } } });
+  assert.equal(shortDateISO(springRec), '2026-03-09');
+  assert.equal(springRec.getHours(), 0);
+  assert.equal(springRec.getMinutes(), 0);
+
+  const fallVisit = new Date(2026, 9, 31, 23, 30, 0).getTime(); // Sat Oct 31 11:30pm
+  const fallRec = getNextRecoveryDate({ logs: { '0A': { time: fallVisit } } });
+  assert.equal(shortDateISO(fallRec), '2026-11-02');
+  assert.equal(fallRec.getHours(), 0);
+  assert.equal(fallRec.getMinutes(), 0);
+});
+
+test('Phase 4: Rest timer recovery from wall-clock timestamps after phone lock / long tab sleep', () => {
+  const start = 1_700_000_000_000;
+  const restEnd = start + 120_000; // 2:00 rest
+
+  assert.equal(computeRestRemaining(restEnd, start), 120);
+  assert.equal(formatRestClock(120), 'Rest 2:00');
+
+  // Mid-countdown wakeup after 45.2s sleep -> 75s remaining (1:15)
+  const mid = computeRestRemaining(restEnd, start + 45_200);
+  assert.equal(mid, 75);
+  assert.equal(formatRestClock(mid), 'Rest 1:15');
+
+  // Just before finish
+  assert.equal(computeRestRemaining(restEnd, start + 119_001), 1);
+  assert.equal(formatRestClock(1), 'Rest 0:01');
+
+  // Past end after 15-minute phone lock -> clamps cleanly to 0
+  assert.equal(computeRestRemaining(restEnd, start + 900_000), 0);
+  assert.equal(computeRestRemaining(0, start), 0);
+  assert.equal(computeRestRemaining(null, start), 0);
+});
+
+test('Phase 4: Update-deferral guard never interrupts active workouts or battles, plus iOS/standalone detection', () => {
+  assert.equal(isActivityBlockingUpdate({ activeWorkoutId: null, battleActive: false }), false);
+  assert.equal(isActivityBlockingUpdate({ activeWorkoutId: '0A', battleActive: false }), true);
+  assert.equal(isActivityBlockingUpdate({ activeWorkoutId: null, battleActive: true }), true);
+
+  assert.equal(shouldShowUpdateBanner({ updateReady: false, activeWorkoutId: null, battleActive: false }), false);
+  assert.equal(shouldShowUpdateBanner({ updateReady: true, activeWorkoutId: null, battleActive: false }), true);
+  assert.equal(shouldShowUpdateBanner({ updateReady: true, activeWorkoutId: '0A', battleActive: false }), false);
+  assert.equal(shouldShowUpdateBanner({ updateReady: true, activeWorkoutId: null, battleActive: true }), false);
+
+  // Controller refuses to post SKIP_WAITING while busy
+  let busy = true;
+  const posted = [];
+  const pwa = createPwaController({
+    win: { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }), location: { reload() {} } },
+    nav: { onLine: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', platform: 'iPhone', maxTouchPoints: 5 },
+    isProd: false,
+    isBusy: () => busy
+  });
+  assert.equal(pwa.getState().showIosHint, true);
+  assert.equal(isIosSafari('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/130.0 Safari/604.1', 'iPhone', 5), false);
+  assert.equal(isStandaloneDisplay({ matchMedia: () => ({ matches: true }) }, {}), true);
+
+  pwa._setWaitingForTest({ postMessage: msg => posted.push(msg) });
+  assert.equal(pwa.shouldShowUpdate(), false);
+  assert.deepEqual(pwa.applyUpdate(), { ok: false, reason: 'busy' });
+  assert.equal(posted.length, 0);
+
+  busy = false;
+  assert.equal(pwa.shouldShowUpdate(), true);
+  assert.deepEqual(pwa.applyUpdate(), { ok: true });
+  assert.deepEqual(posted, [{ type: 'SKIP_WAITING' }]);
+});
+
+test('Phase 4: Legacy v1, v2, v3, and v4 liftlings.v1 saves migrate and load cleanly', () => {
+  const v1 = {
+    pet: 0,
+    week: 0,
+    start: '2026-03-02',
+    hearts: 2,
+    logs: { '0A': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Leg press' } }, short: true, time: 1700000001 } }
+  };
+  const v2 = { ...v1, schemaVersion: 2, activeRegionId: 'back-to-bodybuilding-v1', frontierLogs: [], frontierStamps: [], customRegions: [] };
+  const v3 = { ...v2, schemaVersion: 3, trainerName: 'KoaFan', activeMap: 'island', seenStoryBeats: { b: 1 } };
+  const v4 = migrateSave(v3);
+
+  for (const [label, sample] of [['v1', v1], ['v2', v2], ['v3', v3], ['v4', v4]]) {
+    const store = createStore(makeMemoryStorage(sample));
+    const db = store.getDb();
+    assert.equal(db.schemaVersion, SAVE_SCHEMA_VERSION, `${label} should migrate to v${SAVE_SCHEMA_VERSION}`);
+    assert.equal(getCount(db), 1, `${label} visit count preserved`);
+    assert.equal(getLevel(db), 2, `${label} level preserved`);
+    assert.equal(db.hearts, 2, `${label} hearts preserved`);
+    assert.equal(db.party.length, 1, `${label} party initialized`);
+    assert.equal(db.roster.length, 1, `${label} roster initialized`);
+    assert.ok(db.roster[0].activeMoves.length >= 1, `${label} starter has active moves`);
+  }
 });

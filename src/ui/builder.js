@@ -1,5 +1,6 @@
 import { PATTERNS, EQUIPMENT, searchExercises, findExerciseById } from '../data/exerciseDb.js';
 import { REGION_THEMES, generateBadgesForWeeks, normalizeCartridge, slugify, validateCartridge } from '../data/plans/cartridge.js';
+import { shortDateISO } from '../state/selectors.js';
 import { button, esc } from './kit.js';
 
 const SESSION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -113,7 +114,7 @@ export function buildCartridgeFromDraft(draft) {
     theme: REGION_THEMES[draft.theme] ? draft.theme : 'starlit',
     tagline: `Custom ${weeklyGoal.join('/')} · ${weekCount} week${weekCount === 1 ? '' : 's'}`,
     weightUnit: draft.weightUnit === 'kg' ? 'kg' : 'lb',
-    defaultStart: new Date().toISOString().slice(0, 10),
+    defaultStart: shortDateISO(new Date()),
     weeklyGoal,
     shortVersion: {
       workouts: weeklyGoal,

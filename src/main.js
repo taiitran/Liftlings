@@ -3,6 +3,7 @@ import { getAllRegions, getRegionById } from './data/plans/index.js';
 import { REGION_THEMES, validateCartridge } from './data/plans/cartridge.js';
 import { findExerciseById, findExerciseByName, searchExercises, getSmartSwaps } from './data/exerciseDb.js';
 import { SAVE_KEY, validateSaveBackup, isValidISODate } from './state/schema.js';
+import { computeRestRemaining, createPwaController, formatRestClock } from './state/pwa.js';
 import {
   isFrontierKey,
   frontierKey,
@@ -75,6 +76,11 @@ const pop = $('#pop');
 const dialogueRoot = $('#dialogue-root');
 
 const store = createStore(globalThis.localStorage);
+const pwa = createPwaController({
+  isProd: Boolean(import.meta.env?.PROD),
+  isBusy: () => cur != null || battleState != null,
+  onChange: () => syncPwaUi()
+});
 let pick = 1;
 let tm = null;
 let ac = null;
@@ -138,13 +144,36 @@ function header() {
     + '</div></header>';
 }
 
+function renderPwaBadgesHtml(state = pwa.getState()) {
+  const parts = [];
+  if (state.isOffline) {
+    parts.push('<span class="pwa-pill offline" role="status">Offline · saves locally</span>');
+  }
+  if (state.updateVisible) {
+    parts.push('<button type="button" class="pwa-pill update" data-act="pwaupdate">↻ Update ready</button>');
+  }
+  return parts.join('');
+}
+
+function syncPwaUi() {
+  const state = pwa.getState();
+  const bar = $('#pwa-bar');
+  if (bar) bar.innerHTML = renderPwaBadgesHtml(state);
+  const dlgBar = $('#dlg-pwa');
+  if (dlgBar) dlgBar.innerHTML = renderPwaBadgesHtml(state);
+  if (pop.open && $('#dt')?.textContent === 'Training journal' && !cur && !battleState) {
+    showJournal();
+  }
+}
+
 function show(html) {
-  app.innerHTML = header() + html + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
+  app.innerHTML = header() + '<div id="pwa-bar" class="pwa-bar pwa-floating" aria-live="polite">' + renderPwaBadgesHtml() + '</div>' + html + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
   window.scrollTo(0, 0);
 }
 
 function dialog(title, content) {
   pop.innerHTML = '<div class="line top"><h2 id="dt">' + esc(title) + '</h2>' + tool('close', 'Close', 'cross') + '</div>'
+    + '<div id="dlg-pwa" class="dlg-pwa" aria-live="polite">' + renderPwaBadgesHtml() + '</div>'
     + content + '<div id="status" role="status"></div>';
   pop.setAttribute('aria-labelledby', 'dt');
   if (!pop.open) pop.showModal();
@@ -654,6 +683,7 @@ function logger() {
     + '</select></div>'
     + '<div class="foot"><div id="clock"></div>' + button('finish', 'Finish workout', 'btn gold wide') + '</div>'
   );
+  syncPwaUi();
   clock();
 }
 
@@ -691,10 +721,13 @@ function logSet(k) {
 function clock() {
   const c = $('#clock');
   if (!c || !cur) return;
-  const n = Math.ceil(((db().drafts[cur]?.rest || 0) - Date.now()) / 1000);
-  if (n < 1) { c.innerHTML = ''; return; }
+  const n = computeRestRemaining(db().drafts[cur]?.rest, Date.now());
+  if (n < 1) {
+    c.innerHTML = '';
+    return;
+  }
   if (!$('#seconds')) c.innerHTML = '<div class="line"><span id="seconds"></span>' + button('rest', 'Skip timer', 'link') + '</div>';
-  $('#seconds').textContent = 'Rest ' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  $('#seconds').textContent = formatRestClock(n);
 }
 setInterval(clock, 500);
 
@@ -766,7 +799,7 @@ function completeWorkout(id) {
 }
 
 function showJournal() {
-  dialog('Training journal', renderJournalModal(db(), region(), restoreState));
+  dialog('Training journal', renderJournalModal(db(), region(), restoreState, pwa.getState()));
 }
 
 function showRecord(id) {
@@ -973,8 +1006,22 @@ function perform(a) {
     case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
     case 'help': explain(); break;
     case 'adopt': if (s.pet !== null) break; store.adoptStarter(pick); chime([392, 494, 587, 784]); camp(); break;
-    case 'close': pop.close(); battleState = null; flushPendingBeat(); break;
-    case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); flushPendingBeat(); break;
+    case 'close': pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
+    case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); syncPwaUi(); flushPendingBeat(); break;
+    case 'pwaupdate': {
+      const res = pwa.applyUpdate();
+      if (!res.ok && res.reason === 'busy') {
+        notice('Finish your workout or battle before updating.');
+      }
+      break;
+    }
+    case 'pwainstall': {
+      pwa.promptInstall().then(choice => {
+        if (choice?.outcome === 'accepted') notice('Liftlings installed!');
+        syncPwaUi();
+      });
+      break;
+    }
     case 'storybeat': pop.close(); render(); flushPendingBeat(); break;
     case 'qtrain': triggerQuickTrain(); break;
     case 'tpad': showTouchPad = !showTouchPad; camp(); break;
@@ -1533,4 +1580,22 @@ window.addEventListener('storage', e => {
   notice('Updated from another tab.');
 });
 
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (cur && db().drafts[cur]) store.save();
+    overworld?.pause?.();
+  } else {
+    clock();
+    overworld?.resume?.();
+    syncPwaUi();
+  }
+});
+
+window.addEventListener('pageshow', () => {
+  clock();
+  overworld?.resume?.();
+  syncPwaUi();
+});
+
 render();
+pwa.init();

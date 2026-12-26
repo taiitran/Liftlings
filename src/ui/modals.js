@@ -119,10 +119,31 @@ export function renderSwapModal(exercise, currentName, query = '') {
   `;
 }
 
-export function renderJournalModal(db, region, restoreState = null) {
+export function renderJournalModal(db, region, restoreState = null, pwaState = null) {
   const visits = getCount(db);
   const fLogs = db.frontierLogs || [];
   const fStamps = db.frontierStamps || [];
+
+  const appStatusCard = pwaState ? `
+    <section class="card pwa-card">
+      <div class="line wrap">
+        <h3>App &amp; Offline</h3>
+        ${pwaState.isOffline
+          ? '<span class="pill offline-inline">Offline · saves locally</span>'
+          : (pwaState.isStandalone
+            ? `<span class="pill match">Installed · ${pwaState.swReady ? 'ready offline' : 'syncing'}</span>`
+            : `<span class="pill ${pwaState.swReady ? 'match' : ''}">${pwaState.swReady ? 'Ready offline' : 'Offline-ready'}</span>`)}
+      </div>
+      ${pwaState.updateVisible
+        ? `<p class="small-note">A newer version of Liftlings is ready. It will only reload when you tap below.</p>${button('pwaupdate', '↻ Update ready · Reload now', 'btn gold sm wide')}`
+        : ''}
+      ${pwaState.canInstall
+        ? `<p class="small-note">Install Liftlings to your home screen for quick gym launches and full offline play.</p>${button('pwainstall', 'Install App', 'btn gold sm wide')}`
+        : (pwaState.showIosHint
+          ? '<p class="small-note pwa-ios-hint">iOS Safari: tap Share → Add to Home Screen to install.</p>'
+          : '')}
+    </section>
+  ` : '';
 
   let restoreSection = `
     <div class="card">
@@ -194,6 +215,7 @@ export function renderJournalModal(db, region, restoreState = null) {
         </div>
       </section>
     ` : ''}
+    ${appStatusCard}
     ${restoreSection}
     ${fLogs.length ? `
       <section class="card">

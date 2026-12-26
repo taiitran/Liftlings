@@ -90,6 +90,9 @@ export function createOverworldEngine({
   let tick = 0;
   let rafId = null;
   let destroyed = false;
+  let paused = false;
+  let lastFrameNow = 0;
+  let animAccumMs = 0;
   let lastNearbyId = null;
 
   function emitNearby() {
@@ -276,7 +279,8 @@ export function createOverworldEngine({
 
   function update(now) {
     if (player.moving) {
-      const t = Math.min(1, (now - player.moveStart) / STEP_MS);
+      const elapsed = Math.max(0, now - player.moveStart);
+      const t = STEP_MS > 0 ? Math.min(1, elapsed / STEP_MS) : 1;
       player.renderX = (player.moveFromX + (player.x - player.moveFromX) * t) * TILE_SIZE;
       player.renderY = (player.moveFromY + (player.y - player.moveFromY) * t) * TILE_SIZE;
       follower.renderX = (follower.fromX + (follower.x - follower.fromX) * t) * TILE_SIZE;
@@ -318,7 +322,6 @@ export function createOverworldEngine({
   }
 
   function draw(now) {
-    tick++;
     ctx.imageSmoothingEnabled = false;
 
     // 1. Tiles
@@ -394,31 +397,86 @@ export function createOverworldEngine({
   }
 
   function loop(now) {
-    if (destroyed) return;
+    if (destroyed || paused) {
+      rafId = null;
+      return;
+    }
+    // Clamp frame delta to avoid runaway animation jumps after tab sleep or phone lock.
+    const rawDt = lastFrameNow > 0 ? now - lastFrameNow : 16.7;
+    const clampedDt = Math.max(0, Math.min(50, rawDt));
+    lastFrameNow = now;
+    animAccumMs += clampedDt;
+    if (animAccumMs >= 16.7) {
+      tick++;
+      animAccumMs %= 16.7;
+    }
     update(now);
     draw(now);
     rafId = requestAnimationFrame(loop);
   }
 
+  function pause() {
+    paused = true;
+    heldDir = null;
+    if (rafId != null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function resume() {
+    if (destroyed) return;
+    paused = false;
+    lastFrameNow = 0;
+    const now = performance.now();
+    // Snap any overdue walk step cleanly instead of animating a giant jump.
+    if (player.moving && (now - player.moveStart) >= STEP_MS) {
+      update(now);
+    }
+    draw(now);
+    if (rafId == null && !(typeof document !== 'undefined' && document.hidden)) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function onVisibilityChange() {
+    if (typeof document !== 'undefined' && document.hidden) pause();
+    else resume();
+  }
+
+  function onPageShow() {
+    resume();
+  }
+
   canvas.addEventListener('click', handleCanvasTap);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pageshow', onPageShow);
 
   emitNearby();
   draw(performance.now());
-  rafId = requestAnimationFrame(loop);
+  if (!(typeof document !== 'undefined' && document.hidden)) {
+    rafId = requestAnimationFrame(loop);
+  }
 
   return {
     moveDir,
     interact,
+    pause,
+    resume,
     getPosition: () => ({ x: player.x, y: player.y, dir: player.dir }),
     getNearby: () => getNearbyInteractable(map, player.x, player.y, player.dir),
     destroy() {
       destroyed = true;
+      paused = true;
       if (rafId != null) cancelAnimationFrame(rafId);
+      rafId = null;
       canvas.removeEventListener('click', handleCanvasTap);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pageshow', onPageShow);
     }
   };
 }

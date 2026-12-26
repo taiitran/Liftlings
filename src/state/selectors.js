@@ -116,9 +116,13 @@ export const shortDateISO = d => [
 ].join('-');
 
 export const dayOffset = (startISO, n) => {
-  const d = new Date(startISO + 'T12:00:00');
-  d.setDate(d.getDate() + n);
-  return d;
+  const parts = String(startISO || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(v => !Number.isFinite(v))) {
+    const fallback = new Date();
+    return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate() + n, 12, 0, 0, 0);
+  }
+  // Construct via local calendar Y/M/D at noon so DST spring-forward/fall-back never shifts the date.
+  return new Date(parts[0], parts[1] - 1, parts[2] + n, 12, 0, 0, 0);
 };
 
 export const shortDate = d => (d.getMonth() + 1) + '.' + d.getDate();
@@ -128,9 +132,8 @@ export function getNextRecoveryDate(db) {
   const previous = Math.max(0, ...allEntries(db).map(v => Number(v?.time) || 0));
   if (!previous) return null;
   const lastVisit = new Date(previous);
-  lastVisit.setHours(0, 0, 0, 0);
-  lastVisit.setDate(lastVisit.getDate() + 2);
-  return lastVisit;
+  // Pure local calendar increment avoids DST midnight gaps or 23h/25h drift.
+  return new Date(lastVisit.getFullYear(), lastVisit.getMonth(), lastVisit.getDate() + 2, 0, 0, 0, 0);
 }
 
 export function getRegionCycleCount(db, regionId = db.activeRegionId) {
