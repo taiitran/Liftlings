@@ -1,3 +1,5 @@
+import { CAMP_DECOR } from '../data/creatures.js';
+
 export const TILE_SIZE = 16;
 export const MAP_COLS = 16;
 export const MAP_ROWS = 10;
@@ -178,7 +180,7 @@ function paintRect(grid, x, y, w, h, tile) {
   }
 }
 
-export function createGroveCampMap() {
+export function createGroveCampMap(placedDecorIds = []) {
   const tiles = createGrid(T.GRASS);
 
   // Border trees
@@ -230,6 +232,21 @@ export function createGroveCampMap() {
     { id: 'lantern-r', type: 'lantern', x: 8, y: 7 },
     { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: 'Koa' }
   ];
+
+  // Append placed Camp Decorations purchased with Hearts
+  const placedSet = new Set(Array.isArray(placedDecorIds) ? placedDecorIds : []);
+  for (const dec of CAMP_DECOR) {
+    if (placedSet.has(dec.id)) {
+      props.push({
+        id: `decor-${dec.id}`,
+        type: `decor-${dec.id}`,
+        x: dec.tile.x,
+        y: dec.tile.y,
+        solid: false,
+        isDecor: true
+      });
+    }
+  }
 
   // Interactable tiles (walk up to & tap/interact, or tap directly to walk beside & interact)
   const interactables = [

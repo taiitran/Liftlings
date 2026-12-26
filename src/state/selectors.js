@@ -193,3 +193,28 @@ export function getTrainerRank(db) {
     progress
   };
 }
+
+export function getPartyLiftlings(db) {
+  const roster = Array.isArray(db.roster) ? db.roster : [];
+  const partyUids = Array.isArray(db.party) ? db.party : [];
+  const list = partyUids.map(uid => roster.find(r => r.uid === uid)).filter(Boolean);
+  if (!list.length && roster.length) return [roster[0]];
+  return list.slice(0, 4);
+}
+
+export function getLeadLiftling(db) {
+  return getPartyLiftlings(db)[0] || null;
+}
+
+export function getLiftlingByUid(db, uid) {
+  return (db.roster || []).find(r => r.uid === uid) || null;
+}
+
+export function hasSticker(db, stickerId) {
+  return Array.isArray(db.stickers) && db.stickers.includes(stickerId);
+}
+
+export function getPlacedDecorIds(db) {
+  const owned = new Set(db.campDecor?.owned || []);
+  return (db.campDecor?.placed || []).filter(id => owned.has(id));
+}

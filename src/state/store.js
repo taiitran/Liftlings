@@ -2,6 +2,19 @@ import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { normalizeCartridge, validateCartridge } from '../data/plans/cartridge.js';
 import { findFrontierById } from '../data/frontier.js';
 import {
+  CAMP_DECOR,
+  MANUALS,
+  MOVES,
+  SHOP_ITEMS,
+  SPECIES,
+  STICKERS,
+  createLiftlingInstance,
+  getEvolvedSpeciesId,
+  getNewlyUnlockedMoves,
+  getStarterSpeciesId,
+  isManualCompatible
+} from '../data/creatures.js';
+import {
   SAVE_KEY,
   BADGE_TIERS,
   VALID_DIRS,
@@ -15,6 +28,7 @@ import {
   isFrontierKey,
   frontierIdFromKey,
   getActiveRegion,
+  getLevel,
   getRegionCycleCount,
   isRegionComplete,
   isWeekCleared,
@@ -144,9 +158,312 @@ export function createStore(storage = globalThis.localStorage) {
     return persist();
   }
 
+  function applyLevelUpToRoster(oldLevel, newLevel) {
+    const evolutions = [];
+    const movePrompts = [];
+    const autoEquipped = [];
+    const partySet = new Set(db.party || []);
+    for (const inst of (db.roster || [])) {
+      // Only party Liftlings (or starter-0) receive level-up prompts cleanly
+      const spBefore = SPECIES[inst.speciesId];
+      if (!spBefore) continue;
+      const evolvedId = getEvolvedSpeciesId(inst.speciesId, newLevel);
+      if (evolvedId !== inst.speciesId && SPECIES[evolvedId]) {
+        const prevName = inst.nickname || spBefore.name;
+        const spAfter = SPECIES[evolvedId];
+        inst.speciesId = evolvedId;
+        inst.abilityId = spAfter.abilityId;
+        if (prevName === spBefore.name) inst.nickname = spAfter.name;
+        evolutions.push({ uid: inst.uid, fromName: spBefore.name, toName: spAfter.name, speciesId: evolvedId });
+      }
+      const newlyUnlocked = getNewlyUnlockedMoves(inst.speciesId, oldLevel, newLevel);
+      for (const moveId of newlyUnlocked) {
+        if (!inst.unlockedMoves.includes(moveId)) {
+          inst.unlockedMoves.push(moveId);
+        }
+        if (inst.activeMoves.includes(moveId)) continue;
+        if (inst.activeMoves.length < 4) {
+          inst.activeMoves.push(moveId);
+          autoEquipped.push({ uid: inst.uid, name: inst.nickname, moveId });
+        } else if (partySet.has(inst.uid)) {
+          movePrompts.push({ uid: inst.uid, name: inst.nickname, speciesId: inst.speciesId, moveId });
+        }
+      }
+    }
+    return { evolutions, movePrompts, autoEquipped };
+  }
+
+  function adoptStarter(petIdx) {
+    if (db.pet !== null || ![0, 1, 2].includes(petIdx)) return false;
+    db.pet = petIdx;
+    const lv = getLevel(db);
+    const spId = getStarterSpeciesId(petIdx, +(lv >= 5) + +(lv >= 11));
+    const starter = createLiftlingInstance({ uid: 'starter-0', speciesId: spId, level: lv });
+    db.roster = [starter];
+    db.party = [starter.uid];
+    return persist();
+  }
+
+  function addLiftlingToRoster(speciesId, { nickname = null, variant = 'default', addToPartyIfSpace = true } = {}) {
+    if (!SPECIES[speciesId]) return null;
+    const lv = getLevel(db);
+    const uid = `${speciesId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const inst = createLiftlingInstance({ uid, speciesId, level: lv, nickname, variant });
+    db.roster ??= [];
+    db.party ??= [];
+    db.roster.push(inst);
+    let addedToParty = false;
+    if (addToPartyIfSpace && db.party.length < 4) {
+      db.party.push(inst.uid);
+      addedToParty = true;
+    }
+    awardStickerInternal('first-befriend');
+    if (db.party.length >= 4) awardStickerInternal('party-full');
+    persist();
+    return { instance: inst, addedToParty };
+  }
+
+  function setLeadPartner(uid) {
+    if (!(db.roster || []).some(r => r.uid === uid)) return false;
+    db.party ??= [];
+    const rest = db.party.filter(id => id !== uid);
+    db.party = [uid, ...rest].slice(0, 4);
+    const lead = db.roster.find(r => r.uid === uid);
+    if (lead && SPECIES[lead.speciesId]?.isStarter) {
+      db.pet = SPECIES[lead.speciesId].petIdx;
+    }
+    return persist();
+  }
+
+  function addToParty(uid) {
+    if (!(db.roster || []).some(r => r.uid === uid)) return { ok: false, reason: 'missing' };
+    db.party ??= [];
+    if (db.party.includes(uid)) return { ok: false, reason: 'already-in-party' };
+    if (db.party.length >= 4) return { ok: false, reason: 'party-full' };
+    db.party.push(uid);
+    if (db.party.length >= 4) awardStickerInternal('party-full');
+    persist();
+    return { ok: true };
+  }
+
+  function removeFromParty(uid) {
+    db.party ??= [];
+    if (!db.party.includes(uid)) return { ok: false, reason: 'not-in-party' };
+    if (db.party.length <= 1) return { ok: false, reason: 'min-one' };
+    db.party = db.party.filter(id => id !== uid);
+    persist();
+    return { ok: true };
+  }
+
+  function renameLiftling(uid, nickname) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst) return null;
+    const cleaned = String(nickname ?? '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    inst.nickname = cleaned || SPECIES[inst.speciesId]?.name || inst.nickname;
+    persist();
+    return inst.nickname;
+  }
+
+  function equipMove(uid, moveId, replaceSlotIdx = null) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst || !MOVES[moveId] || !inst.unlockedMoves.includes(moveId)) return { ok: false, reason: 'unavailable' };
+    if (inst.activeMoves.includes(moveId)) return { ok: false, reason: 'already-equipped' };
+    if (replaceSlotIdx != null && replaceSlotIdx >= 0 && replaceSlotIdx < inst.activeMoves.length) {
+      inst.activeMoves[replaceSlotIdx] = moveId;
+    } else if (inst.activeMoves.length < 4) {
+      inst.activeMoves.push(moveId);
+    } else {
+      return { ok: false, reason: 'slots-full' };
+    }
+    awardStickerInternal('move-tinkerer');
+    persist();
+    return { ok: true, activeMoves: inst.activeMoves.slice() };
+  }
+
+  function removeMove(uid, moveId) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst) return { ok: false, reason: 'missing' };
+    if (!inst.activeMoves.includes(moveId)) return { ok: false, reason: 'not-equipped' };
+    if (inst.activeMoves.length <= 1) return { ok: false, reason: 'min-one' };
+    inst.activeMoves = inst.activeMoves.filter(m => m !== moveId);
+    awardStickerInternal('move-tinkerer');
+    persist();
+    return { ok: true, activeMoves: inst.activeMoves.slice() };
+  }
+
+  function swapMove(uid, activeIdx, benchMoveId) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst || !MOVES[benchMoveId] || !inst.unlockedMoves.includes(benchMoveId)) return { ok: false, reason: 'unavailable' };
+    if (activeIdx < 0 || activeIdx >= inst.activeMoves.length) return { ok: false, reason: 'bad-slot' };
+    if (inst.activeMoves.includes(benchMoveId)) return { ok: false, reason: 'already-equipped' };
+    inst.activeMoves[activeIdx] = benchMoveId;
+    awardStickerInternal('move-tinkerer');
+    persist();
+    return { ok: true, activeMoves: inst.activeMoves.slice() };
+  }
+
+  function reorderMove(uid, fromIdx, toIdx) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst) return { ok: false, reason: 'missing' };
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= inst.activeMoves.length || toIdx >= inst.activeMoves.length) {
+      return { ok: false, reason: 'bad-slot' };
+    }
+    const copy = inst.activeMoves.slice();
+    const [item] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, item);
+    inst.activeMoves = copy;
+    awardStickerInternal('move-tinkerer');
+    persist();
+    return { ok: true, activeMoves: inst.activeMoves.slice() };
+  }
+
+  function teachManual(uid, manualId) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    const manual = MANUALS.find(m => m.id === manualId);
+    if (!inst || !manual) return { ok: false, reason: 'missing' };
+    if (!(db.inventory?.manuals || []).includes(manualId)) return { ok: false, reason: 'not-owned' };
+    if (!isManualCompatible(inst.speciesId, manualId)) return { ok: false, reason: 'incompatible' };
+    if (inst.unlockedMoves.includes(manual.moveId)) return { ok: false, reason: 'already-known' };
+    inst.unlockedMoves.push(manual.moveId);
+    let equipped = false;
+    if (inst.activeMoves.length < 4) {
+      inst.activeMoves.push(manual.moveId);
+      equipped = true;
+    }
+    awardStickerInternal('manual-pro');
+    persist();
+    return { ok: true, moveId: manual.moveId, equipped };
+  }
+
+  function consumeInventoryItem(itemId, amount = 1) {
+    if (!db.inventory || typeof db.inventory[itemId] !== 'number') return false;
+    if (db.inventory[itemId] < amount) return false;
+    db.inventory[itemId] -= amount;
+    return persist();
+  }
+
+  function grantInventoryItem(itemId, amount = 1) {
+    db.inventory ??= { cloverDew: 0, warmTea: 0, groveTreat: 0, manuals: [] };
+    if (typeof db.inventory[itemId] !== 'number') return false;
+    db.inventory[itemId] += Math.max(1, Math.floor(amount));
+    return persist();
+  }
+
+  function grantManual(manualId) {
+    if (!MANUALS.some(m => m.id === manualId)) return false;
+    db.inventory ??= { cloverDew: 0, warmTea: 0, groveTreat: 0, manuals: [] };
+    if (db.inventory.manuals.includes(manualId)) return false;
+    db.inventory.manuals.push(manualId);
+    return persist();
+  }
+
+  function awardStickerInternal(stickerId) {
+    if (!STICKERS.some(s => s.id === stickerId)) return false;
+    db.stickers ??= [];
+    if (db.stickers.includes(stickerId)) return false;
+    db.stickers.push(stickerId);
+    return true;
+  }
+
+  function awardSticker(stickerId) {
+    const added = awardStickerInternal(stickerId);
+    if (added) persist();
+    return added;
+  }
+
+  function buyShopItem(kind, itemId) {
+    db.inventory ??= { cloverDew: 0, warmTea: 0, groveTreat: 0, manuals: [] };
+    db.campDecor ??= { owned: [], placed: [] };
+    if (kind === 'item') {
+      const def = SHOP_ITEMS.find(x => x.id === itemId);
+      if (!def) return { ok: false, reason: 'missing' };
+      if (db.hearts < def.cost) return { ok: false, reason: 'no-hearts' };
+      db.hearts -= def.cost;
+      db.inventory[def.id] = (db.inventory[def.id] || 0) + 1;
+      persist();
+      return { ok: true, name: def.name, cost: def.cost };
+    }
+    if (kind === 'manual') {
+      const def = MANUALS.find(x => x.id === itemId);
+      if (!def) return { ok: false, reason: 'missing' };
+      if (db.inventory.manuals.includes(def.id)) return { ok: false, reason: 'owned' };
+      if (db.hearts < def.cost) return { ok: false, reason: 'no-hearts' };
+      db.hearts -= def.cost;
+      db.inventory.manuals.push(def.id);
+      persist();
+      return { ok: true, name: def.name, cost: def.cost };
+    }
+    if (kind === 'decor') {
+      const def = CAMP_DECOR.find(x => x.id === itemId);
+      if (!def) return { ok: false, reason: 'missing' };
+      if (db.campDecor.owned.includes(def.id)) return { ok: false, reason: 'owned' };
+      if (db.hearts < def.cost) return { ok: false, reason: 'no-hearts' };
+      db.hearts -= def.cost;
+      db.campDecor.owned.push(def.id);
+      db.campDecor.placed.push(def.id);
+      awardStickerInternal('camp-stylist');
+      persist();
+      return { ok: true, name: def.name, cost: def.cost };
+    }
+    return { ok: false, reason: 'unknown-kind' };
+  }
+
+  function toggleDecorPlaced(decorId) {
+    db.campDecor ??= { owned: [], placed: [] };
+    if (!db.campDecor.owned.includes(decorId)) return { ok: false, reason: 'not-owned' };
+    const idx = db.campDecor.placed.indexOf(decorId);
+    let placed;
+    if (idx >= 0) {
+      db.campDecor.placed.splice(idx, 1);
+      placed = false;
+    } else {
+      db.campDecor.placed.push(decorId);
+      awardStickerInternal('camp-stylist');
+      placed = true;
+    }
+    persist();
+    return { ok: true, placed };
+  }
+
+  function recordBattleResult(mode, outcome) {
+    const rewards = { hearts: 0, sticker: null, manual: null };
+    if (outcome !== 'won') return rewards;
+    if (mode === 'arena') {
+      db.arenaWins = (db.arenaWins || 0) + 1;
+      db.hearts = (db.hearts || 0) + 1;
+      rewards.hearts = 1;
+      if (db.arenaWins >= 3 && awardStickerInternal('arena-champ')) {
+        rewards.sticker = 'arena-champ';
+      }
+      // Award an unowned manual every 2nd arena win as a fun rest-day reward!
+      if (db.arenaWins % 2 === 0) {
+        db.inventory ??= { cloverDew: 0, warmTea: 0, groveTreat: 0, manuals: [] };
+        const nextManual = MANUALS.find(m => !db.inventory.manuals.includes(m.id));
+        if (nextManual) {
+          db.inventory.manuals.push(nextManual.id);
+          rewards.manual = nextManual.id;
+        }
+      }
+      persist();
+    } else if (mode === 'dojo') {
+      db.hearts = (db.hearts || 0) + 1;
+      rewards.hearts = 1;
+      if (awardStickerInternal('first-dojo')) rewards.sticker = 'first-dojo';
+      persist();
+    } else if (mode === 'rival') {
+      db.hearts = (db.hearts || 0) + 1;
+      rewards.hearts = 1;
+      if (awardStickerInternal('rival-spar')) rewards.sticker = 'rival-spar';
+      persist();
+    }
+    return rewards;
+  }
+
   function finishWorkout(id) {
     const d = db.drafts[id];
     if (!d || !totalSets(d)) return null;
+    const oldLevel = getLevel(db);
+    const prevRosterJson = JSON.stringify(db.roster || []);
 
     if (isFrontierKey(id)) {
       const fid = frontierIdFromKey(id);
@@ -172,13 +489,16 @@ export function createStore(storage = globalThis.localStorage) {
         time: record.time
       });
       delete db.drafts[id];
+      const newLevel = getLevel(db);
+      const levelUpInfo = applyLevelUpToRoster(oldLevel, newLevel);
       if (!persist()) {
         db.frontierLogs.pop();
         db.frontierStamps.pop();
         db.drafts[id] = d;
+        db.roster = JSON.parse(prevRosterJson);
         return null;
       }
-      return { kind: 'frontier', record, frontier };
+      return { kind: 'frontier', record, frontier, oldLevel, newLevel, ...levelUpInfo };
     }
 
     if (db.logs[id]) return null;
@@ -206,9 +526,13 @@ export function createStore(storage = globalThis.localStorage) {
       }
     }
 
+    const newLevel = getLevel(db);
+    const levelUpInfo = applyLevelUpToRoster(oldLevel, newLevel);
+
     if (!persist()) {
       delete db.logs[id];
       db.drafts[id] = d;
+      db.roster = JSON.parse(prevRosterJson);
       if (badgeAward) {
         db.badges[region.id] = JSON.parse(prevBadgeJson);
       }
@@ -222,7 +546,10 @@ export function createStore(storage = globalThis.localStorage) {
       sessionId: parsed?.sessionId || '',
       isOptional: !!sessionDef?.optional,
       weekCleared: nowWeekCleared && !wasWeekCleared,
-      badgeAward
+      badgeAward,
+      oldLevel,
+      newLevel,
+      ...levelUpInfo
     };
   }
 
@@ -334,6 +661,24 @@ export function createStore(storage = globalThis.localStorage) {
     setOverworldPos,
     markStoryBeatSeen,
     saveCustomRegion,
-    deleteCustomRegion
+    deleteCustomRegion,
+    adoptStarter,
+    addLiftlingToRoster,
+    setLeadPartner,
+    addToParty,
+    removeFromParty,
+    renameLiftling,
+    equipMove,
+    removeMove,
+    swapMove,
+    reorderMove,
+    teachManual,
+    consumeInventoryItem,
+    grantInventoryItem,
+    grantManual,
+    awardSticker,
+    buyShopItem,
+    toggleDecorPlaced,
+    recordBattleResult
   };
 }

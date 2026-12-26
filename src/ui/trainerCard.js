@@ -1,8 +1,10 @@
 import { getAllRegions } from '../data/plans/index.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
+import { STICKERS, getLiftlingDisplayName, getSpeciesSpriteSrc } from '../data/creatures.js';
 import {
   getBadgeRecord,
   getCount,
+  getLeadLiftling,
   getLevel,
   getRegionCycleCount,
   getStage,
@@ -72,6 +74,12 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
   const level = getLevel(db);
   const stage = getStage(db);
   const rank = getTrainerRank(db);
+  const lead = getLeadLiftling(db);
+  const leadImg = lead
+    ? `<img src="${esc(getSpeciesSpriteSrc(lead.speciesId))}" alt="${esc(getLiftlingDisplayName(lead))}" draggable="false">`
+    : beast(db.pet ?? 0, stage);
+  const leadName = lead ? getLiftlingDisplayName(lead) : nameAt(db.pet ?? 0, stage);
+  const earnedStickers = new Set(db.stickers || []);
   const totalBadges = getTotalBadges(db);
   const stampCount = (db.frontierStamps || []).length;
   const cycles = getRegionCycleCount(db, activeRegion?.id);
@@ -87,7 +95,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
   return `
     <section class="tc-hero card">
       <div class="tc-identity">
-        <div class="tc-pet">${beast(db.pet ?? 0, stage)}</div>
+        <div class="tc-pet">${leadImg}</div>
         <div class="tc-meta">
           <div class="tc-name-row">
             <label class="sr-only" for="trainer-name-input">Trainer Name</label>
@@ -96,7 +104,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
           </div>
           <div class="meta-row">
             <span class="pill accent">Rank: ${esc(rank.name)}</span>
-            <span class="pill">${esc(nameAt(db.pet ?? 0, stage))} · Lv. ${level}</span>
+            <span class="pill">${esc(leadName)} · Lv. ${level}</span>
           </div>
           <div class="tc-rank-bar-wrap">
             <div class="bar"><i style="width:${rank.progress}%"></i></div>
@@ -179,8 +187,23 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
       `) : '<p class="small-note" style="margin-top:8px">Tap any Badge slot to inspect details or polish earned Badges!</p>'}
     </section>
 
+    <section class="card">
+      <div class="line wrap">
+        <h3>Journal Stickers</h3>
+        <span class="pill">${earnedStickers.size}/${STICKERS.length}</span>
+      </div>
+      <div class="sticker-grid">
+        ${STICKERS.map(st => {
+          const got = earnedStickers.has(st.id);
+          return `<span class="sticker-chip ${got ? 'earned' : 'locked'}" title="${esc(st.desc)}">${got ? '★' : '☆'} ${esc(st.name)}</span>`;
+        }).join('')}
+      </div>
+    </section>
+
     <div class="actions wrap">
-      ${button('play', 'Play Meadow Match', 'btn')}
+      ${button('party', 'Party & Moves', 'btn gold')}
+      ${button('shop', 'Camp Shop', 'btn')}
+      ${button('playhub', 'Rest-Day Play', 'btn')}
       ${button('guide', 'Field Guide', 'btn')}
     </div>
     ${button('home', 'Back to camp', 'btn wide')}

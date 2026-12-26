@@ -17,6 +17,7 @@ import {
   drawTile,
   getPetSpriteImage
 } from './sprites.js';
+import { getLiftlingSpriteImage } from './wildSprites.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
 
 export function createOverworldEngine({
@@ -25,6 +26,7 @@ export function createOverworldEngine({
   initialPos,
   petIdx = 0,
   petStage = 0,
+  leadSpeciesId = null,
   clearedCount = 0,
   isBlocked = () => false,
   onMove = () => {},
@@ -43,7 +45,8 @@ export function createOverworldEngine({
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
   // Preload pet sprite immediately
-  getPetSpriteImage(petIdx, petStage);
+  if (leadSpeciesId) getLiftlingSpriteImage(leadSpeciesId, petIdx, petStage);
+  else getPetSpriteImage(petIdx, petStage);
 
   const startX = Number.isInteger(initialPos?.x) && canMoveTo(map, initialPos.x, initialPos.y) ? initialPos.x : map.spawn.x;
   const startY = Number.isInteger(initialPos?.y) && canMoveTo(map, initialPos.x, initialPos.y) ? initialPos.y : map.spawn.y;
@@ -366,7 +369,7 @@ export function createOverworldEngine({
     const bob = reduced ? 0 : (Math.floor(tick / 18) % 2 === 0 ? 0 : -1);
     renderables.push({
       sortY: follower.renderY + 13,
-      draw: () => drawFollowerPet(ctx, follower.renderX, follower.renderY, petIdx, petStage, bob)
+      draw: () => drawFollowerPet(ctx, follower.renderX, follower.renderY, petIdx, petStage, bob, leadSpeciesId)
     });
 
     // Player Trainer

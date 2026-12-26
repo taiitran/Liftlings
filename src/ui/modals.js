@@ -1,4 +1,5 @@
 import { getSmartSwaps, findExerciseById, findExerciseByName } from '../data/exerciseDb.js';
+import { STICKERS } from '../data/creatures.js';
 import { FRONTIER_WORKOUTS } from '../data/frontier.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
 import { PREMADE_REGIONS, getAllRegions } from '../data/plans/index.js';
@@ -181,7 +182,18 @@ export function renderJournalModal(db, region, restoreState = null) {
       <span><strong>${visits * 100}</strong> XP</span>
       <span>♥ ${db.hearts}</span>
       <span>${fStamps.length} stamps</span>
+      <span>${(db.stickers || []).length}/${STICKERS.length} stickers</span>
     </div>
+    ${(db.stickers || []).length ? `
+      <section class="card">
+        <h3>Journal Stickers</h3>
+        <div class="sticker-grid">
+          ${STICKERS.filter(st => db.stickers.includes(st.id)).map(st =>
+            `<span class="sticker-chip earned" title="${esc(st.desc)}">★ ${esc(st.name)}</span>`
+          ).join('')}
+        </div>
+      </section>
+    ` : ''}
     ${restoreSection}
     ${fLogs.length ? `
       <section class="card">

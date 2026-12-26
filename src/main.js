@@ -8,7 +8,9 @@ import {
   frontierKey,
   getActiveRegion,
   getCount,
+  getLeadLiftling,
   getLevel,
+  getPlacedDecorIds,
   getStage,
   getSession,
   isShortAllowed,
@@ -27,10 +29,31 @@ import {
 } from './state/selectors.js';
 import { createStore } from './state/store.js';
 import { getStoryBeat, storyBeatKey } from './data/story.js';
+import {
+  MANUALS,
+  MOVES,
+  SPECIES,
+  WILD_FAMILY_IDS,
+  getLiftlingDisplayName,
+  getSpecies,
+  getSpeciesSpriteSrc
+} from './data/creatures.js';
+import {
+  buildArenaTeam,
+  buildDojoTeam,
+  buildPartyBattleTeam,
+  buildRivalTeam,
+  buildWildEncounter,
+  createBattle,
+  resolveTurn
+} from './battle/engine.js';
 import { createGroveCampMap, createIslandMap } from './world/maps.js';
 import { createOverworldEngine } from './world/engine.js';
 import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
+import { renderBattleModal } from './ui/battle.js';
+import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
+import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
 import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
 import {
   createBuilderDraft,
@@ -69,6 +92,13 @@ let pendingBeat = null;
 let tcTab = null;
 let tcBadgeId = null;
 let tcPolishKey = null;
+let battleState = null;
+let battleSubMenu = 'root';
+let battleRewards = null;
+let partySelectedUid = null;
+let partySwapMoveId = null;
+let shopTab = 'decor';
+let levelUpPrompts = [];
 
 const db = () => store.getDb();
 const region = () => getActiveRegion(db());
@@ -102,6 +132,7 @@ function header() {
   return '<header><div class="logo outline">'
     + svg('<path stroke="#152433" stroke-width="3" paint-order="stroke" fill="#ffd244" d="M1 10h2V6h2V4h4v6h6V4h4v2h2v4h2v4h-2v4h-2v2h-4v-6H9v6H5v-2H3v-4H1Z"/><path fill="#fff3a7" d="M5 5h2v11H5zm11 0h2v11h-2zM9 10h6v1H9z"/>', 49)
     + 'Liftlings</div><div class="tools">'
+    + (s.pet !== null ? tool('journal', 'Training journal', 'book') : '')
     + tool('sound', s.sound ? 'Mute sounds' : 'Turn on sounds', s.sound ? 'sound' : 'mute')
     + tool('help', 'How to play', 'help')
     + '</div></header>';
@@ -221,6 +252,58 @@ function showTrainerCard({ preserveTab = true } = {}) {
   }));
 }
 
+function showParty(selectedUid = null) {
+  partySelectedUid = selectedUid;
+  partySwapMoveId = null;
+  dialog(selectedUid ? 'Liftling Summary' : 'Party & Roster', renderPartyModal(db(), {
+    selectedUid: partySelectedUid,
+    swapBenchMoveId: partySwapMoveId
+  }));
+}
+
+function showShop(tab = shopTab) {
+  shopTab = tab;
+  dialog('Camp Shop', renderShopModal(db(), shopTab));
+}
+
+function showPlayHub() {
+  dialog('Rest-Day Play', renderPlayHubModal(db()));
+}
+
+function renderBattleDialog() {
+  if (!battleState) return;
+  dialog(battleState.title || 'Battle', renderBattleModal(battleState, db(), {
+    subMenu: battleSubMenu,
+    lastRewards: battleRewards
+  }));
+}
+
+function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
+  const s = db();
+  const r = region();
+  const lv = level();
+  const playerTeam = buildPartyBattleTeam(s, lv);
+  if (!playerTeam.length) {
+    notice('Adopt a starter Liftling first!');
+    return;
+  }
+  let config;
+  if (mode === 'wild') config = buildWildEncounter(r, weekIdx, lv);
+  else if (mode === 'dojo') config = buildDojoTeam(r, weekIdx, lv, { practice });
+  else if (mode === 'rival') config = buildRivalTeam(r, weekIdx, lv);
+  else config = buildArenaTeam(lv);
+
+  battleState = createBattle({
+    ...config,
+    mode,
+    playerTeam
+  });
+  battleSubMenu = 'root';
+  battleRewards = null;
+  chime([520, 660]);
+  renderBattleDialog();
+}
+
 function handleWorldInteract(interactable) {
   if (!interactable) return;
   chime([520]);
@@ -234,7 +317,7 @@ function handleWorldInteract(interactable) {
       planView(info.w);
       break;
     case 'match':
-      play();
+      showPlayHub();
       break;
     case 'ferry':
       showFerryMenu();
@@ -245,16 +328,24 @@ function handleWorldInteract(interactable) {
       camp();
       break;
     case 'rival':
-      playStoryBeat('rival', info.w, { force: true });
-      break;
-    case 'master':
-      playStoryBeat('master-greet', info.w, {
+      playStoryBeat('rival', info.w, {
         force: true,
-        action: info.nextSession ? { label: 'Start Workout', onClick: () => triggerQuickTrain() } : null
+        action: { label: 'Spar Koa', onClick: () => startBattle('rival', info.w) }
       });
       break;
+    case 'master': {
+      const hasB = !!s.logs[info.w + 'B'];
+      playStoryBeat('master-greet', info.w, {
+        force: true,
+        action: {
+          label: hasB ? 'Dojo Match' : 'Practice Spar',
+          onClick: () => startBattle('dojo', info.w, { practice: !hasB })
+        }
+      });
+      break;
+    }
     case 'wild-route':
-      playStoryBeat('wild-route', info.w, { force: true });
+      startBattle('wild', info.w);
       break;
     case 'card':
       showTrainerCard({ preserveTab: false });
@@ -291,18 +382,22 @@ function camp() {
   const xp = count() * 100;
   const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
   const progressWidth = stage() === 2 ? 100 : Math.min(100, (level() - (stage() === 0 ? 1 : 5)) / (stage() === 0 ? 4 : 6) * 100);
+  const lead = getLeadLiftling(s);
+  const leadName = lead ? getLiftlingDisplayName(lead) : petName();
+  const leadSprite = lead ? getSpeciesSpriteSrc(lead.speciesId) : `./${stage()}${i}.png`;
   const isIsland = s.activeMap === 'island';
-  const mapObj = isIsland ? createIslandMap(r, w) : createGroveCampMap();
+  const placedDecor = getPlacedDecorIds(s);
+  const mapObj = isIsland ? createIslandMap(r, w) : createGroveCampMap(placedDecor);
   const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : 'Grove Camp';
 
   show(
-    '<main class="camp rpg-camp">'
+    '<main class="camp rpg-camp' + (showTouchPad ? ' pad-open' : '') + '">'
     + '<section class="panel hud-strip">'
-    + '<button type="button" class="hud-pet-btn" data-act="card" aria-label="Open Trainer Card for ' + esc(petName()) + '">'
-    + '<img class="hud-pet-img" alt="' + esc(petName()) + '" src="./' + stage() + i + '.png" draggable="false">'
-    + '<div class="hud-pet-meta"><div class="line"><strong>' + esc(petName()) + '</strong><span class="bit">Lv.' + level() + '</span></div>'
+    + '<button type="button" class="hud-pet-btn" data-act="card" aria-label="Open Trainer Card for ' + esc(leadName) + '">'
+    + '<img class="hud-pet-img" alt="' + esc(leadName) + '" src="' + esc(leadSprite) + '" draggable="false">'
+    + '<div class="hud-pet-meta"><div class="line"><strong>' + esc(leadName) + '</strong><span class="bit">Lv.' + level() + '</span></div>'
     + '<div class="bar hud-bar"><i style="width:' + progressWidth + '%"></i></div>'
-    + '<div class="hud-sub">' + xp + ' XP · ' + esc(s.trainerName || 'Trainer') + '</div></div></button>'
+    + '<div class="hud-sub">' + xp + ' XP · ♥ ' + (s.hearts || 0) + ' · ' + esc(s.trainerName || 'Trainer') + '</div></div></button>'
     + '<div class="hud-right">'
     + '<button type="button" class="region-pill" style="background:' + theme.chip + ';color:' + theme.ink + ';border-color:' + theme.accent + '" data-act="regions">' + esc(r.regionName) + ' ▾</button>'
     + '<span class="hud-tokens">' + required.map(l => '<span class="token sm ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</span>'
@@ -350,10 +445,11 @@ function camp() {
 
     + '<nav class="quick-dock" aria-label="Quick actions">'
     + button('qtrain', icon('weight', 18, '#a66212') + '<span>Train</span>', 'btn gold')
+    + button('party', icon('paw', 18, '#2b7547') + '<span>Party</span>', 'btn')
+    + button('playhub', icon('heart', 18, '#c94338') + '<span>Play</span>', 'btn')
     + button('regions', icon('map', 18, '#216456') + '<span>Regions</span>', 'btn')
     + button('frontier', icon('compass', 18, '#1f648a') + '<span>Frontier</span>', 'btn')
-    + button('card', icon('paw', 18, '#6c52bd') + '<span>Card</span>', 'btn')
-    + button('journal', icon('book', 18) + '<span>Journal</span>', 'btn')
+    + button('card', icon('book', 18, '#6c52bd') + '<span>Card</span>', 'btn')
     + '</nav>'
   );
 
@@ -366,6 +462,7 @@ function camp() {
       initialPos: s.overworldPos?.[mapObj.id] || mapObj.spawn,
       petIdx: s.pet ?? 0,
       petStage: stage(),
+      leadSpeciesId: lead?.speciesId || null,
       clearedCount: clears(),
       isBlocked: () => pop.open || dialogue.isOpen(),
       onMove: (x, y, dir, moved) => {
@@ -394,11 +491,12 @@ function guide() {
   const stages = stage();
   const unlocked = clears();
   const s = db();
+  const ownedSpecies = new Set((s.roster || []).map(r => r.speciesId));
   dialog(
     'Field guide',
-    '<p>Your partner changes at levels 5 and 11. Every pair of core workouts brings a new friend to camp.</p>'
+    '<p>Your partner evolves at levels 5 and 11. Befriend wild Liftlings on island routes to expand your Party & Roster!</p>'
     + kin.map(([names, type], i) =>
-      '<h3>' + type + ' family</h3><div class="trio">'
+      '<h3>' + type + ' Starter family</h3><div class="trio">'
       + names.map((n, j) => {
         const got = i === s.pet ? stages >= j : unlocked > j * 2 + (i === (s.pet + 1) % 3 ? 0 : 1);
         return '<div class="tile ' + (got ? '' : 'locked') + '">' + beast(i, j) + '<span>'
@@ -407,8 +505,18 @@ function guide() {
       }).join('')
       + '</div>'
     ).join('')
-    + '<p>With ' + unlocked + ' of 6 habitats open, you’ve met ' + (1 + stages + unlocked) + ' of 9 forms.</p>'
-    + button('journey', 'Explore habitats', 'btn wide gold')
+    + '<h3>Wild Liftlings (Region 1)</h3><div class="badge-grid">'
+    + WILD_FAMILY_IDS.map(baseId => {
+      const sp = getSpecies(baseId);
+      const evo = sp.evolvesTo ? getSpecies(sp.evolvesTo) : null;
+      const got = ownedSpecies.has(baseId) || (evo && ownedSpecies.has(evo.id));
+      return '<div class="badge-slot ' + (got ? 'earned' : '') + '">'
+        + '<img src="' + esc(sp.sprite) + '" alt="' + esc(sp.name) + '" style="width:48px;height:48px;image-rendering:pixelated">'
+        + '<span class="badge-label">' + esc(sp.name) + '</span>'
+        + '<span class="badge-sub">' + esc(sp.types[0]) + (got ? ' ✓' : '') + '</span></div>';
+    }).join('')
+    + '</div>'
+    + '<div class="actions wrap">' + button('party', 'Party & Moves', 'btn gold') + button('journey', 'Explore habitats', 'btn') + '</div>'
   );
 }
 
@@ -591,14 +699,21 @@ function clock() {
 setInterval(clock, 500);
 
 function completeWorkout(id) {
-  const s = db();
   const r = region();
   const oldStage = stage();
   const result = store.finishWorkout(id);
   if (!result) return;
   cur = null;
+  levelUpPrompts = result.movePrompts || [];
   camp();
   chime([440, 555, 660, 880]);
+
+  const autoMoveHtml = (result.autoEquipped || []).length
+    ? `<div class="card ok-card"><h3>New Moves Equipped!</h3>${result.autoEquipped.map(a =>
+        `<p><strong>${esc(a.name)}</strong> learned <strong>${esc(MOVES[a.moveId]?.name || a.moveId)}</strong>!</p>`
+      ).join('')}</div>`
+    : '';
+  const movePromptHtml = renderLevelUpMovePrompts(db(), levelUpPrompts);
 
   if (result.kind === 'frontier') {
     const nSets = totalSets(result.record);
@@ -609,6 +724,7 @@ function completeWorkout(id) {
       + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
       + '<div class="card ok-card"><h3>' + esc(result.frontier.stamp) + ' stamped!</h3>'
       + '<p>' + esc(result.frontier.title) + ' expedition complete. Your active Region week stayed untouched.</p></div>'
+      + autoMoveHtml + movePromptHtml
       + button('home', 'Back to camp', 'btn wide gold')
     );
     return;
@@ -642,6 +758,7 @@ function completeWorkout(id) {
         + '<div><h3>' + esc(badge?.name || badge?.island || 'Badge earned!') + '</h3>'
         + '<p>' + (result.badgeAward.upgraded ? 'Upgraded to ' + esc(badgeRec.tier.toUpperCase()) + ' tier!' : esc(badgeRec.tier.toUpperCase()) + ' Badge added to your Trainer Card!') + '</p></div></div>'
       : '')
+    + autoMoveHtml + movePromptHtml
     + '<p>Enjoy the rest day. Your partner will be here when you get back.</p>'
     + (pendingBeat ? button('storybeat', 'Watch story scene', 'btn gold wide') : '')
     + button('home', 'Back to camp', pendingBeat ? 'btn wide' : 'btn wide gold')
@@ -855,12 +972,179 @@ function perform(a) {
     case 'pick': pick = i; choose(); chime([523, 659, 784].slice(0, 1 + i)); break;
     case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
     case 'help': explain(); break;
-    case 'adopt': if (s.pet !== null) break; s.pet = pick; store.save(); chime([392, 494, 587, 784]); camp(); break;
-    case 'close': pop.close(); flushPendingBeat(); break;
-    case 'home': pop.close(); cur = null; game = null; restoreState = null; render(); flushPendingBeat(); break;
+    case 'adopt': if (s.pet !== null) break; store.adoptStarter(pick); chime([392, 494, 587, 784]); camp(); break;
+    case 'close': pop.close(); battleState = null; flushPendingBeat(); break;
+    case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); flushPendingBeat(); break;
     case 'storybeat': pop.close(); render(); flushPendingBeat(); break;
     case 'qtrain': triggerQuickTrain(); break;
     case 'tpad': showTouchPad = !showTouchPad; camp(); break;
+    case 'playhub': showPlayHub(); break;
+    case 'shop': showShop(shopTab); break;
+    case 'shoptab': showShop(id || 'decor'); break;
+    case 'shopbuy': {
+      const res = store.buyShopItem(id, arg);
+      if (!res.ok) {
+        notice(res.reason === 'no-hearts' ? 'Not enough Hearts yet! Play Meadow Match or Battle Arena.' : 'Already owned!');
+      } else {
+        chime([660, 880]);
+        notice(`Bought ${res.name}!`);
+        camp();
+      }
+      showShop(shopTab);
+      break;
+    }
+    case 'decortoggle': {
+      const res = store.toggleDecorPlaced(id);
+      if (res.ok) {
+        chime([580, 740]);
+        notice(res.placed ? 'Placed in Grove Camp!' : 'Hidden from Grove Camp.');
+        camp();
+      }
+      showShop('decor');
+      break;
+    }
+    case 'party': showParty(null); break;
+    case 'psummary': showParty(id); break;
+    case 'plead': {
+      if (store.setLeadPartner(id)) {
+        chime([660, 880]);
+        notice('Lead Partner updated!');
+        camp();
+      }
+      showParty(partySelectedUid);
+      break;
+    }
+    case 'ppartyadd': {
+      const res = store.addToParty(id);
+      if (!res.ok) notice(res.reason === 'party-full' ? 'Party is full (4/4). Bench one first!' : 'Could not add.');
+      else { chime([620, 780]); notice('Added to active Party!'); camp(); }
+      showParty(partySelectedUid);
+      break;
+    }
+    case 'ppartyrem': {
+      const res = store.removeFromParty(id);
+      if (!res.ok) notice('Keep at least 1 Liftling in your Party!');
+      else { notice('Moved to Roster.'); camp(); }
+      showParty(partySelectedUid);
+      break;
+    }
+    case 'prename': {
+      const next = $('#liftling-nick-input')?.value || '';
+      const saved = store.renameLiftling(id, next);
+      if (saved) { notice(`Renamed to ${saved}!`); camp(); }
+      showParty(id);
+      break;
+    }
+    case 'mequip': {
+      const res = store.equipMove(id, arg);
+      if (!res.ok) notice('Could not equip move.');
+      else { chime([640, 800]); notice(`Equipped ${MOVES[arg]?.name || arg}!`); }
+      showParty(id);
+      break;
+    }
+    case 'mremove': {
+      const res = store.removeMove(id, arg);
+      if (!res.ok) notice('Keep at least 1 active move!');
+      else notice(`Moved ${MOVES[arg]?.name || arg} to Move Bench.`);
+      showParty(id);
+      break;
+    }
+    case 'mswapstart':
+      partySwapMoveId = arg;
+      dialog('Liftling Summary', renderPartyModal(db(), { selectedUid: id, swapBenchMoveId: partySwapMoveId }));
+      break;
+    case 'mswapcancel':
+      partySwapMoveId = null;
+      dialog('Liftling Summary', renderPartyModal(db(), { selectedUid: id, swapBenchMoveId: null }));
+      break;
+    case 'mswapdo': {
+      const res = store.swapMove(id, Number(arg), parts[3]);
+      if (res.ok) { chime([640, 840]); notice(`Swapped in ${MOVES[parts[3]]?.name || parts[3]}!`); }
+      partySwapMoveId = null;
+      dialog('Liftling Summary', renderPartyModal(db(), { selectedUid: id, swapBenchMoveId: null }));
+      break;
+    }
+    case 'mreorder': {
+      const res = store.reorderMove(id, Number(arg), Number(parts[3]));
+      if (res.ok) chime([540]);
+      showParty(id);
+      break;
+    }
+    case 'mteach': {
+      const res = store.teachManual(id, arg);
+      if (res.ok) {
+        chime([660, 880, 1040]);
+        notice(`Taught ${MOVES[res.moveId]?.name || res.moveId}!${res.equipped ? ' (Equipped)' : ' (Added to Bench)'}`);
+      } else {
+        notice(res.reason === 'incompatible' ? 'Not compatible with this type.' : 'Already known.');
+      }
+      showParty(id);
+      break;
+    }
+    case 'lvswap': {
+      const uid = id;
+      const slotIdx = Number(arg);
+      const newMoveId = parts[3];
+      const res = store.swapMove(uid, slotIdx, newMoveId);
+      if (res.ok) {
+        chime([660, 880]);
+        notice(`Equipped ${MOVES[newMoveId]?.name || newMoveId}! Previous move saved to Bench.`);
+        levelUpPrompts = levelUpPrompts.filter(p => !(p.uid === uid && p.moveId === newMoveId));
+        dialog('Move Updated!', renderLevelUpMovePrompts(db(), levelUpPrompts)
+          + `<div class="card ok-card"><p><strong>${esc(MOVES[newMoveId]?.name || newMoveId)}</strong> is now active!</p></div>`
+          + button('home', 'Back to camp', 'btn gold wide'));
+      }
+      break;
+    }
+    case 'arena': startBattle('arena', db().week); break;
+    case 'btlmenu': battleSubMenu = id || 'root'; renderBattleDialog(); break;
+    case 'btlmove': {
+      if (!battleState) break;
+      const res = resolveTurn(battleState, { type: 'move', moveId: id });
+      if (!res.ok) { notice(res.logs?.[0] || 'Choose another action.'); break; }
+      battleSubMenu = 'root';
+      chime(battleState.status === 'won' ? [523, 659, 784, 1046] : [580]);
+      if (battleState.status === 'won') {
+        battleRewards = store.recordBattleResult(battleState.mode, 'won');
+        camp();
+      }
+      renderBattleDialog();
+      break;
+    }
+    case 'btlswitch': {
+      if (!battleState) break;
+      const res = resolveTurn(battleState, { type: 'switch', index: i });
+      if (!res.ok) { notice(res.logs?.[0] || 'Cannot switch.'); break; }
+      battleSubMenu = 'root';
+      chime([520, 640]);
+      renderBattleDialog();
+      break;
+    }
+    case 'btlitem': {
+      if (!battleState) break;
+      if ((db().inventory?.[id] || 0) <= 0) { notice('Out of that item!'); break; }
+      const res = resolveTurn(battleState, { type: 'item', itemId: id });
+      if (!res.ok) { notice(res.logs?.[0] || 'Cannot use item.'); break; }
+      store.consumeInventoryItem(id, 1);
+      battleSubMenu = 'root';
+      if (battleState.status === 'befriended' && battleState.befriendedSpecies) {
+        const added = store.addLiftlingToRoster(battleState.befriendedSpecies);
+        chime([523, 659, 784, 1046]);
+        if (added) notice(`${getSpecies(battleState.befriendedSpecies).name} joined your ${added.addedToParty ? 'Party' : 'Roster'}!`);
+        camp();
+      } else {
+        chime([620, 740]);
+      }
+      renderBattleDialog();
+      break;
+    }
+    case 'btlretreat': {
+      if (!battleState) break;
+      resolveTurn(battleState, { type: 'retreat' });
+      chime([400]);
+      renderBattleDialog();
+      break;
+    }
     case 'sail': {
       const dest = id === 'island' ? 'island' : 'grove-camp';
       store.setActiveMap(dest, dest === 'island' ? { x: 7, y: 7, dir: 'up' } : { x: 7, y: 7, dir: 'up' });

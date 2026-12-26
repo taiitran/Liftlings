@@ -32,6 +32,29 @@ import {
 } from '../src/world/maps.js';
 import { getStoryBeat, storyBeatKey } from '../src/data/story.js';
 import {
+  ABILITIES,
+  CAMP_DECOR,
+  MANUALS,
+  MOVES,
+  SPECIES,
+  STAB_MULTIPLIER,
+  WILD_FAMILY_IDS,
+  createLiftlingInstance,
+  getEffectiveStats,
+  getTypeMultiplier,
+  getUnlockedMovesForLevel
+} from '../src/data/creatures.js';
+import {
+  buildDojoTeam,
+  buildWildEncounter,
+  computeDamage,
+  createBattle,
+  createBattleUnit,
+  getBefriendChance,
+  resolveTurn,
+  stageMultiplier
+} from '../src/battle/engine.js';
+import {
   createBuilderDraft,
   addBuilderSession,
   addExerciseToBuilderSession,
@@ -380,7 +403,7 @@ test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills clea
     past: []
   };
   const migrated = migrateSave(v2);
-  assert.equal(migrated.schemaVersion, 3);
+  assert.equal(migrated.schemaVersion, 4);
   assert.equal(migrated.trainerName, 'Trainer');
   assert.equal(migrated.activeMap, 'grove-camp');
   assert.deepEqual(migrated.seenStoryBeats, {});
@@ -393,7 +416,7 @@ test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills clea
 
   const check = validateSaveBackup(v2, migrateSave({ logs: {} }));
   assert.equal(check.ok, true);
-  assert.equal(check.save.schemaVersion, 3);
+  assert.equal(check.save.schemaVersion, 4);
   assert.equal(check.summary.totalBadges, 1);
 });
 
@@ -525,4 +548,257 @@ test('Badge awarding, Master Circuit tier upgrades, Trainer Name, and Rank progr
   const c4w0 = finishWeek(0);
   assert.equal(c4w0.badgeAward?.record.tier, 'starlight');
   assert.equal(getTrainerRank(store.getDb()).name, 'Grand Warden');
+});
+
+test('Phase 3: v3 -> v4 migration backfills roster, party, level-appropriate moves, inventory, decor & stickers', () => {
+  const v3 = {
+    schemaVersion: 3,
+    pet: 0, // Leaf starter
+    hearts: 5,
+    week: 2,
+    start: '2026-12-28',
+    trainerName: 'Fern',
+    logs: {
+      '0A': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: false, time: 1700000001 },
+      '0B': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: true, time: 1700000002 },
+      '1A': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: false, time: 1700000003 },
+      '1B': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: false, time: 1700000004 },
+      '2A': { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: false, time: 1700000005 }
+    }
+  };
+  const m = migrateSave(v3);
+  assert.equal(m.schemaVersion, 4);
+  assert.equal(getLevel(m), 6);
+  assert.equal(m.roster.length, 1);
+  assert.equal(m.roster[0].uid, 'starter-0');
+  assert.equal(m.roster[0].speciesId, 'mossbell'); // Evolved at Lv.5
+  assert.deepEqual(m.party, ['starter-0']);
+  const expectedUnlocked = getUnlockedMovesForLevel('mossbell', 6);
+  assert.deepEqual(m.roster[0].unlockedMoves, expectedUnlocked);
+  assert.ok(m.roster[0].activeMoves.length <= 4 && m.roster[0].activeMoves.length >= 1);
+  assert.equal(m.inventory.cloverDew, 2);
+  assert.equal(m.inventory.warmTea, 1);
+  assert.equal(m.inventory.groveTreat, 3);
+  assert.deepEqual(m.inventory.manuals, []);
+  assert.deepEqual(m.campDecor, { owned: [], placed: [] });
+  assert.deepEqual(m.stickers, []);
+
+  // Validation rejects invalid roster/party shapes
+  assert.equal(validateSaveBackup({ ...m, party: ['a', 'b', 'c', 'd', 'e'] }).ok, false);
+  assert.equal(validateSaveBackup({ ...m, roster: [{ uid: 'x', speciesId: 'not-real' }] }).ok, false);
+  assert.equal(validateSaveBackup({ ...m, inventory: 'bad' }).ok, false);
+
+  // Summary & fingerprint reflect v4 fields
+  const diff = validateSaveBackup({ ...m, stickers: ['first-befriend'] }, m);
+  assert.equal(diff.ok, true);
+  assert.equal(diff.summary.stickersCount, 1);
+  assert.equal(diff.summary.rosterCount, 1);
+});
+
+test('Phase 3: Elemental type chart, dual-type stacking, STAB, and deterministic stat formulas', () => {
+  // Single-type matchups from docs/CREATURES.md
+  assert.equal(getTypeMultiplier('Leaf', ['Water']), 2);
+  assert.equal(getTypeMultiplier('Leaf', ['Stone']), 2);
+  assert.equal(getTypeMultiplier('Leaf', ['Fire']), 0.5);
+  assert.equal(getTypeMultiplier('Leaf', ['Glow']), 1);
+  assert.equal(getTypeMultiplier('Fire', ['Leaf']), 2);
+  assert.equal(getTypeMultiplier('Fire', ['Gale']), 2);
+  assert.equal(getTypeMultiplier('Water', ['Fire']), 2);
+  assert.equal(getTypeMultiplier('Water', ['Stone']), 2);
+  assert.equal(getTypeMultiplier('Stone', ['Fire']), 2);
+  assert.equal(getTypeMultiplier('Stone', ['Glow']), 2);
+  assert.equal(getTypeMultiplier('Gale', ['Leaf']), 2);
+  assert.equal(getTypeMultiplier('Gale', ['Glow']), 2);
+  assert.equal(getTypeMultiplier('Glow', ['Water']), 2);
+  assert.equal(getTypeMultiplier('Glow', ['Gale']), 2);
+  assert.equal(getTypeMultiplier('Glow', ['Stone']), 0.5);
+
+  // Dual-type stacking
+  assert.equal(getTypeMultiplier('Leaf', ['Water', 'Stone']), 4);
+  assert.equal(getTypeMultiplier('Leaf', ['Fire', 'Gale']), 0.25);
+  assert.equal(getTypeMultiplier('Leaf', ['Water', 'Fire']), 1);
+
+  // Exact stat formulas from docs/CREATURES.md
+  const stats = getEffectiveStats('mossby', 5);
+  assert.equal(stats.hp, Math.floor(((52 * 2) * 5) / 40) + 5 + 18);
+  assert.equal(stats.atk, Math.floor(((48 * 2) * 5) / 45) + 6);
+  assert.equal(stats.spe, Math.floor(((46 * 2) * 5) / 45) + 6);
+
+  // Stage multiplier bounds (±20% per stage, clamped [0.5, 2.0])
+  assert.equal(stageMultiplier(-4), 0.5);
+  assert.equal(stageMultiplier(-2), 0.6);
+  assert.equal(stageMultiplier(0), 1);
+  assert.equal(stageMultiplier(4), 1.8);
+  assert.equal(STAB_MULTIPLIER, 1.25);
+});
+
+test('Phase 3: Deterministic combat engine covers damage, crits, abilities, statuses, priority, switching, item caps & befriending', () => {
+  // Always-high RNG vs no-crit RNG
+  const noCritRng = () => 0.99;
+  const alwaysCritRng = () => 0.0;
+
+  const mossby = createBattleUnit(createLiftlingInstance({ uid: 'p1', speciesId: 'mossby', level: 5 }), 5, 'player');
+  const dewkit = createBattleUnit(createLiftlingInstance({ uid: 'e1', speciesId: 'dewkit', level: 5 }), 5, 'enemy');
+  const plumbit = createBattleUnit(createLiftlingInstance({ uid: 'e2', speciesId: 'plumbit', level: 5 }), 5, 'enemy');
+
+  // Super effective Leaf vs Water with STAB
+  const leafRes = computeDamage(mossby, dewkit, MOVES['vine-whip'], noCritRng);
+  assert.equal(leafRes.typeMult, 2);
+  assert.equal(leafRes.stab, true);
+  assert.equal(leafRes.crit, false);
+  assert.ok(leafRes.damage > 0);
+
+  // Crit deals ~1.5x and ignores positive DEF buff
+  const buffedFoe = { ...dewkit, stages: { ...dewkit.stages, def: 2 } };
+  const normalHit = computeDamage(mossby, buffedFoe, MOVES['vine-whip'], () => 0.5);
+  const critHit = computeDamage(mossby, buffedFoe, MOVES['vine-whip'], alwaysCritRng);
+  assert.equal(critHit.crit, true);
+  assert.ok(critHit.damage > normalHit.damage * 1.5);
+
+  // Pebble Shell blocks critical hits
+  const shellCrit = computeDamage(mossby, plumbit, MOVES['vine-whip'], alwaysCritRng);
+  assert.equal(shellCrit.crit, false);
+
+  // Rallied boosts next damaging move by 30%
+  const rallied = { ...mossby, status: 'rallied' };
+  const baseDmg = computeDamage(mossby, dewkit, MOVES['vine-whip'], noCritRng).damage;
+  const ralDmg = computeDamage(rallied, dewkit, MOVES['vine-whip'], noCritRng).damage;
+  assert.ok(ralDmg > baseDmg);
+
+  // Soaked boosts incoming Leaf/Glow damage by 20%
+  const soakedFoe = { ...dewkit, status: 'soaked' };
+  const soakedDmg = computeDamage(mossby, soakedFoe, MOVES['vine-whip'], noCritRng).damage;
+  assert.ok(soakedDmg > baseDmg);
+
+  // Priority move moves first even if slower
+  const slow = createBattleUnit(createLiftlingInstance({ uid: 's', speciesId: 'plumbit', level: 3 }), 3, 'player');
+  slow.moves = ['quick-flutter'];
+  slow.pp = { 'quick-flutter': 20 };
+  const fast = createBattleUnit(createLiftlingInstance({ uid: 'f', speciesId: 'breezow', level: 3 }), 3, 'enemy');
+  fast.moves = ['breeze-nip'];
+  fast.pp = { 'breeze-nip': 20 };
+  const priBattle = createBattle({ mode: 'wild', playerTeam: [slow], enemyTeam: [fast], rng: () => 0.99 });
+  const priRes = resolveTurn(priBattle, { type: 'move', moveId: 'quick-flutter' }, { type: 'move', moveId: 'breeze-nip' });
+  assert.equal(priRes.ok, true);
+  assert.ok(priRes.logs[0].includes('Quick Flutter'), `Expected priority move first, got: ${priRes.logs[0]}`);
+
+  // Scorch & Tangled end-of-turn + Briar Guard recoil (rng 0.5 hits 95% acc without crit)
+  const thornip = createBattleUnit(createLiftlingInstance({ uid: 't', speciesId: 'thornip', level: 5 }), 5, 'enemy');
+  const attacker = createBattleUnit(createLiftlingInstance({ uid: 'a', speciesId: 'cinder', level: 5 }), 5, 'player');
+  attacker.moves = ['cinder-kick'];
+  attacker.pp = { 'cinder-kick': 18 };
+  const recoilBattle = createBattle({ mode: 'wild', playerTeam: [attacker], enemyTeam: [thornip], rng: () => 0.5 });
+  const hpBefore = attacker.hp;
+  const rRes = resolveTurn(recoilBattle, { type: 'move', moveId: 'cinder-kick' }, { type: 'move', moveId: 'clover-tap' });
+  assert.ok(rRes.logs.some(l => l.includes('Briar Guard')));
+  assert.ok(recoilBattle.playerTeam[0].hp < hpBefore);
+
+  // Dojo heal item cap enforcement
+  const dojoCfg = buildDojoTeam({ id: 'back-to-bodybuilding-v1', badges: [{ id: 'dewdrop', name: 'Dewdrop Badge', island: 'Daisy Lake', master: 'Master Lin' }] }, 0, 5);
+  const dojoBtl = createBattle({ ...dojoCfg, mode: 'dojo', playerTeam: [mossby], rng: () => 0.99 });
+  assert.equal(resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' }).ok, true);
+  assert.equal(resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' }).ok, true);
+  const capped = resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' });
+  assert.equal(capped.ok, false);
+
+  // Befriend chance scales with lower HP & status
+  const wildFull = createBattleUnit(createLiftlingInstance({ uid: 'w', speciesId: 'dewkit', level: 3 }), 3, 'enemy');
+  const chanceFull = getBefriendChance(wildFull);
+  wildFull.hp = 1;
+  wildFull.status = 'tangled';
+  const chanceWeak = getBefriendChance(wildFull);
+  assert.ok(chanceWeak > chanceFull);
+
+  // Successful Grove Treat befriend
+  const wildCfg = buildWildEncounter({ id: 'back-to-bodybuilding-v1', badges: [{ island: 'Daisy Lake' }] }, 0, 3, () => 0.1);
+  const wildBtl = createBattle({ ...wildCfg, mode: 'wild', playerTeam: [mossby], rng: () => 0.01 });
+  const bef = resolveTurn(wildBtl, { type: 'item', itemId: 'groveTreat' });
+  assert.equal(bef.ok, true);
+  assert.equal(wildBtl.status, 'befriended');
+  assert.ok(WILD_FAMILY_IDS.includes(wildBtl.befriendedSpecies));
+});
+
+test('Phase 3: Party Manager, Move Bench, Manual teaching, Level-Up prompts, Shop Decor & Battle Arena (no XP)', () => {
+  const store = createStore(makeMemoryStorage());
+  assert.equal(store.adoptStarter(0), true);
+  assert.equal(store.getDb().party.length, 1);
+
+  // Befriend wild Liftlings up to 5 total -> 4 max in party
+  const added1 = store.addLiftlingToRoster('dewkit');
+  const added2 = store.addLiftlingToRoster('baskit');
+  const added3 = store.addLiftlingToRoster('plumbit');
+  const added4 = store.addLiftlingToRoster('breezow');
+  assert.equal(added1.addedToParty, true);
+  assert.equal(added2.addedToParty, true);
+  assert.equal(added3.addedToParty, true);
+  assert.equal(added4.addedToParty, false); // Party cap 4!
+  assert.equal(store.getDb().party.length, 4);
+  assert.equal(store.getDb().roster.length, 5);
+  assert.ok(store.getDb().stickers.includes('first-befriend'));
+  assert.ok(store.getDb().stickers.includes('party-full'));
+
+  // Set Lead Partner to wild Liftling & rename
+  assert.equal(store.setLeadPartner(added1.instance.uid), true);
+  assert.equal(store.getDb().party[0], added1.instance.uid);
+  assert.equal(store.renameLiftling(added1.instance.uid, 'Puddle'), 'Puddle');
+  assert.equal(store.getDb().roster.find(r => r.uid === added1.instance.uid).nickname, 'Puddle');
+
+  // Move Bench: cannot drop below 1 move, can remove/equip/reorder/swap
+  const starterUid = 'starter-0';
+  const st = store.getDb().roster.find(r => r.uid === starterUid);
+  assert.equal(st.activeMoves.length, 2); // clover-tap, canopy-tuck at Lv.1
+  assert.equal(store.removeMove(starterUid, st.activeMoves[0]).ok, true);
+  assert.equal(store.removeMove(starterUid, st.activeMoves[0]).ok, false); // min 1!
+  assert.equal(store.equipMove(starterUid, 'clover-tap').ok, true);
+  assert.equal(store.reorderMove(starterUid, 1, 0).ok, true);
+
+  // Level up through workouts -> auto-equip until 4 moves, then prompt!
+  for (const k of ['0A', '0B', '1A']) {
+    store.getDb().drafts[k] = { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: true, notes: '', enjoy: '', names: {}, rest: 0 };
+    const wRes = store.finishWorkout(k);
+    assert.ok(wRes);
+  }
+  // At Lv.4 -> starter has 4 active moves (clover-tap, canopy-tuck, vine-whip, sprout-cheer)
+  assert.equal(getLevel(store.getDb()), 4);
+  assert.equal(st.activeMoves.length, 4);
+
+  // Hit Lv.5 -> starter evolves to Mossbell; hit Lv.6 -> Bramble Bind prompts because 4 slots full!
+  store.getDb().week = 1;
+  store.getDb().drafts['1B'] = { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: true, notes: '', enjoy: '', names: {}, rest: 0 };
+  const lv5Res = store.finishWorkout('1B');
+  assert.equal(lv5Res.newLevel, 5);
+  assert.ok(lv5Res.evolutions.some(e => e.toName === 'Mossbell'));
+  assert.equal(st.speciesId, 'mossbell');
+
+  store.getDb().week = 2;
+  store.getDb().drafts['2A'] = { sets: { '0.0': { lb: '20', rep: '10', done: true, name: 'Test' } }, short: true, notes: '', enjoy: '', names: {}, rest: 0 };
+  const lv6Res = store.finishWorkout('2A');
+  assert.equal(lv6Res.newLevel, 6);
+  assert.ok(lv6Res.movePrompts.some(p => p.uid === starterUid && p.moveId === 'bramble-bind'));
+  assert.equal(store.swapMove(starterUid, 0, 'bramble-bind').ok, true);
+  assert.ok(st.activeMoves.includes('bramble-bind'));
+  assert.ok(st.unlockedMoves.includes('clover-tap')); // old move kept safely in Bench!
+
+  // Camp Shop: buy & teach Training Manual + buy & toggle Camp Decor
+  const xpBeforeArena = getCount(store.getDb()) * 100;
+  for (let i = 0; i < 3; i++) {
+    const rw = store.recordBattleResult('arena', 'won');
+    assert.equal(rw.hearts, 1);
+  }
+  assert.equal(getCount(store.getDb()) * 100, xpBeforeArena, 'Battle Arena must grant ZERO workout XP');
+  assert.ok(store.getDb().stickers.includes('arena-champ'));
+  assert.ok(store.getDb().inventory.manuals.length >= 1, 'Arena awards a Training Manual on win #2');
+
+  const firstManual = store.getDb().inventory.manuals[0];
+  assert.equal(store.teachManual(starterUid, firstManual).ok, true);
+  assert.ok(store.getDb().stickers.includes('manual-pro'));
+
+  assert.equal(store.buyShopItem('decor', CAMP_DECOR[0].id).ok, true);
+  assert.ok(store.getDb().campDecor.owned.includes(CAMP_DECOR[0].id));
+  assert.ok(store.getDb().campDecor.placed.includes(CAMP_DECOR[0].id));
+  const campWithDecor = createGroveCampMap(store.getDb().campDecor.placed);
+  assert.ok(campWithDecor.props.some(p => p.type === `decor-${CAMP_DECOR[0].id}`));
+  assert.equal(store.toggleDecorPlaced(CAMP_DECOR[0].id).placed, false);
+  assert.equal(store.toggleDecorPlaced(CAMP_DECOR[0].id).placed, true);
+  assert.ok(store.getDb().stickers.includes('camp-stylist'));
 });

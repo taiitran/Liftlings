@@ -1,8 +1,19 @@
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { validateCartridge } from '../data/plans/cartridge.js';
+import {
+  CAMP_DECOR,
+  MANUALS,
+  MOVES,
+  SPECIES,
+  STICKERS,
+  createLiftlingInstance,
+  getEvolvedSpeciesId,
+  getStarterSpeciesId,
+  getUnlockedMovesForLevel
+} from '../data/creatures.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 4;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island'];
@@ -164,6 +175,147 @@ export function isValidISODate(value) {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+export function createDefaultInventory() {
+  return {
+    cloverDew: 2,
+    warmTea: 1,
+    groveTreat: 3,
+    manuals: []
+  };
+}
+
+function sanitizeNonNegInt(v, fallback = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return Math.floor(n);
+}
+
+function sanitizeInventory(rawInv, isPreV4 = false) {
+  if (!rawInv || typeof rawInv !== 'object' || Array.isArray(rawInv)) {
+    return createDefaultInventory();
+  }
+  const defaults = createDefaultInventory();
+  const validManualIds = new Set(MANUALS.map(m => m.id));
+  const manuals = Array.isArray(rawInv.manuals)
+    ? [...new Set(rawInv.manuals.filter(id => validManualIds.has(id)))]
+    : [];
+  return {
+    cloverDew: rawInv.cloverDew != null ? sanitizeNonNegInt(rawInv.cloverDew, defaults.cloverDew) : (isPreV4 ? defaults.cloverDew : 0),
+    warmTea: rawInv.warmTea != null ? sanitizeNonNegInt(rawInv.warmTea, defaults.warmTea) : (isPreV4 ? defaults.warmTea : 0),
+    groveTreat: rawInv.groveTreat != null ? sanitizeNonNegInt(rawInv.groveTreat, defaults.groveTreat) : (isPreV4 ? defaults.groveTreat : 0),
+    manuals
+  };
+}
+
+function sanitizeCampDecor(rawDecor) {
+  const validIds = new Set(CAMP_DECOR.map(d => d.id));
+  if (!rawDecor || typeof rawDecor !== 'object' || Array.isArray(rawDecor)) {
+    return { owned: [], placed: [] };
+  }
+  const owned = Array.isArray(rawDecor.owned)
+    ? [...new Set(rawDecor.owned.filter(id => validIds.has(id)))]
+    : [];
+  const placed = Array.isArray(rawDecor.placed)
+    ? [...new Set(rawDecor.placed.filter(id => owned.includes(id)))]
+    : [];
+  return { owned, placed };
+}
+
+function sanitizeStickers(rawStickers) {
+  const validIds = new Set(STICKERS.map(s => s.id));
+  if (!Array.isArray(rawStickers)) return [];
+  return [...new Set(rawStickers.filter(id => validIds.has(id)))];
+}
+
+function countVisitsFromSave(s) {
+  const activeCount = Object.keys(s.logs || {}).length;
+  const pastCount = (s.past || []).reduce((n, p) => n + Object.keys(p?.logs || {}).length, 0);
+  const storedRegionCount = Object.values(s.regionProgress || {}).reduce((n, p) => n + Object.keys(p?.logs || {}).length, 0);
+  const frontierVisits = (s.frontierLogs || []).length;
+  return activeCount + pastCount + storedRegionCount + frontierVisits;
+}
+
+function sanitizeRosterEntry(entry, level) {
+  if (!entry || typeof entry !== 'object' || !entry.uid || !entry.speciesId) return null;
+  const sp = SPECIES[entry.speciesId];
+  if (!sp) return null;
+  const unlockedFromRaw = Array.isArray(entry.unlockedMoves)
+    ? entry.unlockedMoves.filter(id => !!MOVES[id])
+    : [];
+  const unlockedFromLevel = getUnlockedMovesForLevel(sp.id, level);
+  const unlocked = [...new Set([...unlockedFromLevel, ...unlockedFromRaw])];
+  if (!unlocked.length) unlocked.push('clover-tap');
+
+  const rawActive = Array.isArray(entry.activeMoves)
+    ? [...new Set(entry.activeMoves.filter(id => !!MOVES[id] && unlocked.includes(id)))]
+    : [];
+  const activeMoves = rawActive.slice(0, 4);
+  if (!activeMoves.length) activeMoves.push(...unlocked.slice(-4));
+
+  const nickname = String(entry.nickname || sp.name).replace(/\s+/g, ' ').trim().slice(0, 18) || sp.name;
+  return {
+    uid: String(entry.uid),
+    speciesId: sp.id,
+    nickname,
+    activeMoves,
+    unlockedMoves: unlocked,
+    abilityId: entry.abilityId && entry.abilityId === sp.abilityId ? entry.abilityId : (sp.abilityId || entry.abilityId),
+    variant: typeof entry.variant === 'string' && entry.variant ? entry.variant : 'default'
+  };
+}
+
+function sanitizeRosterAndParty(rawRoster, rawParty, pet, level) {
+  const seenUids = new Set();
+  const roster = [];
+  if (Array.isArray(rawRoster)) {
+    for (const item of rawRoster) {
+      const clean = sanitizeRosterEntry(item, level);
+      if (clean && !seenUids.has(clean.uid)) {
+        seenUids.add(clean.uid);
+        roster.push(clean);
+      }
+    }
+  }
+
+  // Auto-backfill starter Liftling if player has adopted a starter and no roster starter exists
+  if ((pet === 0 || pet === 1 || pet === 2) && !roster.length) {
+    const stage = +(level >= 5) + +(level >= 11);
+    const spId = getStarterSpeciesId(pet, stage);
+    const starter = createLiftlingInstance({
+      uid: 'starter-0',
+      speciesId: spId,
+      level
+    });
+    roster.push(starter);
+    seenUids.add(starter.uid);
+  } else if ((pet === 0 || pet === 1 || pet === 2) && roster.some(r => r.uid === 'starter-0')) {
+    // Keep starter-0 evolved up to current level cleanly on migration
+    const st = roster.find(r => r.uid === 'starter-0');
+    if (st) {
+      const oldName = SPECIES[st.speciesId]?.name;
+      const evolvedId = getEvolvedSpeciesId(st.speciesId, level);
+      if (evolvedId !== st.speciesId) {
+        st.speciesId = evolvedId;
+        st.abilityId = SPECIES[evolvedId]?.abilityId || st.abilityId;
+        if (st.nickname === oldName) st.nickname = SPECIES[evolvedId]?.name || st.nickname;
+      }
+    }
+  }
+
+  const party = [];
+  if (Array.isArray(rawParty)) {
+    for (const uid of rawParty) {
+      if (typeof uid === 'string' && seenUids.has(uid) && !party.includes(uid) && party.length < 4) {
+        party.push(uid);
+      }
+    }
+  }
+  if (!party.length && roster.length) {
+    party.push(roster[0].uid);
+  }
+  return { roster, party };
+}
+
 export function createDefaultSave(defaultStart = '2026-12-28') {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -185,7 +337,13 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     activeMap: 'grove-camp',
     seenStoryBeats: {},
     badges: {},
-    overworldPos: createDefaultOverworldPos()
+    overworldPos: createDefaultOverworldPos(),
+    roster: [],
+    party: [],
+    inventory: createDefaultInventory(),
+    campDecor: { owned: [], placed: [] },
+    stickers: [],
+    arenaWins: 0
   };
 }
 
@@ -194,11 +352,13 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     return null;
   }
   const base = createDefaultSave(defaultStart);
+  const isPreV4 = (raw.schemaVersion || 1) < 4;
+  const pet = raw.pet === 0 || raw.pet === 1 || raw.pet === 2 ? raw.pet : null;
   const migrated = {
     ...base,
     ...raw,
     schemaVersion: SAVE_SCHEMA_VERSION,
-    pet: raw.pet === 0 || raw.pet === 1 || raw.pet === 2 ? raw.pet : null,
+    pet,
     sound: !!raw.sound,
     week: Number.isInteger(raw.week) && raw.week >= 0 ? raw.week : 0,
     logs: raw.logs && typeof raw.logs === 'object' && !Array.isArray(raw.logs) ? { ...raw.logs } : {},
@@ -220,8 +380,18 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',
     seenStoryBeats: sanitizeSeenStoryBeats(raw.seenStoryBeats),
     badges: {},
-    overworldPos: sanitizeOverworldPos(raw.overworldPos)
+    overworldPos: sanitizeOverworldPos(raw.overworldPos),
+    roster: [],
+    party: [],
+    inventory: sanitizeInventory(raw.inventory, isPreV4),
+    campDecor: sanitizeCampDecor(raw.campDecor),
+    stickers: sanitizeStickers(raw.stickers),
+    arenaWins: sanitizeNonNegInt(raw.arenaWins, 0)
   };
+  const level = countVisitsFromSave(migrated) + 1;
+  const rp = sanitizeRosterAndParty(raw.roster, raw.party, pet, level);
+  migrated.roster = rp.roster;
+  migrated.party = rp.party;
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
   return migrated;
 }
@@ -296,6 +466,10 @@ export function summarizeSave(save) {
     hearts: s.hearts,
     pastCycles: (s.past || []).length,
     customRegions: (s.customRegions || []).length,
+    rosterCount: (s.roster || []).length,
+    partyCount: (s.party || []).length,
+    decorOwned: (s.campDecor?.owned || []).length,
+    stickersCount: (s.stickers || []).length,
     activeRegionId: s.activeRegionId,
     latestVisit: timestamps.length ? Math.max(...timestamps) : null
   };
@@ -324,7 +498,13 @@ function saveFingerprint(save) {
     customRegions: (s.customRegions || []).map(c => c.id).sort(),
     badges: Object.entries(s.badges || {})
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([rid, m]) => `${rid}:${Object.entries(m || {}).sort(([a], [b]) => a.localeCompare(b)).map(([bid, b]) => `${bid}=${b.tier}`).join(',')}`)
+      .map(([rid, m]) => `${rid}:${Object.entries(m || {}).sort(([a], [b]) => a.localeCompare(b)).map(([bid, b]) => `${bid}=${b.tier}`).join(',')}`),
+    roster: (s.roster || []).map(r => `${r.uid}:${r.speciesId}:${r.nickname}:${r.activeMoves.join('/')}:${r.unlockedMoves.length}`).sort(),
+    party: s.party || [],
+    inventory: s.inventory,
+    campDecor: s.campDecor,
+    stickers: (s.stickers || []).slice().sort(),
+    arenaWins: s.arenaWins || 0
   });
 }
 
@@ -338,8 +518,33 @@ export function validateSaveBackup(raw, currentDb = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, errors: ['Backup must be a JSON object.'], duplicate: false, save: null, summary: null };
   }
-  if (raw.schemaVersion != null && raw.schemaVersion !== 1 && raw.schemaVersion !== 2 && raw.schemaVersion !== 3) {
+  if (raw.schemaVersion != null && ![1, 2, 3, 4].includes(raw.schemaVersion)) {
     errors.push(`Unsupported schemaVersion: ${raw.schemaVersion}.`);
+  }
+  if (raw.roster != null && !Array.isArray(raw.roster)) {
+    errors.push('roster must be an array.');
+  } else if (Array.isArray(raw.roster)) {
+    raw.roster.forEach((entry, i) => {
+      if (!entry || typeof entry !== 'object' || !entry.uid || !entry.speciesId) {
+        errors.push(`roster[${i}] is invalid.`);
+      } else if (!SPECIES[entry.speciesId]) {
+        errors.push(`roster[${i}] has unknown speciesId "${entry.speciesId}".`);
+      }
+    });
+  }
+  if (raw.party != null && !Array.isArray(raw.party)) {
+    errors.push('party must be an array.');
+  } else if (Array.isArray(raw.party) && raw.party.length > 4) {
+    errors.push('party cannot have more than 4 Liftlings.');
+  }
+  if (raw.inventory != null && (typeof raw.inventory !== 'object' || Array.isArray(raw.inventory))) {
+    errors.push('inventory must be an object.');
+  }
+  if (raw.campDecor != null && (typeof raw.campDecor !== 'object' || Array.isArray(raw.campDecor))) {
+    errors.push('campDecor must be an object.');
+  }
+  if (raw.stickers != null && !Array.isArray(raw.stickers)) {
+    errors.push('stickers must be an array.');
   }
   if (raw.trainerName != null && typeof raw.trainerName !== 'string') {
     errors.push('trainerName must be a string.');

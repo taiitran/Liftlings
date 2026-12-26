@@ -1,4 +1,5 @@
 import { T, TILE_SIZE } from './maps.js';
+import { getLiftlingSpriteImage } from './wildSprites.js';
 
 const petImageCache = new Map();
 
@@ -280,6 +281,72 @@ export function drawProp(ctx, prop, pal, tick = 0, reduced = false, clearedCount
       px(ctx, x + 11, y - 1 + bob, 3, 1, '#ffcf48');
       break;
     }
+    case 'decor-lantern-post': {
+      const glow = reduced ? '#ffe78f' : (Math.floor(tick / 18) % 2 === 0 ? '#fff5b0' : '#ffcf54');
+      px(ctx, x + 7, y + 4, 2, 11, '#3e2c22');
+      px(ctx, x + 5, y + 13, 6, 2, 'rgba(0,0,0,0.22)');
+      px(ctx, x + 4, y + 0, 8, 6, '#172738');
+      px(ctx, x + 5, y + 1, 6, 4, glow);
+      px(ctx, x + 6, y + 1, 4, 1, '#fffdf0');
+      break;
+    }
+    case 'decor-clover-bench': {
+      px(ctx, x + 1, y + 12, 14, 2, 'rgba(0,0,0,0.2)');
+      px(ctx, x + 2, y + 10, 2, 4, '#59371f');
+      px(ctx, x + 12, y + 10, 2, 4, '#59371f');
+      px(ctx, x + 1, y + 6, 14, 5, '#172738');
+      px(ctx, x + 2, y + 7, 12, 3, '#b87c4b');
+      px(ctx, x + 2, y + 5, 12, 2, '#966035');
+      // Little clover cushion
+      px(ctx, x + 4, y + 7, 3, 2, '#64c24a');
+      px(ctx, x + 9, y + 7, 3, 2, '#64c24a');
+      break;
+    }
+    case 'decor-stepping-stones': {
+      px(ctx, x + 2, y + 3, 5, 4, '#9aa3ab');
+      px(ctx, x + 3, y + 3, 3, 2, '#cbd4dc');
+      px(ctx, x + 9, y + 5, 5, 4, '#9aa3ab');
+      px(ctx, x + 10, y + 5, 3, 2, '#cbd4dc');
+      px(ctx, x + 4, y + 10, 6, 4, '#8d969e');
+      px(ctx, x + 5, y + 10, 4, 2, '#c5ced6');
+      px(ctx, x + 2, y + 8, 2, 2, '#5cb54e');
+      break;
+    }
+    case 'decor-dumbbell-rack': {
+      px(ctx, x + 2, y + 12, 12, 2, 'rgba(0,0,0,0.22)');
+      px(ctx, x + 2, y + 5, 2, 9, '#59371f');
+      px(ctx, x + 12, y + 5, 2, 9, '#59371f');
+      px(ctx, x + 3, y + 7, 10, 2, '#a67449');
+      px(ctx, x + 3, y + 11, 10, 2, '#a67449');
+      // Wooden dumbbells
+      px(ctx, x + 4, y + 4, 2, 4, '#6e472b');
+      px(ctx, x + 10, y + 4, 2, 4, '#6e472b');
+      px(ctx, x + 6, y + 5, 4, 1, '#ffd244');
+      px(ctx, x + 4, y + 9, 2, 3, '#6e472b');
+      px(ctx, x + 10, y + 9, 2, 3, '#6e472b');
+      px(ctx, x + 6, y + 10, 4, 1, '#ffd244');
+      break;
+    }
+    case 'decor-starlit-banner': {
+      const wave = reduced ? 0 : (Math.floor(tick / 20) % 2 === 0 ? 0 : 1);
+      px(ctx, x + 7, y + 2, 2, 13, '#4a311e');
+      px(ctx, x + 3, y + 1, 10, 7, '#172738');
+      px(ctx, x + 4, y + 2, 8, 5, '#6c52bd');
+      px(ctx, x + 7 + wave, y + 3, 2, 3, '#ffe885');
+      px(ctx, x + 6 + wave, y + 4, 4, 1, '#ffe885');
+      break;
+    }
+    case 'decor-cozy-tent': {
+      px(ctx, x + 1, y + 12, 14, 3, 'rgba(0,0,0,0.22)');
+      px(ctx, x + 2, y + 5, 12, 9, '#172738');
+      px(ctx, x + 3, y + 6, 10, 7, '#fff2cc');
+      px(ctx, x + 5, y + 3, 6, 4, '#e45b51');
+      px(ctx, x + 7, y + 2, 2, 2, '#ffcf48');
+      px(ctx, x + 6, y + 9, 4, 4, '#2a3d4f');
+      px(ctx, x + 3, y + 6, 2, 7, '#e45b51');
+      px(ctx, x + 11, y + 6, 2, 7, '#e45b51');
+      break;
+    }
     default:
       break;
   }
@@ -381,13 +448,15 @@ export function drawCharacter(ctx, wx, wy, { dir = 'down', frame = 0, variant = 
   }
 }
 
-export function drawFollowerPet(ctx, wx, wy, petIdx, stage = 0, bob = 0) {
+export function drawFollowerPet(ctx, wx, wy, petIdx, stage = 0, bob = 0, leadSpeciesId = null) {
   const x = Math.round(wx);
   const y = Math.round(wy);
   // Shadow
   px(ctx, x + 3, y + 13, 10, 3, 'rgba(15,25,35,0.28)');
 
-  const img = getPetSpriteImage(petIdx, stage);
+  const img = leadSpeciesId
+    ? getLiftlingSpriteImage(leadSpeciesId, petIdx, stage)
+    : getPetSpriteImage(petIdx, stage);
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, x, y - 2 + bob, 16, 16);
