@@ -51,6 +51,8 @@ export function normalizeCartridge(raw) {
     regionName: String(regionName),
     kind: raw.kind === 'frontier' ? 'frontier' : 'region',
     theme: REGION_THEMES[raw.theme] ? raw.theme : 'verdant',
+    splitType: String(raw.splitType || 'Custom'),
+    splitSchedule: String(raw.splitSchedule || ''),
     tagline: String(raw.tagline || `${weeklyGoal.length} core sessions · ${weeks.length} weeks`),
     weightUnit: raw.weightUnit === 'kg' ? 'kg' : 'lb',
     defaultStart: /^\d{4}-\d{2}-\d{2}$/.test(raw.defaultStart || '') ? raw.defaultStart : '2026-12-28',

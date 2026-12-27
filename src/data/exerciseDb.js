@@ -3,7 +3,7 @@ import rawDb from './exercises.json' with { type: 'json' };
 export const PATTERNS = ['push', 'pull', 'hinge', 'squat', 'carry', 'core', 'mobility'];
 export const EQUIPMENT = ['machine', 'cable', 'dumbbell', 'barbell', 'band', 'bodyweight', 'kettlebell'];
 
-export const exercises = rawDb.exercises;
+export const exercises = rawDb.exercises.map(describeExercise);
 export const exerciseMap = new Map(exercises.map(ex => [ex.id, ex]));
 
 export function findExerciseById(id) {
@@ -83,4 +83,23 @@ export function getSmartSwaps(source, { query = '', limit = 16 } = {}) {
 
 export function listMuscles() {
   return [...new Set(exercises.map(ex => ex.primaryMuscle))].sort();
+}
+
+export const BODY_PARTS = ['Arms', 'Back', 'Cardio', 'Chest', 'Core', 'Full Body', 'Legs', 'Olympic', 'Shoulders', 'Other'];
+export const CATEGORIES = ['Barbell', 'Dumbbell', 'Cable', 'Machine / Other', 'Kettlebell / Band', 'Weighted Bodyweight', 'Assisted Bodyweight', 'Reps Only', 'Cardio', 'Duration'];
+
+export function describeExercise(ex) {
+  const m = ex.primaryMuscle;
+  const bodyPart = ex.bodyPart || ({ biceps: 'Arms', triceps: 'Arms', forearms: 'Arms', back: 'Back', 'upper-back': 'Back', chest: 'Chest', core: 'Core', shoulders: 'Shoulders', 'rear-delts': 'Shoulders', quads: 'Legs', hamstrings: 'Legs', glutes: 'Legs', calves: 'Legs', hips: 'Legs', cardio: 'Cardio', 'full body': 'Full Body', olympic: 'Olympic' }[m] || 'Other');
+  let category = ex.category || ({ barbell: 'Barbell', dumbbell: 'Dumbbell', cable: 'Cable', machine: 'Machine / Other', kettlebell: 'Kettlebell / Band', band: 'Kettlebell / Band', bodyweight: 'Reps Only' }[ex.equipment] || 'Machine / Other');
+  if (!ex.category && bodyPart === 'Cardio') category = 'Cardio';
+  if (!ex.category && /assisted/i.test(ex.name)) category = 'Assisted Bodyweight';
+  if (!ex.category && /weighted pull/i.test(ex.name)) category = 'Weighted Bodyweight';
+  if (!ex.category && /plank/i.test(ex.name)) category = 'Duration';
+  return { ...ex, bodyPart, category };
+}
+
+export function pickerExercises(custom = [], { query = '', bodyPart = '', category = '', sort = 'A–Z' } = {}) {
+  const q = query.trim().toLowerCase();
+  return [...exercises, ...custom].map(describeExercise).filter(ex => (!bodyPart || ex.bodyPart === bodyPart) && (!category || ex.category === category) && (!q || `${ex.name} ${ex.bodyPart} ${ex.category}`.toLowerCase().includes(q))).sort((a, b) => (sort === 'Body Part' ? a.bodyPart.localeCompare(b.bodyPart) : sort === 'Category' ? a.category.localeCompare(b.category) : 0) || a.name.localeCompare(b.name));
 }

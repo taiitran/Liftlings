@@ -202,7 +202,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
       </div>
     </section>
 
-    <div class="actions wrap">
+    <div class="trainer-actions">
       ${button('party', 'Party & Moves', 'btn gold')}
       ${button('sail:grove-plaza', 'Grove Plaza', 'btn')}
       ${button('account', 'Guild Account', 'btn')}

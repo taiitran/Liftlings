@@ -9,44 +9,17 @@ import { button, esc, kin } from './kit.js';
 const PREMADE_IDS = new Set(PREMADE_REGIONS.map(r => r.id));
 
 export function renderRegionsModal(db) {
-  const regions = getAllRegions(db.customRegions);
-  return `
-    <p>Switch active Regions anytime. Your levels, pet, stamps, and progress in every Region stay safely saved.</p>
-    ${regions.map(r => {
-      const isActive = r.id === db.activeRegionId;
-      const isCustom = !PREMADE_IDS.has(r.id);
-      const saved = isActive ? { logs: db.logs, week: db.week } : db.regionProgress?.[r.id];
-      const clearedWeeks = saved ? getRegionClears({ logs: saved.logs || {} }, r) : 0;
-      const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
-      return `
-        <section class="card ${isActive ? 'active-card' : ''}">
-          <div class="line wrap">
-            <div>
-              <h3>${esc(r.regionName)}</h3>
-              <p>${esc(r.tagline)}</p>
-            </div>
-            <span class="pill" style="background:${theme.chip};color:${theme.ink};border-color:${theme.accent}">${esc(theme.label)}</span>
-          </div>
-          <div class="meta-row">
-            <span class="pill">${r.weeks.length} weeks</span>
-            <span class="pill">${esc(r.weeklyGoal.join('/'))} core</span>
-            <span class="pill">${clearedWeeks}/${r.weeks.length} badges</span>
-            ${isCustom ? '<span class="pill accent">Custom</span>' : ''}
-          </div>
-          <div class="region-actions" style="margin-top:10px">
-            ${isActive
-              ? button('plan', 'Active · View plan', 'btn gold sm')
-              : button(`switchregion:${r.id}`, 'Switch here', 'btn gold sm')}
-            ${button(`bdup:${r.id}`, 'Duplicate', 'btn sm')}
-            ${isCustom ? button(`bedit:${r.id}`, 'Edit', 'btn sm') : ''}
-            ${isCustom ? button(`bdel:${r.id}`, 'Delete', 'btn sm danger') : ''}
-          </div>
-        </section>
-      `;
-    }).join('')}
-    ${button('builder', '+ Build Custom Region', 'btn gold wide')}
-    ${button('home', 'Back to camp', 'btn wide')}
-  `;
+  const all = getAllRegions(db.customRegions);
+  const active = all.find(r => r.id === db.activeRegionId) || all[0];
+  const custom = all.filter(r => !PREMADE_IDS.has(r.id));
+  const card = r => {
+    const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
+    const isCustom = !PREMADE_IDS.has(r.id);
+    const sessions = [...new Map(r.weeks.flatMap((week, index) => week.sessions.map(session => [session.id, { session, week: index + 1 }])).reverse()).values()].sort((a, b) => a.session.id.localeCompare(b.session.id));
+    const preview = r.weeks[0].sessions.flatMap(s => s.exercises).slice(0, 3).map(e => e.name).join(', ');
+    return `<article class="region-tile ${r.id === db.activeRegionId ? 'active-card' : ''}"><details><summary><strong>${esc(r.regionName)}</strong><span class="split-label">${esc(r.splitType)}${r.id === 'cinderforge-ppl-v1' ? ' (PPL)' : ''}</span><span class="pill" style="background:${theme.chip};color:${theme.ink};border-color:${theme.accent}">${esc(theme.label)}</span><small>${esc(r.splitSchedule || r.weeklyGoal.join('/'))} · ${r.weeks.length} weeks</small><p>${esc(preview || 'No exercises yet')}</p></summary><div class="region-overview-content"><p><strong>Split: ${esc(r.splitType)}</strong></p><p>Estimated session: ${Math.min(...r.weeks[0].sessions.map(s => Math.max(10, 5 + s.exercises.reduce((n, e) => n + (Number(e.sets) || 0), 0) * 3)))}–${Math.max(...r.weeks[0].sessions.map(s => Math.max(15, 10 + s.exercises.reduce((n, e) => n + (Number(e.sets) || 0), 0) * 4)))} minutes.</p>${sessions.map(({session:s, week}) => `<div><strong>Session ${esc(s.id)}: ${esc(s.name)} · Week ${week}</strong><ul>${s.exercises.map(e => `<li>${esc(e.name)}: ${esc(e.sets)} sets × ${esc(e.repRange.join('–'))} reps</li>`).join('')}</ul></div>`).join('')}</div></details><details class="region-menu"><summary aria-label="Actions for ${esc(r.regionName)}">•••</summary><div>${isCustom ? button(`bedit:${r.id}`, 'Edit', 'chip') : ''}${button(`bdup:${r.id}`, 'Duplicate to My Regions', 'chip')}${r.id === db.activeRegionId ? button('plan', 'Active · View plan', 'chip') : button(`switchregion:${r.id}`, 'Switch Here', 'chip')}${isCustom ? button(`bdel:${r.id}`, 'Delete', 'chip danger') : ''}</div></details></article>`;
+  };
+  return `<div class="active-region-strip"><div><small>Active Region</small><strong>${esc(active.regionName)}</strong></div>${button('plan', 'Resume / View Plan', 'btn gold sm')}</div><div class="line region-heading"><h3>My Regions (${custom.length})</h3>${button('builder', '+ Region', 'btn gold sm')}</div><div class="region-grid">${custom.length ? custom.map(card).join('') : button('builder', 'Tap to Add New Region', 'region-empty')}</div><div class="line region-heading"><h3>Premade Regions (${PREMADE_REGIONS.length})</h3></div><div class="region-grid">${PREMADE_REGIONS.map(card).join('')}</div>`;
 }
 
 export function renderFrontierModal(db, mode = 'full') {

@@ -1,20 +1,21 @@
-import { PATTERNS, EQUIPMENT, searchExercises, findExerciseById } from '../data/exerciseDb.js';
+import { BODY_PARTS, CATEGORIES, pickerExercises, exercises, searchExercises, findExerciseById } from '../data/exerciseDb.js';
 import { REGION_THEMES, generateBadgesForWeeks, normalizeCartridge, slugify, validateCartridge } from '../data/plans/cartridge.js';
 import { shortDateISO } from '../state/selectors.js';
 import { button, esc } from './kit.js';
 
 const SESSION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-export function createBuilderDraft(sourceRegion = null) {
+export function createBuilderDraft(sourceRegion = null, { duplicate = false } = {}) {
   if (sourceRegion) {
     const clone = JSON.parse(JSON.stringify(normalizeCartridge(sourceRegion)));
-    const isCustom = !['back-to-bodybuilding-v1', 'cinderforge-ppl-v1', 'gale-coast-ul-v1', 'timber-trail-bw-v1'].includes(clone.id);
-    const baseName = isCustom ? clone.regionName : `${clone.regionName} Copy`;
-    const newId = isCustom ? clone.id : `${slugify(baseName, 'custom')}-${Date.now().toString(36).slice(-4)}`;
+    const isCustom = !['back-to-bodybuilding-v1', 'cinderforge-ppl-v1', 'gale-coast-ul-v1', 'timber-trail-bw-v1', 'iron-summit-v1', 'obsidian-foundry-v1'].includes(clone.id);
+    const baseName = isCustom && !duplicate ? clone.regionName : `${clone.regionName} Copy`;
+    const newId = isCustom && !duplicate ? clone.id : `${slugify(baseName, 'custom')}-${Date.now().toString(36).slice(-4)}`;
     return {
-      isEditingExisting: isCustom,
+      isEditingExisting: isCustom && !duplicate,
       id: newId,
       regionName: baseName,
+      splitType: clone.splitType || 'Custom',
       theme: clone.theme || 'verdant',
       weightUnit: clone.weightUnit || 'lb',
       weekCount: clone.weeks.length,
@@ -35,32 +36,12 @@ export function createBuilderDraft(sourceRegion = null) {
   return {
     isEditingExisting: false,
     id: `custom-${Date.now().toString(36)}`,
-    regionName: 'My Custom Region',
+    regionName: '',
+    splitType: 'Custom',
     theme: 'starlit',
     weightUnit: 'lb',
     weekCount: 4,
-    sessions: [
-      {
-        id: 'A',
-        name: 'Session A',
-        optional: false,
-        exercises: [
-          { id: 'incline-machine-press', name: 'Incline machine press', sets: 2, repRange: [8, 12], swapOrNote: '' },
-          { id: 'chest-supported-t-bar-row', name: 'Chest-supported T-bar row', sets: 2, repRange: [8, 12], swapOrNote: '' },
-          { id: 'leg-press', name: 'Leg press', sets: 2, repRange: [10, 15], swapOrNote: '' }
-        ]
-      },
-      {
-        id: 'B',
-        name: 'Session B',
-        optional: false,
-        exercises: [
-          { id: 'close-grip-lat-pulldown', name: 'Close-grip lat pulldown', sets: 2, repRange: [8, 12], swapOrNote: '' },
-          { id: 'flat-machine-chest-press', name: 'Flat machine chest press', sets: 2, repRange: [8, 12], swapOrNote: '' },
-          { id: 'dumbbell-romanian-deadlift', name: 'Dumbbell Romanian deadlift', sets: 2, repRange: [8, 12], swapOrNote: '' }
-        ]
-      }
-    ],
+    sessions: [{ id: 'A', name: 'Session A', optional: false, exercises: [] }],
     activeSessionIdx: 0,
     query: '',
     pattern: '',
@@ -112,6 +93,7 @@ export function buildCartridgeFromDraft(draft) {
     regionName: cleanName,
     kind: 'region',
     theme: REGION_THEMES[draft.theme] ? draft.theme : 'starlit',
+    splitType: draft.splitType || 'Custom',
     tagline: `Custom ${weeklyGoal.join('/')} · ${weekCount} week${weekCount === 1 ? '' : 's'}`,
     weightUnit: draft.weightUnit === 'kg' ? 'kg' : 'lb',
     defaultStart: shortDateISO(new Date()),
@@ -128,25 +110,37 @@ export function buildCartridgeFromDraft(draft) {
   return validateCartridge(raw);
 }
 
+function reindexBuilderSessions(draft) {
+  draft.sessions.forEach((session, index) => {
+    const oldId = session.id;
+    const newId = SESSION_LETTERS[index];
+    if (session.name === `Session ${oldId}`) session.name = `Session ${newId}`;
+    session.id = newId;
+  });
+}
+
 export function addBuilderSession(draft) {
   if (draft.sessions.length >= SESSION_LETTERS.length) return false;
-  const used = new Set(draft.sessions.map(s => s.id));
-  const nextId = SESSION_LETTERS.find(l => !used.has(l));
-  if (!nextId) return false;
-  draft.sessions.push({
-    id: nextId,
-    name: `Session ${nextId}`,
-    optional: draft.sessions.length >= 2,
-    exercises: []
-  });
+  reindexBuilderSessions(draft);
+  const nextId = SESSION_LETTERS[draft.sessions.length];
+  draft.sessions.push({ id: nextId, name: `Session ${nextId}`, optional: draft.sessions.length >= 2, exercises: [] });
   draft.activeSessionIdx = draft.sessions.length - 1;
   return true;
 }
 
-export function addExerciseToBuilderSession(draft, exIdOrName) {
+export function removeBuilderSession(draft, index) {
+  if (draft.sessions.length <= 1 || index < 0 || index >= draft.sessions.length) return false;
+  draft.sessions.splice(index, 1);
+  if (draft.activeSessionIdx > index) draft.activeSessionIdx--;
+  else if (draft.activeSessionIdx === index) draft.activeSessionIdx = Math.min(index, draft.sessions.length - 1);
+  reindexBuilderSessions(draft);
+  return true;
+}
+
+export function addExerciseToBuilderSession(draft, exIdOrName, customOptions = {}) {
   const s = draft.sessions[draft.activeSessionIdx];
   if (!s) return false;
-  const found = findExerciseById(exIdOrName);
+  const found = typeof exIdOrName === 'object' ? exIdOrName : findExerciseById(exIdOrName);
   if (found) {
     s.exercises.push({
       id: found.id,
@@ -162,37 +156,36 @@ export function addExerciseToBuilderSession(draft, exIdOrName) {
   s.exercises.push({
     id: slugify(custom, 'custom-lift'),
     name: custom,
-    sets: 2,
-    repRange: [8, 12],
+    sets: Math.max(1, Math.min(8, Math.round(Number(customOptions.sets) || 2))),
+    repRange: [Math.max(1, Math.min(120, Math.round(Number(customOptions.minReps) || 8))), Math.max(1, Math.min(120, Math.round(Number(customOptions.maxReps) || 12)))],
     swapOrNote: ''
   });
   return true;
 }
 
-export function renderBuilderHTML(draft, allRegions) {
-  const activeS = draft.sessions[draft.activeSessionIdx] || draft.sessions[0];
-  const results = searchExercises({
-    query: draft.query,
-    pattern: draft.pattern,
-    equipment: draft.equipment
-  }).slice(0, 14);
+export function renderBuilderResults(draft) {
+  const results = searchExercises({ query: draft.query, pattern: draft.pattern, equipment: draft.equipment });
+  const key = { muscle: 'primaryMuscle', pattern: 'pattern', equipment: 'equipment' }[draft.sort];
+  results.sort((a, b) => (key ? a[key].localeCompare(b[key]) : 0) || a.name.localeCompare(b.name));
+  return `<p class="small-note" aria-live="polite">Showing ${results.length} of ${exercises.length} exercises</p>` + (results.length ? results.map(ex => `
+    <button type="button" class="swap-item" data-act="baddex:${esc(ex.id)}">
+      <div class="line"><b>${esc(ex.name)}</b><span class="pill">${draft.addedExerciseId === ex.id ? 'Added ✓' : '+ Add'}</span></div>
+      <div class="meta-row"><span class="pill">${esc(ex.primaryMuscle)}</span><span class="pill">${esc(ex.pattern)}</span><span class="pill">${esc(ex.equipment)}</span><span class="pill">${esc(ex.difficulty)}</span></div>
+      <span class="exercise-details">Secondary: ${esc(ex.secondaryMuscles.join(', ') || 'none')} · ${esc(ex.defaultRepRange.join('–'))} reps<br>${esc(ex.cue)}</span>
+    </button>`).join('') : '<p class="small-note">No matching exercises. Try clearing filters or add a custom lift below.</p>');
+}
 
-  const cloneOpts = allRegions.map(r =>
-    `<option value="${esc(r.id)}">${esc(r.regionName)}</option>`
-  ).join('');
+export function renderBuilderHTML(draft) {
+  const activeS = draft.sessions[draft.activeSessionIdx] || draft.sessions[0];
+
 
   return `
-    <p>Create your own Region from scratch or duplicate an existing program. Short rules and Badge Case milestones are generated automatically.</p>
+    <p>Build a workout program for your Region. Short rules and Badge Case milestones are generated automatically.</p>
     <div class="card">
-      <label>Duplicate an existing Region (optional)
-        <div class="stack-row" style="margin-top:4px">
-          <select id="b-clone">${cloneOpts}</select>
-          ${button('bclone', 'Duplicate', 'btn sm')}
-        </div>
-      </label>
       <label>Region name
-        <input id="b-name" maxlength="48" value="${esc(draft.regionName)}" placeholder="e.g. Harbor Strength">
+        <input id="b-name" maxlength="48" value="${esc(draft.regionName)}" placeholder="e.g. Upper / Lower Split">
       </label>
+      <label>Split Type<select id="b-split">${['Full Body', 'Push / Pull / Legs', 'Upper / Lower', 'Arnold Split', 'Body-Part / Bro Split', 'Strength', 'Custom'].map(x => `<option ${draft.splitType === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <div class="grid-meta">
         <label>Weeks
           <input id="b-weeks" type="number" min="1" max="12" value="${esc(draft.weekCount)}">
@@ -256,41 +249,9 @@ export function renderBuilderHTML(draft, allRegions) {
               </label>
             </div>
           </div>
-        `).join('') : '<p class="small-note">No exercises yet. Pick from the library or add a custom lift below.</p>'}
+        `).join('') : '<p class="small-note">No exercises yet. Add exercises to get started.</p>'}
+        ${button('bopenpicker', 'Add Exercises', 'btn gold wide')}
       ` : ''}
-    </div>
-
-    <div class="card">
-      <h3>Add from Exercise Library</h3>
-      <input id="b-search" placeholder="Search press, row, squat, band..." value="${esc(draft.query)}" maxlength="60">
-      <div class="grid2">
-        <select id="b-pat" aria-label="Filter by pattern">
-          <option value="">All patterns</option>
-          ${PATTERNS.map(p => `<option value="${p}" ${draft.pattern === p ? 'selected' : ''}>${p}</option>`).join('')}
-        </select>
-        <select id="b-eq" aria-label="Filter by equipment">
-          <option value="">All equipment</option>
-          ${EQUIPMENT.map(e => `<option value="${e}" ${draft.equipment === e ? 'selected' : ''}>${e}</option>`).join('')}
-        </select>
-      </div>
-      <div class="swap-list" id="b-results">
-        ${results.length ? results.map(ex => `
-          <button type="button" class="swap-item" data-act="baddex:${esc(ex.id)}">
-            <div class="line"><b>${esc(ex.name)}</b><span class="pill">+ Add</span></div>
-            <div class="meta-row">
-              <span class="pill">${esc(ex.pattern)}</span>
-              <span class="pill">${esc(ex.equipment)}</span>
-              <span class="pill">${esc(ex.primaryMuscle)}</span>
-            </div>
-          </button>
-        `).join('') : '<p class="small-note">No matching exercises. Try clearing filters or add a custom lift below.</p>'}
-      </div>
-      <label>Or add a custom movement
-        <div class="actions wrap" style="margin-top:4px">
-          <input id="b-custom" maxlength="65" placeholder="e.g. Sled push" value="${esc(draft.customLift)}" style="flex:1;margin:0">
-          ${button('baddcustom', 'Add lift', 'btn sm')}
-        </div>
-      </label>
     </div>
 
     <div class="card">
@@ -302,10 +263,27 @@ export function renderBuilderHTML(draft, allRegions) {
 
     <div class="foot">
       <div class="region-actions">
-        ${button('bsave', 'Save Region', 'btn gold')}
         ${button('bexport', 'Export JSON', 'btn')}
       </div>
-      ${button('regions', 'Back to Regions', 'btn wide')}
     </div>
   `;
+}
+
+export function renderExercisePicker(draft, custom = []) {
+  const list = pickerExercises(custom, { query: draft.query || '', bodyPart: draft.bodyPart || '', category: draft.category || '', sort: draft.pickerSort || 'A–Z' });
+  const selected = draft.selectedExercises || [];
+  const groups = new Map();
+  for (const ex of list) {
+    const group = draft.pickerSort === 'Body Part' ? ex.bodyPart : draft.pickerSort === 'Category' ? ex.category : ex.name[0].toUpperCase();
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(ex);
+  }
+  return `<div class="picker-toolbar">${button('bpnew', 'New', 'chip')}<strong>Select exercises</strong><button type="button" class="btn gold sm" data-act="bpadd" ${selected.length ? '' : 'disabled'}>Add (${selected.length})</button></div>
+    <input id="bp-search" aria-label="Search exercises" placeholder="Search exercises..." value="${esc(draft.query || '')}">
+    <div class="picker-filters"><select id="bp-body" aria-label="Body Part"><option value="">Any Body Part</option>${BODY_PARTS.map(x => `<option ${draft.bodyPart === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><select id="bp-category" aria-label="Category"><option value="">Any Category</option>${CATEGORIES.map(x => `<option ${draft.category === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${button('bpsort', `↑↓ ${draft.pickerSort || 'A–Z'}`, 'chip sm')}</div>
+    <p class="small-note" aria-live="polite">${list.length} exercises</p><div class="picker-list">${[...groups].map(([group, entries]) => `<section id="letter-${esc(group)}"><h3 class="picker-group">${esc(group)}</h3>${entries.map(ex => `<div class="picker-row ${selected.includes(ex.id) ? 'selected' : ''}"><button type="button" class="picker-choice" data-act="bptoggle:${esc(ex.id)}" aria-pressed="${selected.includes(ex.id)}"><span class="picker-badge">${selected.includes(ex.id) ? '✓' : esc(ex.category[0])}</span><span><strong>${esc(ex.name)}</strong><small>${esc(ex.bodyPart)}</small></span></button>${button(`bpinfo:${ex.id}`, '?', 'chip sm')}</div>`).join('')}</section>`).join('')}</div>${(!draft.pickerSort || draft.pickerSort === 'A–Z') ? `<nav class="letter-rail" aria-label="Jump to letter">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => `<a href="#letter-${c}">${c}</a>`).join('')}</nav>` : ''}`;
+}
+
+export function renderNewExercise(draft) {
+  return `<label>Name<input id="bp-new-name" placeholder="Add Name" maxlength="65" value="${esc(draft.newExerciseName || '')}"></label><h3>Body Part</h3><div class="body-pills">${BODY_PARTS.map(x => button(`bpbody:${x}`, esc(x), `chip ${draft.newExerciseBody === x ? 'selected' : ''}`)).join('')}</div><label>Category<select id="bp-new-category"><option value="">Select a category</option>${CATEGORIES.map(x => `<option ${draft.newExerciseCategory === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
 }

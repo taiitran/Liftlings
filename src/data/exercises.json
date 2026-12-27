@@ -5,240 +5,472 @@
       "id": "incline-machine-press",
       "name": "Incline machine press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "incline-press", "upper-chest", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "incline-press",
+        "upper-chest",
+        "joint-friendly"
+      ],
       "cue": "Control the lower and keep shoulders tucked comfortably."
     },
     {
       "id": "incline-cable-press",
       "name": "Incline cable press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "incline-press", "upper-chest", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "incline-press",
+        "upper-chest",
+        "joint-friendly"
+      ],
       "cue": "Set pulleys low and press up and slightly inward with smooth control."
     },
     {
       "id": "incline-dumbbell-press",
       "name": "Incline dumbbell press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "incline-press", "upper-chest", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "incline-press",
+        "upper-chest",
+        "free-weight"
+      ],
       "cue": "Keep wrists stacked over elbows and lower to a gentle chest stretch."
     },
     {
       "id": "incline-barbell-bench-press",
       "name": "Incline barbell bench press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "barbell",
+      "difficulty": "Intermediate",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["horizontal-press", "incline-press", "upper-chest", "free-weight"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "incline-press",
+        "upper-chest",
+        "free-weight"
+      ],
       "cue": "Lower softly to the upper chest and press smoothly without bouncing."
     },
     {
       "id": "flat-machine-chest-press",
       "name": "Flat machine chest press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "mid-chest", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "joint-friendly"
+      ],
       "cue": "Keep shoulder blades settled against the pad and drive evenly."
     },
     {
       "id": "dumbbell-bench-press",
       "name": "Dumbbell bench press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "mid-chest", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "free-weight"
+      ],
       "cue": "Plant your feet and lower elbows at a comfortable 45-degree angle."
     },
     {
       "id": "barbell-bench-press",
       "name": "Barbell bench press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "barbell",
+      "difficulty": "Intermediate",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["horizontal-press", "mid-chest", "free-weight"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "free-weight"
+      ],
       "cue": "Brace comfortably, pause lightly at the chest, and press to lockout."
     },
     {
       "id": "cable-chest-fly",
       "name": "Cable chest fly",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts"],
+      "secondaryMuscles": [
+        "front-delts"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["chest-fly", "mid-chest", "joint-friendly", "isolation"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "chest-fly",
+        "mid-chest",
+        "joint-friendly",
+        "isolation"
+      ],
       "cue": "Keep a soft bend in the elbows and hug gently toward midline."
     },
     {
       "id": "pec-deck-machine-fly",
       "name": "Pec deck machine fly",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts"],
+      "secondaryMuscles": [
+        "front-delts"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["chest-fly", "mid-chest", "joint-friendly", "isolation"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "chest-fly",
+        "mid-chest",
+        "joint-friendly",
+        "isolation"
+      ],
       "cue": "Stop before shoulders roll forward and squeeze lightly at the center."
     },
     {
       "id": "push-up",
       "name": "Push-up",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps", "core"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps",
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [8, 15],
-      "swapTags": ["horizontal-press", "mid-chest", "bodyweight-press", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        15
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "bodyweight-press",
+        "travel-friendly"
+      ],
       "cue": "Keep ribs tucked and body in one smooth line from head to heels."
     },
     {
       "id": "elevated-push-up",
       "name": "Elevated push-up",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps", "core"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps",
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["horizontal-press", "mid-chest", "bodyweight-press", "joint-friendly", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "bodyweight-press",
+        "joint-friendly",
+        "travel-friendly"
+      ],
       "cue": "Place hands on a sturdy bench or counter and lower with full control."
     },
     {
       "id": "wall-push-up",
       "name": "Wall push-up",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["front-delts", "triceps"],
+      "secondaryMuscles": [
+        "front-delts",
+        "triceps"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [10, 20],
-      "swapTags": ["horizontal-press", "bodyweight-press", "joint-friendly", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        20
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "bodyweight-press",
+        "joint-friendly",
+        "travel-friendly"
+      ],
       "cue": "Gentle starter press; keep shoulders relaxed away from ears."
     },
     {
       "id": "pike-push-up",
       "name": "Pike push-up",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["triceps", "upper-chest"],
+      "secondaryMuscles": [
+        "triceps",
+        "upper-chest"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [6, 12],
-      "swapTags": ["vertical-press", "overhead-press", "bodyweight-press", "travel-friendly"],
+      "defaultRepRange": [
+        6,
+        12
+      ],
+      "swapTags": [
+        "vertical-press",
+        "overhead-press",
+        "bodyweight-press",
+        "travel-friendly"
+      ],
       "cue": "Hinge hips high and lower the forehead slightly ahead of your hands."
     },
     {
       "id": "dumbbell-overhead-press",
       "name": "Dumbbell overhead press",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["triceps", "upper-chest"],
+      "secondaryMuscles": [
+        "triceps",
+        "upper-chest"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["vertical-press", "overhead-press", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "vertical-press",
+        "overhead-press",
+        "free-weight"
+      ],
       "cue": "Press slightly in front of your ears while keeping your ribs calm."
     },
     {
       "id": "machine-shoulder-press",
       "name": "Machine shoulder press",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["triceps"],
+      "secondaryMuscles": [
+        "triceps"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["vertical-press", "overhead-press", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "vertical-press",
+        "overhead-press",
+        "joint-friendly"
+      ],
       "cue": "Use a neutral grip if your shoulders feel happier with palms facing in."
     },
     {
       "id": "band-overhead-press",
       "name": "Band overhead press",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["triceps", "core"],
+      "secondaryMuscles": [
+        "triceps",
+        "core"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["vertical-press", "overhead-press", "travel-friendly", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "vertical-press",
+        "overhead-press",
+        "travel-friendly",
+        "joint-friendly"
+      ],
       "cue": "Stand securely on the band and press overhead without arching back."
     },
     {
       "id": "kettlebell-floor-press",
       "name": "Kettlebell floor press",
       "primaryMuscle": "chest",
-      "secondaryMuscles": ["triceps", "front-delts"],
+      "secondaryMuscles": [
+        "triceps",
+        "front-delts"
+      ],
       "equipment": "kettlebell",
+      "difficulty": "Intermediate",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-press", "mid-chest", "joint-friendly", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-press",
+        "mid-chest",
+        "joint-friendly",
+        "free-weight"
+      ],
       "cue": "Pause gently when upper arms touch the floor before pressing smoothly."
     },
     {
       "id": "cable-lateral-raise",
       "name": "Cable lateral raise",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["lateral-raise", "side-delts", "isolation", "joint-friendly"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "lateral-raise",
+        "side-delts",
+        "isolation",
+        "joint-friendly"
+      ],
       "cue": "Sweep out to shoulder height with a calm neck and steady torso."
     },
     {
       "id": "dumbbell-lateral-raise",
       "name": "Dumbbell lateral raise",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["lateral-raise", "side-delts", "isolation", "free-weight"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "lateral-raise",
+        "side-delts",
+        "isolation",
+        "free-weight"
+      ],
       "cue": "Lift slightly forward in the scapular plane; lower gently."
     },
     {
       "id": "band-lateral-raise",
       "name": "Band lateral raise",
       "primaryMuscle": "shoulders",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["lateral-raise", "side-delts", "isolation", "travel-friendly"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "lateral-raise",
+        "side-delts",
+        "isolation",
+        "travel-friendly"
+      ],
       "cue": "Keep light, continuous tension and pause smoothly at shoulder level."
     },
     {
@@ -247,10 +479,18 @@
       "primaryMuscle": "triceps",
       "secondaryMuscles": [],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["triceps-extension", "arm-isolation", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "arm-isolation",
+        "joint-friendly"
+      ],
       "cue": "Pin elbows gently at your sides and extend cleanly down."
     },
     {
@@ -259,10 +499,18 @@
       "primaryMuscle": "triceps",
       "secondaryMuscles": [],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["triceps-extension", "arm-isolation", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "arm-isolation",
+        "joint-friendly"
+      ],
       "cue": "Part the rope ends slightly at the bottom without shrugging."
     },
     {
@@ -271,10 +519,18 @@
       "primaryMuscle": "triceps",
       "secondaryMuscles": [],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["triceps-extension", "arm-isolation", "overhead-extension"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "arm-isolation",
+        "overhead-extension"
+      ],
       "cue": "Step forward slightly, let elbows bend softly, and extend comfortably."
     },
     {
@@ -283,370 +539,713 @@
       "primaryMuscle": "triceps",
       "secondaryMuscles": [],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["triceps-extension", "arm-isolation", "overhead-extension", "free-weight"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "arm-isolation",
+        "overhead-extension",
+        "free-weight"
+      ],
       "cue": "Brace ribs gently and lower behind your head only as far as feels smooth."
     },
     {
       "id": "diamond-push-up",
       "name": "Diamond push-up",
       "primaryMuscle": "triceps",
-      "secondaryMuscles": ["chest", "front-delts"],
+      "secondaryMuscles": [
+        "chest",
+        "front-delts"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [8, 15],
-      "swapTags": ["triceps-extension", "bodyweight-press", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "bodyweight-press",
+        "travel-friendly"
+      ],
       "cue": "Elevate hands on a bench if needed to keep wrists happy."
     },
     {
       "id": "bench-dip",
       "name": "Bench dip",
       "primaryMuscle": "triceps",
-      "secondaryMuscles": ["chest", "front-delts"],
+      "secondaryMuscles": [
+        "chest",
+        "front-delts"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "push",
       "bodyweight": true,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["triceps-extension", "bodyweight-press", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "triceps-extension",
+        "bodyweight-press",
+        "travel-friendly"
+      ],
       "cue": "Keep shoulders down and stop before any front-shoulder pinch."
     },
     {
       "id": "chest-supported-t-bar-row",
       "name": "Chest-supported T-bar row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "chest-supported", "upper-back", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "chest-supported",
+        "upper-back",
+        "joint-friendly"
+      ],
       "cue": "Lead with elbows; pause briefly at the chest."
     },
     {
       "id": "seated-cable-row",
       "name": "Seated cable row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "upper-back", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "upper-back",
+        "joint-friendly"
+      ],
       "cue": "Stay tall through the torso and draw shoulder blades together calmly."
     },
     {
       "id": "chest-supported-dumbbell-row",
       "name": "Chest-supported dumbbell row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "chest-supported", "upper-back", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "chest-supported",
+        "upper-back",
+        "free-weight"
+      ],
       "cue": "Rest chest on an incline bench and row dumbbells toward your ribs."
     },
     {
       "id": "one-arm-dumbbell-row",
       "name": "One-arm dumbbell row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts", "core"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts",
+        "core"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "unilateral", "upper-back", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "unilateral",
+        "upper-back",
+        "free-weight"
+      ],
       "cue": "Pull elbow back toward your hip and let the shoulder stretch smoothly."
     },
     {
       "id": "machine-row",
       "name": "Machine row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "chest-supported", "upper-back", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "chest-supported",
+        "upper-back",
+        "joint-friendly"
+      ],
       "cue": "Adjust the chest pad so arms reach a full comfortable stretch."
     },
     {
       "id": "close-grip-lat-pulldown",
       "name": "Close-grip lat pulldown",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["vertical-pull", "lats", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "vertical-pull",
+        "lats",
+        "joint-friendly"
+      ],
       "cue": "Pull the handle to your upper chest while keeping shoulders down."
     },
     {
       "id": "neutral-grip-lat-pulldown",
       "name": "Neutral-grip lat pulldown",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["vertical-pull", "lats", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "vertical-pull",
+        "lats",
+        "joint-friendly"
+      ],
       "cue": "Guide elbows straight down toward your pockets."
     },
     {
       "id": "assisted-pull-up",
       "name": "Assisted pull-up",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [6, 12],
-      "swapTags": ["vertical-pull", "lats", "joint-friendly"],
+      "defaultRepRange": [
+        6,
+        12
+      ],
+      "swapTags": [
+        "vertical-pull",
+        "lats",
+        "joint-friendly"
+      ],
       "cue": "Choose generous assistance and control the smooth lower."
     },
     {
       "id": "inverted-row",
       "name": "Inverted row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts", "core"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts",
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "upper-back", "bodyweight-pull", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "upper-back",
+        "bodyweight-pull",
+        "travel-friendly"
+      ],
       "cue": "Keep your body straight and pull chest gently toward the bar or rings."
     },
     {
       "id": "band-row",
       "name": "Band row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["horizontal-row", "upper-back", "travel-friendly", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "upper-back",
+        "travel-friendly",
+        "joint-friendly"
+      ],
       "cue": "Anchor at chest height, step back for light tension, and squeeze calmly."
     },
     {
       "id": "band-lat-pulldown",
       "name": "Band lat pulldown",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps"],
+      "secondaryMuscles": [
+        "biceps"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["vertical-pull", "lats", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "vertical-pull",
+        "lats",
+        "travel-friendly"
+      ],
       "cue": "Pull high elbows down toward your sides without shrugging."
     },
     {
       "id": "towel-isometric-row",
       "name": "Towel door-frame row",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["biceps", "rear-delts"],
+      "secondaryMuscles": [
+        "biceps",
+        "rear-delts"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["horizontal-row", "bodyweight-pull", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "horizontal-row",
+        "bodyweight-pull",
+        "travel-friendly"
+      ],
       "cue": "Wrap a sturdy towel safely around a solid anchor and pull smoothly."
     },
     {
       "id": "face-pull",
       "name": "Cable face pull",
       "primaryMuscle": "rear-delts",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["rear-delts", "upper-back", "joint-friendly", "isolation"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "rear-delts",
+        "upper-back",
+        "joint-friendly",
+        "isolation"
+      ],
       "cue": "Draw the rope toward your forehead with elbows lifted and thumbs back."
     },
     {
       "id": "reverse-pec-deck",
       "name": "Reverse pec deck",
       "primaryMuscle": "rear-delts",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["rear-delts", "upper-back", "joint-friendly", "isolation"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "rear-delts",
+        "upper-back",
+        "joint-friendly",
+        "isolation"
+      ],
       "cue": "Sweep arms out calmly using the backs of your shoulders."
     },
     {
       "id": "band-pull-apart",
       "name": "Band pull-apart",
       "primaryMuscle": "rear-delts",
-      "secondaryMuscles": ["upper-back"],
+      "secondaryMuscles": [
+        "upper-back"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["rear-delts", "upper-back", "travel-friendly", "isolation"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "rear-delts",
+        "upper-back",
+        "travel-friendly",
+        "isolation"
+      ],
       "cue": "Pull the band softly to your chest with relaxed shoulders."
     },
     {
       "id": "dumbbell-curl",
       "name": "Dumbbell curl",
       "primaryMuscle": "biceps",
-      "secondaryMuscles": ["forearms"],
+      "secondaryMuscles": [
+        "forearms"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["biceps-curl", "arm-isolation", "free-weight"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "biceps-curl",
+        "arm-isolation",
+        "free-weight"
+      ],
       "cue": "Keep elbows calm near your sides and lower slowly."
     },
     {
       "id": "hammer-curl",
       "name": "Hammer curl",
       "primaryMuscle": "biceps",
-      "secondaryMuscles": ["forearms"],
+      "secondaryMuscles": [
+        "forearms"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["biceps-curl", "arm-isolation", "joint-friendly", "free-weight"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "biceps-curl",
+        "arm-isolation",
+        "joint-friendly",
+        "free-weight"
+      ],
       "cue": "Keep palms facing inward for a wrist-friendly curl."
     },
     {
       "id": "cable-biceps-curl",
       "name": "Cable biceps curl",
       "primaryMuscle": "biceps",
-      "secondaryMuscles": ["forearms"],
+      "secondaryMuscles": [
+        "forearms"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["biceps-curl", "arm-isolation", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "biceps-curl",
+        "arm-isolation",
+        "joint-friendly"
+      ],
       "cue": "Maintain gentle constant tension without swinging your hips."
     },
     {
       "id": "preacher-curl-machine",
       "name": "Preacher curl machine",
       "primaryMuscle": "biceps",
-      "secondaryMuscles": ["forearms"],
+      "secondaryMuscles": [
+        "forearms"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "pull",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["biceps-curl", "arm-isolation", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "biceps-curl",
+        "arm-isolation",
+        "joint-friendly"
+      ],
       "cue": "Lower smoothly without snapping elbows open at the bottom."
     },
     {
       "id": "leg-press",
       "name": "Leg press",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "hamstrings"],
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["knee-dominant", "quad-compound", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "joint-friendly"
+      ],
       "cue": "Stop lowering before your lower back lifts off the pad."
     },
     {
       "id": "pendulum-squat",
       "name": "Pendulum squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes"],
+      "secondaryMuscles": [
+        "glutes"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "quad-compound", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "joint-friendly"
+      ],
       "cue": "Control the bottom depth and push evenly through mid-foot."
     },
     {
       "id": "hack-squat",
       "name": "Hack squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes"],
+      "secondaryMuscles": [
+        "glutes"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "quad-compound", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "joint-friendly"
+      ],
       "cue": "Keep shoulders and low back snug against the pads."
     },
     {
       "id": "goblet-squat",
       "name": "Goblet squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "core"],
+      "secondaryMuscles": [
+        "glutes",
+        "core"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "quad-compound", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "free-weight"
+      ],
       "cue": "Hold the weight close to your chest and sit calmly between your hips."
     },
     {
       "id": "kettlebell-goblet-squat",
       "name": "Kettlebell goblet squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "core"],
+      "secondaryMuscles": [
+        "glutes",
+        "core"
+      ],
       "equipment": "kettlebell",
+      "difficulty": "Intermediate",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "quad-compound", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "free-weight"
+      ],
       "cue": "Keep chest tall and stand up smoothly through whole feet."
     },
     {
       "id": "barbell-back-squat",
       "name": "Barbell back squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "core", "lower-back"],
+      "secondaryMuscles": [
+        "glutes",
+        "core",
+        "lower-back"
+      ],
       "equipment": "barbell",
+      "difficulty": "Intermediate",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["knee-dominant", "quad-compound", "free-weight"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "quad-compound",
+        "free-weight"
+      ],
       "cue": "Brace gently, descend smoothly to a comfortable depth, and drive up."
     },
     {
       "id": "chair-squat",
       "name": "Chair squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes"],
+      "secondaryMuscles": [
+        "glutes"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": true,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["knee-dominant", "bodyweight-squat", "joint-friendly", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "bodyweight-squat",
+        "joint-friendly",
+        "travel-friendly"
+      ],
       "cue": "Lightly tap a chair or bench before standing up smoothly."
     },
     {
       "id": "split-squat",
       "name": "Bodyweight split squat",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "hamstrings"],
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "unilateral", "bodyweight-squat", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "unilateral",
+        "bodyweight-squat",
+        "travel-friendly"
+      ],
       "cue": "Lower straight down on a balanced stance; hold a wall if helpful."
     },
     {
       "id": "dumbbell-reverse-lunge",
       "name": "Dumbbell reverse lunge",
       "primaryMuscle": "quads",
-      "secondaryMuscles": ["glutes", "hamstrings"],
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["knee-dominant", "unilateral", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "knee-dominant",
+        "unilateral",
+        "free-weight"
+      ],
       "cue": "Step back softly and press up through the front heel and mid-foot."
     },
     {
@@ -655,118 +1254,224 @@
       "primaryMuscle": "quads",
       "secondaryMuscles": [],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["quad-isolation", "knee-dominant", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "quad-isolation",
+        "knee-dominant",
+        "joint-friendly"
+      ],
       "cue": "Align knees with the pivot and pause gently at the top."
     },
     {
       "id": "seated-leg-curl",
       "name": "Seated leg curl",
       "primaryMuscle": "hamstrings",
-      "secondaryMuscles": ["calves"],
+      "secondaryMuscles": [
+        "calves"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["hamstring-curl", "posterior-chain", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "hamstring-curl",
+        "posterior-chain",
+        "joint-friendly"
+      ],
       "cue": "Snug the lap pad comfortably and curl smoothly without lifting hips."
     },
     {
       "id": "lying-leg-curl",
       "name": "Lying leg curl",
       "primaryMuscle": "hamstrings",
-      "secondaryMuscles": ["calves"],
+      "secondaryMuscles": [
+        "calves"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["hamstring-curl", "posterior-chain", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "hamstring-curl",
+        "posterior-chain",
+        "joint-friendly"
+      ],
       "cue": "Keep hips resting lightly against the pad through the whole rep."
     },
     {
       "id": "dumbbell-romanian-deadlift",
       "name": "Dumbbell Romanian deadlift",
       "primaryMuscle": "hamstrings",
-      "secondaryMuscles": ["glutes", "lower-back"],
+      "secondaryMuscles": [
+        "glutes",
+        "lower-back"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["hip-hinge", "posterior-chain", "free-weight"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "free-weight"
+      ],
       "cue": "Hinge hips back with soft knees until a comfortable hamstring stretch."
     },
     {
       "id": "barbell-romanian-deadlift",
       "name": "Barbell Romanian deadlift",
       "primaryMuscle": "hamstrings",
-      "secondaryMuscles": ["glutes", "lower-back"],
+      "secondaryMuscles": [
+        "glutes",
+        "lower-back"
+      ],
       "equipment": "barbell",
+      "difficulty": "Intermediate",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["hip-hinge", "posterior-chain", "free-weight"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "free-weight"
+      ],
       "cue": "Keep the bar close to your thighs and hinge back smoothly."
     },
     {
       "id": "cable-pull-through",
       "name": "Cable pull-through",
       "primaryMuscle": "glutes",
-      "secondaryMuscles": ["hamstrings", "lower-back"],
+      "secondaryMuscles": [
+        "hamstrings",
+        "lower-back"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["hip-hinge", "posterior-chain", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "joint-friendly"
+      ],
       "cue": "Let hips fold back calmly, then stand tall without leaning backward."
     },
     {
       "id": "kettlebell-swing",
       "name": "Kettlebell swing",
       "primaryMuscle": "glutes",
-      "secondaryMuscles": ["hamstrings", "core"],
+      "secondaryMuscles": [
+        "hamstrings",
+        "core"
+      ],
       "equipment": "kettlebell",
+      "difficulty": "Intermediate",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["hip-hinge", "posterior-chain", "conditioning"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "conditioning"
+      ],
       "cue": "Float the bell to chest height with a crisp, relaxed hip snap."
     },
     {
       "id": "glute-bridge",
       "name": "Bodyweight glute bridge",
       "primaryMuscle": "glutes",
-      "secondaryMuscles": ["hamstrings", "core"],
+      "secondaryMuscles": [
+        "hamstrings",
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": true,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["hip-hinge", "posterior-chain", "travel-friendly", "joint-friendly"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "travel-friendly",
+        "joint-friendly"
+      ],
       "cue": "Lift hips until ribs and knees align; pause softly at the top."
     },
     {
       "id": "single-leg-glute-bridge",
       "name": "Single-leg glute bridge",
       "primaryMuscle": "glutes",
-      "secondaryMuscles": ["hamstrings", "core"],
+      "secondaryMuscles": [
+        "hamstrings",
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["hip-hinge", "unilateral", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "unilateral",
+        "travel-friendly"
+      ],
       "cue": "Keep pelvis level as you drive gently through your planted heel."
     },
     {
       "id": "machine-hip-thrust",
       "name": "Machine hip thrust",
       "primaryMuscle": "glutes",
-      "secondaryMuscles": ["hamstrings"],
+      "secondaryMuscles": [
+        "hamstrings"
+      ],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "hinge",
       "bodyweight": false,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["hip-hinge", "posterior-chain", "glute-focus", "joint-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hip-hinge",
+        "posterior-chain",
+        "glute-focus",
+        "joint-friendly"
+      ],
       "cue": "Tuck chin lightly and press hips up without arching the low back."
     },
     {
@@ -775,10 +1480,18 @@
       "primaryMuscle": "calves",
       "secondaryMuscles": [],
       "equipment": "machine",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["calves", "isolation", "joint-friendly"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "calves",
+        "isolation",
+        "joint-friendly"
+      ],
       "cue": "Pause briefly at the bottom stretch before rising cleanly onto toes."
     },
     {
@@ -787,46 +1500,89 @@
       "primaryMuscle": "calves",
       "secondaryMuscles": [],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "squat",
       "bodyweight": true,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["calves", "isolation", "travel-friendly"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "calves",
+        "isolation",
+        "travel-friendly"
+      ],
       "cue": "Use a wall or step for balance and move through a smooth range."
     },
     {
       "id": "farmers-carry",
       "name": "Dumbbell farmer's carry",
       "primaryMuscle": "core",
-      "secondaryMuscles": ["forearms", "upper-back", "glutes"],
+      "secondaryMuscles": [
+        "forearms",
+        "upper-back",
+        "glutes"
+      ],
       "equipment": "dumbbell",
+      "difficulty": "Beginner",
       "pattern": "carry",
       "bodyweight": false,
-      "defaultRepRange": [30, 45],
-      "swapTags": ["loaded-carry", "grip", "core-stability"],
-      "cue": "Walk tall with relaxed shoulders for 30–45 calm seconds."
+      "defaultRepRange": [
+        30,
+        45
+      ],
+      "swapTags": [
+        "loaded-carry",
+        "grip",
+        "core-stability"
+      ],
+      "cue": "Walk tall with relaxed shoulders for 30\u201345 calm seconds."
     },
     {
       "id": "kettlebell-suitcase-carry",
       "name": "Kettlebell suitcase carry",
       "primaryMuscle": "core",
-      "secondaryMuscles": ["forearms", "obliques"],
+      "secondaryMuscles": [
+        "forearms",
+        "obliques"
+      ],
       "equipment": "kettlebell",
+      "difficulty": "Intermediate",
       "pattern": "carry",
       "bodyweight": false,
-      "defaultRepRange": [25, 40],
-      "swapTags": ["loaded-carry", "anti-lateral", "grip", "core-stability"],
+      "defaultRepRange": [
+        25,
+        40
+      ],
+      "swapTags": [
+        "loaded-carry",
+        "anti-lateral",
+        "grip",
+        "core-stability"
+      ],
       "cue": "Carry on one side and stay level without leaning away."
     },
     {
       "id": "plank",
       "name": "Forearm plank",
       "primaryMuscle": "core",
-      "secondaryMuscles": ["shoulders", "glutes"],
+      "secondaryMuscles": [
+        "shoulders",
+        "glutes"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "core",
       "bodyweight": true,
-      "defaultRepRange": [20, 45],
-      "swapTags": ["core-stability", "bracing", "travel-friendly"],
+      "defaultRepRange": [
+        20,
+        45
+      ],
+      "swapTags": [
+        "core-stability",
+        "bracing",
+        "travel-friendly"
+      ],
       "cue": "Breathe steadily while gently tucking hips and ribs (count seconds)."
     },
     {
@@ -835,34 +1591,63 @@
       "primaryMuscle": "core",
       "secondaryMuscles": [],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "core",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["core-stability", "bracing", "joint-friendly", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "core-stability",
+        "bracing",
+        "joint-friendly",
+        "travel-friendly"
+      ],
       "cue": "Keep your low back resting softly on the floor as opposite limbs extend."
     },
     {
       "id": "pallof-press",
       "name": "Cable Pallof press",
       "primaryMuscle": "core",
-      "secondaryMuscles": ["obliques"],
+      "secondaryMuscles": [
+        "obliques"
+      ],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "core",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["anti-rotation", "core-stability", "joint-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "anti-rotation",
+        "core-stability",
+        "joint-friendly"
+      ],
       "cue": "Press straight out from your chest and resist gently twisting."
     },
     {
       "id": "band-pallof-press",
       "name": "Band Pallof press",
       "primaryMuscle": "core",
-      "secondaryMuscles": ["obliques"],
+      "secondaryMuscles": [
+        "obliques"
+      ],
       "equipment": "band",
+      "difficulty": "Beginner",
       "pattern": "core",
       "bodyweight": false,
-      "defaultRepRange": [10, 15],
-      "swapTags": ["anti-rotation", "core-stability", "travel-friendly"],
+      "defaultRepRange": [
+        10,
+        15
+      ],
+      "swapTags": [
+        "anti-rotation",
+        "core-stability",
+        "travel-friendly"
+      ],
       "cue": "Pause for a calm breath with arms extended straight ahead."
     },
     {
@@ -871,47 +1656,1138 @@
       "primaryMuscle": "core",
       "secondaryMuscles": [],
       "equipment": "cable",
+      "difficulty": "Beginner",
       "pattern": "core",
       "bodyweight": false,
-      "defaultRepRange": [12, 20],
-      "swapTags": ["ab-flexion", "core-stability"],
+      "defaultRepRange": [
+        12,
+        20
+      ],
+      "swapTags": [
+        "ab-flexion",
+        "core-stability"
+      ],
       "cue": "Curl ribs softly toward hips instead of pulling with your neck."
     },
     {
       "id": "thoracic-open-book",
       "name": "Thoracic open-book stretch",
       "primaryMuscle": "upper-back",
-      "secondaryMuscles": ["chest"],
+      "secondaryMuscles": [
+        "chest"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "mobility",
       "bodyweight": true,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["t-spine-mobility", "gentle-warmup", "travel-friendly"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "t-spine-mobility",
+        "gentle-warmup",
+        "travel-friendly"
+      ],
       "cue": "Lie on your side, breathe into your ribs, and rotate calmly."
     },
     {
       "id": "hip-90-90-switch",
       "name": "90/90 hip switches",
       "primaryMuscle": "hips",
-      "secondaryMuscles": ["glutes"],
+      "secondaryMuscles": [
+        "glutes"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "mobility",
       "bodyweight": true,
-      "defaultRepRange": [6, 10],
-      "swapTags": ["hip-mobility", "gentle-warmup", "travel-friendly"],
+      "defaultRepRange": [
+        6,
+        10
+      ],
+      "swapTags": [
+        "hip-mobility",
+        "gentle-warmup",
+        "travel-friendly"
+      ],
       "cue": "Move slowly side to side using hands for support as needed."
     },
     {
       "id": "cat-cow-flow",
       "name": "Cat-cow spinal flow",
       "primaryMuscle": "back",
-      "secondaryMuscles": ["core"],
+      "secondaryMuscles": [
+        "core"
+      ],
       "equipment": "bodyweight",
+      "difficulty": "Beginner",
       "pattern": "mobility",
       "bodyweight": true,
-      "defaultRepRange": [8, 12],
-      "swapTags": ["t-spine-mobility", "gentle-warmup", "travel-friendly"],
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "t-spine-mobility",
+        "gentle-warmup",
+        "travel-friendly"
+      ],
       "cue": "Pair each gentle arch and round with an easy breath."
+    },
+    {
+      "id": "bench-press-barbell",
+      "name": "Bench Press (Barbell)",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "triceps",
+        "front-delts"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Plant your feet and lower the bar under control."
+    },
+    {
+      "id": "decline-bench-press-barbell",
+      "name": "Decline Bench Press (Barbell)",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "triceps",
+        "front-delts"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Lower to your lower chest and press smoothly."
+    },
+    {
+      "id": "bench-press-dumbbell",
+      "name": "Bench Press (Dumbbell)",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "triceps",
+        "front-delts"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Keep wrists stacked and press through a comfortable arc."
+    },
+    {
+      "id": "decline-press-dumbbell",
+      "name": "Decline Press (Dumbbell)",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "triceps",
+        "front-delts"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Keep shoulders stable and lower with control."
+    },
+    {
+      "id": "pec-deck",
+      "name": "Pec Deck",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "front-delts"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Bring your arms together without shrugging."
+    },
+    {
+      "id": "cable-fly",
+      "name": "Cable Fly",
+      "primaryMuscle": "chest",
+      "secondaryMuscles": [
+        "front-delts"
+      ],
+      "equipment": "cable",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "chest"
+      ],
+      "cue": "Keep a soft elbow bend and squeeze inward."
+    },
+    {
+      "id": "pull-up",
+      "name": "Pull-Up",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Pull elbows toward your ribs without swinging."
+    },
+    {
+      "id": "chin-up",
+      "name": "Chin-Up",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Pull your chest toward the bar with control."
+    },
+    {
+      "id": "weighted-pull-up",
+      "name": "Weighted Pull-Up",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Brace and pull without swinging."
+    },
+    {
+      "id": "lat-pulldown",
+      "name": "Lat Pulldown",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "cable",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Draw elbows down toward your sides."
+    },
+    {
+      "id": "barbell-row",
+      "name": "Barbell Row",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Hinge at the hips and row toward your waist."
+    },
+    {
+      "id": "dumbbell-row",
+      "name": "Dumbbell Row",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Keep your torso steady and pull elbow back."
+    },
+    {
+      "id": "chest-supported-row",
+      "name": "Chest-Supported Row",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "biceps",
+        "upper-back"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "back"
+      ],
+      "cue": "Keep your chest on the pad as you row."
+    },
+    {
+      "id": "back-extension",
+      "name": "Back Extension",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "hinge",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "back"
+      ],
+      "cue": "Hinge through the hips and finish in a neutral line."
+    },
+    {
+      "id": "bulgarian-split-squat",
+      "name": "Bulgarian Split Squat",
+      "primaryMuscle": "quads",
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "squat",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "squat",
+        "quads"
+      ],
+      "cue": "Lower straight down with your front foot planted."
+    },
+    {
+      "id": "romanian-deadlift-barbell",
+      "name": "Romanian Deadlift (Barbell)",
+      "primaryMuscle": "hamstrings",
+      "secondaryMuscles": [
+        "glutes",
+        "back"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "hinge",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "hamstrings"
+      ],
+      "cue": "Push hips back and keep the bar close."
+    },
+    {
+      "id": "deadlift-barbell",
+      "name": "Deadlift (Barbell)",
+      "primaryMuscle": "back",
+      "secondaryMuscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "hinge",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "back"
+      ],
+      "cue": "Brace your trunk and push the floor away."
+    },
+    {
+      "id": "hip-thrust-barbell",
+      "name": "Hip Thrust (Barbell)",
+      "primaryMuscle": "glutes",
+      "secondaryMuscles": [
+        "hamstrings"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "hinge",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "glutes"
+      ],
+      "cue": "Drive through your feet and finish without arching."
+    },
+    {
+      "id": "seated-calf-raise",
+      "name": "Seated Calf Raise",
+      "primaryMuscle": "calves",
+      "secondaryMuscles": [],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "squat",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "squat",
+        "calves"
+      ],
+      "cue": "Lift through the balls of your feet with control."
+    },
+    {
+      "id": "overhead-press-barbell",
+      "name": "Overhead Press (Barbell)",
+      "primaryMuscle": "shoulders",
+      "secondaryMuscles": [
+        "triceps",
+        "core"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "shoulders"
+      ],
+      "cue": "Brace and press overhead without leaning back."
+    },
+    {
+      "id": "arnold-press-dumbbell",
+      "name": "Arnold Press (Dumbbell)",
+      "primaryMuscle": "shoulders",
+      "secondaryMuscles": [
+        "triceps"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "shoulders"
+      ],
+      "cue": "Rotate comfortably as you press overhead."
+    },
+    {
+      "id": "lateral-raise-dumbbell",
+      "name": "Lateral Raise (Dumbbell)",
+      "primaryMuscle": "shoulders",
+      "secondaryMuscles": [
+        "upper-back"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "shoulders"
+      ],
+      "cue": "Raise to shoulder height with soft elbows."
+    },
+    {
+      "id": "lateral-raise-cable",
+      "name": "Lateral Raise (Cable)",
+      "primaryMuscle": "shoulders",
+      "secondaryMuscles": [
+        "upper-back"
+      ],
+      "equipment": "cable",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "shoulders"
+      ],
+      "cue": "Lead with your elbows and avoid shrugging."
+    },
+    {
+      "id": "rear-delt-fly",
+      "name": "Rear Delt Fly",
+      "primaryMuscle": "rear-delts",
+      "secondaryMuscles": [
+        "upper-back"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "rear-delts"
+      ],
+      "cue": "Open your arms without lifting your shoulders."
+    },
+    {
+      "id": "bicep-curl-barbell",
+      "name": "Bicep Curl (Barbell)",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Keep elbows near your sides and lower slowly."
+    },
+    {
+      "id": "ez-bar-curl",
+      "name": "EZ Bar Curl",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Keep your upper arms still as you curl."
+    },
+    {
+      "id": "bicep-curl-dumbbell",
+      "name": "Bicep Curl (Dumbbell)",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Curl without swinging your torso."
+    },
+    {
+      "id": "preacher-curl",
+      "name": "Preacher Curl",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Keep upper arms on the pad and extend gently."
+    },
+    {
+      "id": "incline-curl",
+      "name": "Incline Curl",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Let arms hang and curl without moving shoulders."
+    },
+    {
+      "id": "cable-curl",
+      "name": "Cable Curl",
+      "primaryMuscle": "biceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "cable",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "biceps"
+      ],
+      "cue": "Keep elbows still and control the return."
+    },
+    {
+      "id": "tricep-pushdown",
+      "name": "Tricep Pushdown",
+      "primaryMuscle": "triceps",
+      "secondaryMuscles": [
+        "forearms"
+      ],
+      "equipment": "cable",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "triceps"
+      ],
+      "cue": "Pin elbows near your sides and extend smoothly."
+    },
+    {
+      "id": "overhead-tricep-extension",
+      "name": "Overhead Tricep Extension",
+      "primaryMuscle": "triceps",
+      "secondaryMuscles": [
+        "shoulders"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "triceps"
+      ],
+      "cue": "Keep elbows pointed forward and extend overhead."
+    },
+    {
+      "id": "skullcrusher",
+      "name": "Skullcrusher",
+      "primaryMuscle": "triceps",
+      "secondaryMuscles": [
+        "shoulders"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "triceps"
+      ],
+      "cue": "Bend elbows under control and extend without flaring."
+    },
+    {
+      "id": "dip",
+      "name": "Dip",
+      "primaryMuscle": "triceps",
+      "secondaryMuscles": [
+        "chest",
+        "shoulders"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "triceps"
+      ],
+      "cue": "Lower to a comfortable depth and press up."
+    },
+    {
+      "id": "assisted-dip",
+      "name": "Assisted Dip",
+      "primaryMuscle": "triceps",
+      "secondaryMuscles": [
+        "chest",
+        "shoulders"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "triceps"
+      ],
+      "cue": "Use assistance and keep shoulders comfortable."
+    },
+    {
+      "id": "ab-wheel",
+      "name": "Ab Wheel",
+      "primaryMuscle": "core",
+      "secondaryMuscles": [
+        "shoulders",
+        "back"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "core",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "core",
+        "core"
+      ],
+      "cue": "Brace your ribs down and roll only as far as controlled."
+    },
+    {
+      "id": "hanging-leg-raise",
+      "name": "Hanging Leg Raise",
+      "primaryMuscle": "core",
+      "secondaryMuscles": [
+        "hips"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "core",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "core",
+        "core"
+      ],
+      "cue": "Avoid swinging and curl your pelvis upward."
+    },
+    {
+      "id": "clean-press",
+      "name": "Clean & Press",
+      "primaryMuscle": "full body",
+      "secondaryMuscles": [
+        "shoulders",
+        "legs"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Intermediate",
+      "pattern": "push",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "push",
+        "full body"
+      ],
+      "cue": "Use a controlled clean and brace before pressing."
+    },
+    {
+      "id": "incline-treadmill-walk",
+      "name": "Incline Treadmill Walk",
+      "primaryMuscle": "cardio",
+      "secondaryMuscles": [
+        "calves",
+        "glutes"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "carry",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "carry",
+        "cardio"
+      ],
+      "cue": "Walk upright at a sustainable pace."
+    },
+    {
+      "id": "stairmaster",
+      "name": "StairMaster",
+      "primaryMuscle": "cardio",
+      "secondaryMuscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "carry",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "carry",
+        "cardio"
+      ],
+      "cue": "Step steadily without leaning heavily on the rails."
+    },
+    {
+      "id": "rowing-machine",
+      "name": "Rowing Machine",
+      "primaryMuscle": "cardio",
+      "secondaryMuscles": [
+        "back",
+        "legs"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "pull",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "pull",
+        "cardio"
+      ],
+      "cue": "Drive with legs then pull and recover smoothly."
+    },
+    {
+      "id": "assault-bike",
+      "name": "Assault Bike",
+      "primaryMuscle": "cardio",
+      "secondaryMuscles": [
+        "legs",
+        "shoulders"
+      ],
+      "equipment": "machine",
+      "difficulty": "Beginner",
+      "pattern": "carry",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "carry",
+        "cardio"
+      ],
+      "cue": "Keep a steady cadence and relaxed shoulders."
+    },
+    {
+      "id": "power-clean",
+      "name": "Power Clean",
+      "primaryMuscle": "olympic",
+      "secondaryMuscles": [
+        "legs",
+        "back"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Intermediate",
+      "pattern": "hinge",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "olympic"
+      ],
+      "cue": "Extend hips powerfully and catch with elbows high."
+    },
+    {
+      "id": "snatch",
+      "name": "Snatch",
+      "primaryMuscle": "olympic",
+      "secondaryMuscles": [
+        "legs",
+        "shoulders"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Intermediate",
+      "pattern": "hinge",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "hinge",
+        "olympic"
+      ],
+      "cue": "Keep the bar close and receive it overhead with control."
+    },
+    {
+      "id": "jump-rope",
+      "name": "Jump Rope",
+      "primaryMuscle": "cardio",
+      "secondaryMuscles": [
+        "calves"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "carry",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "carry",
+        "cardio"
+      ],
+      "cue": "Land softly and keep jumps low."
+    },
+    {
+      "id": "farmer-carry",
+      "name": "Farmer Carry",
+      "primaryMuscle": "full body",
+      "secondaryMuscles": [
+        "forearms",
+        "core"
+      ],
+      "equipment": "dumbbell",
+      "difficulty": "Intermediate",
+      "pattern": "carry",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "carry",
+        "full body"
+      ],
+      "cue": "Walk tall with steady steps and braced trunk."
+    },
+    {
+      "id": "mobility-stretch",
+      "name": "Mobility Stretch",
+      "primaryMuscle": "other",
+      "secondaryMuscles": [],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "mobility",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "mobility",
+        "other"
+      ],
+      "cue": "Move gently through a comfortable range."
+    },
+    {
+      "id": "bodyweight-squat",
+      "name": "Bodyweight Squat",
+      "primaryMuscle": "quads",
+      "secondaryMuscles": [
+        "glutes",
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "difficulty": "Beginner",
+      "pattern": "squat",
+      "bodyweight": true,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "squat",
+        "quads"
+      ],
+      "cue": "Keep feet planted and knees tracking toes."
+    },
+    {
+      "id": "front-squat",
+      "name": "Front Squat",
+      "primaryMuscle": "quads",
+      "secondaryMuscles": [
+        "glutes",
+        "core"
+      ],
+      "equipment": "barbell",
+      "difficulty": "Beginner",
+      "pattern": "squat",
+      "bodyweight": false,
+      "defaultRepRange": [
+        8,
+        12
+      ],
+      "swapTags": [
+        "squat",
+        "quads"
+      ],
+      "cue": "Keep elbows high and brace through the descent."
     }
   ]
 }

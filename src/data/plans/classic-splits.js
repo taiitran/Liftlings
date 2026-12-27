@@ -1,0 +1,9 @@
+import { generateBadgesForWeeks } from './cartridge.js';
+import { findExerciseById } from '../exerciseDb.js';
+
+function classic(id, regionName, splitType, names, ids) {
+  const weeks = Array.from({ length: 6 }, (_, i) => ({ week: i + 1, focus: 'Train steadily at your own pace', effort: 'Leave 2–4 clean reps in reserve.', warmup: 'Warm up for 5–10 minutes and use light practice sets.', reflection: 'What felt good today?', notes: [['Short visit', 'One set of the first three exercises counts equally.']], sessions: names.map((name, n) => ({ id: 'ABC'[n], name, exercises: ids[n].map((id, j) => { const e = findExerciseById(id); if (!e) throw new Error(`Missing exercise ${id}`); return { id, name: e.name, sets: j < 2 ? 2 : 1, repRange: e.defaultRepRange, swapOrNote: e.cue }; }) })) }));
+  return { id, title: regionName, regionName, theme: 'starlit', splitType, tagline: splitType, weightUnit: 'lb', weeklyGoal: ['A','B','C'], shortVersion: { workouts: ['A','B','C'], exerciseCount: 3, setsPerExercise: 1 }, weeks, badges: generateBadgesForWeeks(weeks, regionName) };
+}
+export const ironSummit = classic('iron-summit-v1', 'Iron Summit', 'Arnold Split', ['Chest & Back','Shoulders & Arms','Legs'], [['bench-press-barbell','lat-pulldown','cable-fly','seated-cable-row'],['overhead-press-barbell','lateral-raise-dumbbell','hammer-curl','tricep-pushdown'],['leg-press','romanian-deadlift-barbell','leg-extension','seated-leg-curl','standing-calf-raise']]);
+export const obsidianFoundry = classic('obsidian-foundry-v1', 'Obsidian Foundry', 'Chest & Bi / Back & Tri / Legs & Shoulders', ['Chest & Bi','Back & Tri','Legs & Shoulders'], [['bench-press-barbell','cable-fly','bicep-curl-dumbbell','hammer-curl'],['lat-pulldown','seated-cable-row','tricep-pushdown','overhead-tricep-extension'],['leg-press','seated-leg-curl','overhead-press-barbell','lateral-raise-dumbbell']]);

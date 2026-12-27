@@ -82,6 +82,7 @@ import {
 import {
   createBuilderDraft,
   addBuilderSession,
+  removeBuilderSession,
   addExerciseToBuilderSession,
   buildCartridgeFromDraft
 } from '../src/ui/builder.js';
@@ -241,7 +242,7 @@ test('Validated JSON restore rejects corrupt, invalid, and duplicate backups saf
 });
 
 test('Region switching preserves logs, drafts, week, and total XP across all 4 Premade Regions', () => {
-  assert.equal(PREMADE_REGIONS.length, 4);
+  assert.equal(PREMADE_REGIONS.length, 6);
   const store = createStore(makeMemoryStorage());
   store.getDb().pet = 2;
 
@@ -317,6 +318,7 @@ test('Custom Region builder creates, duplicates, validates, saves, and supports 
   draft.theme = 'gale';
   draft.weightUnit = 'kg';
   draft.weekCount = 3;
+  assert.equal(addExerciseToBuilderSession(draft, 'goblet-squat'), true);
   assert.equal(addBuilderSession(draft), true);
   assert.equal(addExerciseToBuilderSession(draft, 'goblet-squat'), true);
   assert.equal(addExerciseToBuilderSession(draft, 'Sled push'), true);
@@ -404,7 +406,9 @@ test('Multi-tab storage event rejects bad JSON and preserves active draft', () =
 });
 
 test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills cleared badges', () => {
-  const custom = buildCartridgeFromDraft(Object.assign(createBuilderDraft(null), { regionName: 'Sky Dock', weekCount: 2 }));
+  const skyDraft = Object.assign(createBuilderDraft(null), { regionName: 'Sky Dock', weekCount: 2 });
+  addExerciseToBuilderSession(skyDraft, 'goblet-squat');
+  const custom = buildCartridgeFromDraft(skyDraft);
   assert.equal(custom.ok, true);
   const v2 = {
     schemaVersion: 2,
@@ -512,6 +516,7 @@ test('Story beats cover Region 1 arc, deduplicate seen beats, and provide fallba
   }
   const customDraft = createBuilderDraft(null);
   customDraft.regionName = 'Coral Loft';
+  addExerciseToBuilderSession(customDraft, 'goblet-squat');
   const customReg = buildCartridgeFromDraft(customDraft).cartridge;
   const customBeat = getStoryBeat(customReg, 'dojoB', 0);
   assert.ok(customBeat[0].text.includes(customReg.badges[0].name));
@@ -974,7 +979,7 @@ test('Phase 5: v1-v4 -> v5 migration adds offline raid strike queue, titles & gr
 
   for (const [label, sample] of [['v1', v1], ['v2', v2], ['v3', v3], ['v4', v4]]) {
     const migrated = migrateSave(sample);
-    assert.equal(migrated.schemaVersion, 5, `${label} migrates to v5`);
+    assert.equal(migrated.schemaVersion, SAVE_SCHEMA_VERSION, `${label} migrates to the current version`);
     assert.equal(migrated.hearts, 4, `${label} preserves hearts`);
     assert.equal(migrated.pet, 1, `${label} preserves starter`);
     assert.equal(getCount(migrated), 1, `${label} preserves visits`);
@@ -1077,6 +1082,7 @@ test('Phase 5: Flat equal Raid Strike power across Full, Short, Frontier & Custo
   // 4) Custom Region session
   const draft = createBuilderDraft(null);
   draft.regionName = 'Echo Ridge';
+  addExerciseToBuilderSession(draft, 'goblet-squat');
   const customReg = buildCartridgeFromDraft(draft).cartridge;
   assert.equal(store.saveCustomRegion(customReg).ok, true);
   assert.equal(store.switchRegion(customReg.id).ok, true);
@@ -1237,4 +1243,125 @@ test('Phase 5: Grove Plaza map, Camp->Plaza walkability, state reducer & mock re
   assert.ok(sent.some(m => m.event === 'move' && m.payload.x === 8));
   assert.ok(sent.some(m => m.event === 'emote' && m.payload.emoteId === 'flex'));
   session.destroy();
+});
+
+test('Exercise library exposes complete metadata and uncapped sorted builder results', async () => {
+  const { renderBuilderResults } = await import('../src/ui/builder.js');
+  assert.equal(searchExercises({ pattern: '', equipment: '' }).length, exercises.length);
+  for (const ex of exercises) {
+    assert.ok(ex.name && ex.primaryMuscle && Array.isArray(ex.secondaryMuscles));
+    assert.ok(ex.pattern && ex.equipment && ex.difficulty && ex.cue && ex.defaultRepRange.length === 2);
+  }
+  const html = renderBuilderResults({});
+  assert.match(html, new RegExp(`Showing ${exercises.length} of ${exercises.length} exercises`));
+  assert.equal((html.match(/data-act="baddex:/g) || []).length, exercises.length);
+  for (const sort of ['muscle', 'pattern', 'equipment']) {
+    const sorted = renderBuilderResults({ sort });
+    const first = [...exercises].sort((a, b) => a[({muscle:'primaryMuscle',pattern:'pattern',equipment:'equipment'})[sort]].localeCompare(b[({muscle:'primaryMuscle',pattern:'pattern',equipment:'equipment'})[sort]]) || a.name.localeCompare(b.name))[0];
+    assert.ok(sorted.indexOf(`baddex:${first.id}`) < sorted.indexOf('data-act="baddex:', sorted.indexOf(`baddex:${first.id}`) + 1));
+  }
+});
+
+test('Region previews include sessions introduced after week one', async () => {
+  const { renderRegionsModal } = await import('../src/ui/modals.js');
+  const html = renderRegionsModal({ activeRegionId: DEFAULT_REGION_ID, customRegions: [], logs: {}, week: 0 });
+  assert.doesNotMatch(html, /Overview \/ Preview/);
+  assert.match(html, /<details><summary>/);
+  assert.match(html, /Session C[^<]*Week 3/);
+  assert.match(html, /Estimated session/);
+});
+
+
+test('Blank builder sessions reindex and add exercises to the selected session', () => {
+  const draft = createBuilderDraft();
+  assert.equal(draft.regionName, '');
+  assert.deepEqual(draft.sessions.map(s => [s.id, s.name, s.exercises.length]), [['A', 'Session A', 0]]);
+  assert.equal(removeBuilderSession(draft, 0), false);
+  addBuilderSession(draft);
+  assert.equal(removeBuilderSession(draft, 0), true);
+  assert.deepEqual(draft.sessions.map(s => [s.id, s.name]), [['A', 'Session A']]);
+  assert.equal(draft.activeSessionIdx, 0);
+  addBuilderSession(draft);
+  assert.deepEqual(draft.sessions.map(s => s.id), ['A', 'B']);
+  draft.sessions[1].name = 'Push Day';
+  assert.equal(addExerciseToBuilderSession(draft, 'goblet-squat'), true);
+  assert.equal(addExerciseToBuilderSession(draft, 'Sled push', { sets: 3, minReps: 5, maxReps: 9 }), true);
+  assert.equal(draft.sessions[0].exercises.length, 0);
+  assert.deepEqual(draft.sessions[1].exercises.map(e => e.name), ['Goblet squat', 'Sled push']);
+  assert.deepEqual(draft.sessions[1].exercises[1].repRange, [5, 9]);
+  assert.equal(draft.sessions[1].exercises[1].sets, 3);
+  removeBuilderSession(draft, 0);
+  assert.equal(draft.sessions[0].id, 'A');
+  assert.equal(draft.sessions[0].name, 'Push Day');
+  draft.regionName = 'My Training';
+  const saved = buildCartridgeFromDraft(draft).cartridge;
+  const copy = createBuilderDraft(saved, { duplicate: true });
+  assert.equal(copy.isEditingExisting, false);
+  assert.notEqual(copy.id, saved.id);
+  assert.equal(copy.sessions[0].exercises.length, 2);
+});
+
+test('Region hub separates custom and premade programs', async () => {
+  const { renderRegionsModal } = await import('../src/ui/modals.js');
+  const { createBuilderDraft, addExerciseToBuilderSession, buildCartridgeFromDraft } = await import('../src/ui/builder.js');
+  const draft = createBuilderDraft(); draft.regionName = 'My Test Island'; addExerciseToBuilderSession(draft, 'incline-machine-press');
+  const built = buildCartridgeFromDraft(draft); assert.equal(built.ok, true);
+  const html = renderRegionsModal({ activeRegionId: 'back-to-bodybuilding-v1', customRegions: [built.cartridge], logs: {} });
+  assert.match(html, /My Regions \(1\)/); assert.match(html, /Premade Regions \(6\)/);
+  assert.ok(html.indexOf('My Test Island') < html.indexOf('Premade Regions (6)'));
+  for (const name of ['The Verdant Archipelago', 'Cinderforge Peaks', 'Gale Coast', 'Timber Trail']) assert.ok(html.includes(name));
+});
+
+test('Picker shows the entire catalog, supports multiple additions and migrates custom exercises', async () => {
+  const { pickerExercises, exercises } = await import('../src/data/exerciseDb.js');
+  const { createBuilderDraft, addExerciseToBuilderSession, renderExercisePicker } = await import('../src/ui/builder.js');
+  assert.ok(exercises.length >= 120); assert.equal(pickerExercises([], {}).length, exercises.length);
+  const draft = createBuilderDraft(); draft.selectedExercises = [exercises[0].id, exercises[1].id];
+  assert.match(renderExercisePicker(draft), /Add \(2\)/);
+  for (const id of draft.selectedExercises) addExerciseToBuilderSession(draft, id);
+  assert.equal(draft.sessions[0].exercises.length, 2);
+  const custom = { id: 'custom-ex-fixture', name: 'Fixture lift', bodyPart: 'Arms', category: 'Cable', primaryMuscle: 'arms', secondaryMuscles: [], equipment: 'cable', pattern: 'pull', difficulty: 'Custom', defaultRepRange: [8, 12], swapTags: [], cue: 'Move smoothly.' };
+  const old = { schemaVersion: 5, logs: {}, customExercises: [custom] };
+  const migrated = migrateSave(old); assert.deepEqual(migrated.customExercises, [custom]);
+  assert.equal(pickerExercises(migrated.customExercises, { bodyPart: 'Arms', category: 'Cable' }).some(ex => ex.id === custom.id), true);
+  assert.deepEqual(migrateSave({ schemaVersion: 5, logs: {} }).customExercises, []);
+});
+
+
+test('Six premade regions have explicit splits and valid sessions', () => {
+  assert.deepEqual(PREMADE_REGIONS.map(r => r.splitType), ['Full Body', 'Push / Pull / Legs', 'Upper / Lower', 'Bodyweight / Travel', 'Arnold Split', 'Chest & Bi / Back & Tri / Legs & Shoulders']);
+  for (const r of PREMADE_REGIONS) { assert.equal(r.weeks.length, 6); assert.equal(r.badges.length, 6); for (const week of r.weeks) for (const session of week.sessions) assert.ok(session.exercises.length); }
+});
+
+
+test('Modal history returns to existing views without loops and resets on close', async () => {
+  const { createModalHistory } = await import('../src/ui/modalHistory.js');
+  const history = createModalHistory();
+  history.navigate('regions'); assert.deepEqual(history.keys, ['regions']); assert.equal(history.depth, 1);
+  history.navigate('build-region', { scroll: 120 }); assert.deepEqual(history.keys, ['regions', 'build-region']);
+  assert.equal(history.back().scroll, 120); assert.deepEqual(history.keys, ['regions']);
+  history.navigate('workout-plan', { scroll: 5 }); history.navigate('regions', {});
+  assert.deepEqual(history.keys, ['regions']); assert.equal(history.back(), null);
+  history.navigate('build-region', {}); history.reset(); assert.equal(history.depth, 0);
+});
+
+test('Region cards expose native keyboard-operable expandable summaries and no preview link', async () => {
+  const { renderRegionsModal } = await import('../src/ui/modals.js');
+  const html = renderRegionsModal({ activeRegionId: DEFAULT_REGION_ID, customRegions: [], logs: {} });
+  assert.equal((html.match(/<details><summary>/g) || []).length, 6);
+  assert.doesNotMatch(html, /Overview \/ Preview/);
+  assert.equal((html.match(/class="region-menu"/g) || []).length, 6);
+});
+
+
+test('Modal headers provide one pixel Back and one Close with builder Save', async () => {
+  const { renderModalHeader } = await import('../src/ui/modalHeader.js');
+  const root = renderModalHeader('Regions');
+  assert.doesNotMatch(root, /data-act="modalback"/);
+  const builder = renderModalHeader('New Region', { canGoBack: true, saveAction: 'bsave' });
+  assert.equal((builder.match(/data-act="modalback"/g) || []).length, 1);
+  assert.equal((builder.match(/data-act="close"/g) || []).length, 1);
+  assert.match(builder, /class="square" title="Back" aria-label="Back"/);
+  assert.match(builder, /data-act="bsave"/);
+  assert.doesNotMatch(builder, /data-act="regions"/);
 });

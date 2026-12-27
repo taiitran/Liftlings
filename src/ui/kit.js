@@ -17,6 +17,7 @@ export const paths = {
   sound: 'M2 9h5V7h2V5h2V3h3v18h-3v-2H9v-2H7v-2H2zM16 8h2v8h-2zM19 5h2v3h2v8h-2v3h-2v-4h2V9h-2z',
   mute: 'M1 9h5V7h2V5h2V3h3v18h-3v-2H8v-2H6v-2H1zM15 8h2v2h2V8h2v2h-2v4h2v2h-2v-2h-2v2h-2v-2h2v-4h-2z',
   help: 'M5 4h2V2h10v2h2v7h-2v2h-3v3h-4v-5h2V9h3V6H9v2H5zM10 18h4v4h-4z',
+  back: 'M11 3h3v3h-3v3H8v2h13v3H8v2h3v3h3v3h-3v-3H8v-3H5v-2H2v-3h3V9h3V6h3z',
   cross: 'M4 2h3v3h3v3h4V5h3V2h3v5h-3v3h-3v4h3v3h3v5h-3v-3h-3v-3h-4v3H7v3H4v-5h3v-3h3v-4H7V7H4z',
   heart: 'M2 5h3V3h5v2h4V3h5v2h3v9h-3v3h-3v2h-2v2h-4v-2H8v-2H5v-3H2z',
   paw: 'M1 8h4v5H1zm5-6h5v7H6zm7 0h5v7h-5zm6 6h4v5h-4zM9 11h6v2h3v3h2v5h-3v1h-3v-1h-4v1H7v-1H4v-5h2v-3h3z',

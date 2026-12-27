@@ -53,6 +53,7 @@ export default defineConfig({
   base: './',
   plugins: [liftlingsSwPlugin()],
   build: {
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/]/ }] } } },
     outDir: 'dist',
     emptyOutDir: true
   },

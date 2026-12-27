@@ -20,7 +20,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 5;
+export const SAVE_SCHEMA_VERSION = 6;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -413,6 +413,7 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     frontierLogs: [],
     frontierStamps: [],
     customRegions: [],
+    customExercises: [],
     trainerName: 'Trainer',
     activeMap: 'grove-camp',
     seenStoryBeats: {},
@@ -459,6 +460,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     frontierLogs: Array.isArray(raw.frontierLogs) ? raw.frontierLogs.slice() : [],
     frontierStamps: Array.isArray(raw.frontierStamps) ? raw.frontierStamps.slice() : [],
     customRegions: Array.isArray(raw.customRegions) ? raw.customRegions.slice() : [],
+    customExercises: Array.isArray(raw.customExercises) ? raw.customExercises.filter(ex => ex && typeof ex.id === "string" && typeof ex.name === "string" && typeof ex.primaryMuscle === "string" && Array.isArray(ex.secondaryMuscles) && Array.isArray(ex.defaultRepRange) && Array.isArray(ex.swapTags)).map(ex => ({ ...ex })) : [],
     trainerName: sanitizeTrainerName(raw.trainerName),
     activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',
     seenStoryBeats: sanitizeSeenStoryBeats(raw.seenStoryBeats),
@@ -582,6 +584,7 @@ function saveFingerprint(save) {
       .map(([id, p]) => `${id}:${p.week || 0}:${p.start || ''}:${logSig(p.logs)}`),
     frontierLogs: (s.frontierLogs || []).map(f => `${f.id}:${f.time}`).sort(),
     customRegions: (s.customRegions || []).map(c => c.id).sort(),
+    customExercises: (s.customExercises || []).map(ex => JSON.stringify(ex)).sort(),
     badges: Object.entries(s.badges || {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([rid, m]) => `${rid}:${Object.entries(m || {}).sort(([a], [b]) => a.localeCompare(b)).map(([bid, b]) => `${bid}=${b.tier}`).join(',')}`),
@@ -607,7 +610,7 @@ export function validateSaveBackup(raw, currentDb = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, errors: ['Backup must be a JSON object.'], duplicate: false, save: null, summary: null };
   }
-  if (raw.schemaVersion != null && ![1, 2, 3, 4, 5].includes(raw.schemaVersion)) {
+  if (raw.schemaVersion != null && ![1, 2, 3, 4, 5, 6].includes(raw.schemaVersion)) {
     errors.push(`Unsupported schemaVersion: ${raw.schemaVersion}.`);
   }
   if (raw.raidState != null && (typeof raw.raidState !== 'object' || Array.isArray(raw.raidState))) {
@@ -746,6 +749,8 @@ export function validateSaveBackup(raw, currentDb = null) {
       });
     }
   }
+
+  if (raw.customExercises != null && (!Array.isArray(raw.customExercises) || raw.customExercises.some(ex => !ex || typeof ex.id !== 'string' || typeof ex.name !== 'string' || typeof ex.primaryMuscle !== 'string' || !Array.isArray(ex.secondaryMuscles) || !Array.isArray(ex.defaultRepRange) || !Array.isArray(ex.swapTags)))) errors.push('customExercises contains invalid exercise data.');
 
   if (errors.length) {
     return { ok: false, errors: errors.slice(0, 8), duplicate: false, save: null, summary: null };

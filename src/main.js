@@ -1,7 +1,9 @@
+import { createModalHistory } from './ui/modalHistory.js';
+import { renderModalHeader } from './ui/modalHeader.js';
 import './styles/main.css';
 import { getAllRegions, getRegionById } from './data/plans/index.js';
 import { REGION_THEMES, validateCartridge } from './data/plans/cartridge.js';
-import { findExerciseById, findExerciseByName, searchExercises, getSmartSwaps } from './data/exerciseDb.js';
+import { findExerciseById, findExerciseByName, searchExercises, getSmartSwaps, pickerExercises } from './data/exerciseDb.js';
 import { SAVE_KEY, validateSaveBackup, isValidISODate } from './state/schema.js';
 import { computeRestRemaining, createPwaController, formatRestClock } from './state/pwa.js';
 import {
@@ -82,8 +84,10 @@ import {
   createBuilderDraft,
   buildCartridgeFromDraft,
   addBuilderSession,
+  removeBuilderSession,
   addExerciseToBuilderSession,
-  renderBuilderHTML
+  renderBuilderHTML,
+  renderBuilderResults, renderExercisePicker, renderNewExercise
 } from './ui/builder.js';
 import {
   renderRegionsModal,
@@ -202,8 +206,17 @@ function show(html) {
   window.scrollTo(0, 0);
 }
 
+const modalStack = createModalHistory();
+pop.addEventListener('close', () => { if (!pop.open) modalStack.reset(); });
 function dialog(title, content) {
-  pop.innerHTML = '<div class="line top"><h2 id="dt">' + esc(title) + '</h2>' + tool('close', 'Close', 'cross') + '</div>'
+  const normalizedTitle = title === 'Build Region' ? 'New Region' : title;
+  if (!pop.open) modalStack.reset();
+  const snapshot = { nodes: [...pop.childNodes], scroll: pop.scrollTop, className: pop.className };
+  modalStack.navigate(normalizedTitle, snapshot);
+  pop.classList.remove('exercise-sheet');
+  const isBuilder = builderDraft && (normalizedTitle === 'New Region' || normalizedTitle === 'Edit Region');
+  const saveAction = isBuilder ? 'bsave' : title === 'Create New Exercise' ? 'bpsavenew' : '';
+  pop.innerHTML = renderModalHeader(normalizedTitle, { canGoBack: modalStack.depth > 1, saveAction })
     + '<div id="dlg-pwa" class="dlg-pwa" aria-live="polite">' + renderPwaBadgesHtml() + '</div>'
     + content + '<div id="status" role="status"></div>';
   pop.setAttribute('aria-labelledby', 'dt');
@@ -658,10 +671,10 @@ function camp() {
     + (showTouchPad
       ? '<div class="dpad-bar" aria-label="Touch movement controls">'
         + '<div class="dpad">'
-        + '<span class="dpad-empty"></span><button type="button" class="btn dpad-btn" data-dpad="up" aria-label="Move up">▲</button><span class="dpad-empty"></span>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="left" aria-label="Move left">◀</button>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="down" aria-label="Move down">▼</button>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="right" aria-label="Move right">▶</button>'
+        + '<span class="dpad-empty"></span><button type="button" class="btn dpad-btn" data-dpad="up" aria-label="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,4 20,19 4,19"/></svg></button><span class="dpad-empty"></span>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="left" aria-label="Move left"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,12 19,4 19,20"/></svg></button>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="down" aria-label="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,5 20,5 12,20"/></svg></button>'
+        + '<button type="button" class="btn dpad-btn" data-dpad="right" aria-label="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5,4 20,12 5,20"/></svg></button>'
         + '</div>'
         + '<button type="button" class="btn dpad-act" id="dpad-interact" data-dpad="act">Act</button>'
         + '</div>'
@@ -817,7 +830,7 @@ function planView(w = db().week) {
   const t = r.weeks[safeW];
   dialog(
     'Workout plan',
-    '<div class="line wrap"><span class="pill accent">' + esc(r.regionName) + '</span>' + button('regions', 'Regions', 'link') + '</div>'
+    '<div class="line wrap"><span class="pill accent">' + esc(r.regionName) + '</span></div>'
     + '<p>' + dayOffset(s.start, 0).getFullYear() + ' · Starts ' + dayOffset(s.start, 0).toLocaleDateString() + '</p>'
     + '<div class="weeks">' + r.weeks.map((_, i) => button('week:' + i, periodLabel(s.start, i), 'chip ' + (safeW === i ? 'selected' : ''))).join('') + '</div>'
     + '<h3>Week ' + (safeW + 1) + ' of ' + r.weeks.length + '</h3><p>' + esc(t.effort) + '</p>'
@@ -1149,6 +1162,17 @@ function showRegions() {
   dialog('Regions', renderRegionsModal(db()));
 }
 
+
+function showExercisePicker() {
+  dialog('Exercise Library', renderExercisePicker(builderDraft, db().customExercises));
+  pop.classList.add('exercise-sheet');
+
+}
+function showNewExercise() {
+  dialog('Create New Exercise', renderNewExercise(builderDraft));
+
+}
+
 function showFrontier() {
   dialog('Wild Frontier', renderFrontierModal(db(), frontierMode));
 }
@@ -1157,6 +1181,12 @@ function showBuilder(source = null) {
   if (source !== undefined && source !== null) builderDraft = createBuilderDraft(source);
   else if (!builderDraft) builderDraft = createBuilderDraft(null);
   dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(db().customRegions)));
+}
+
+function refreshBuilderAtScroll() {
+  const scrollTop = pop.scrollTop;
+  dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft));
+  pop.scrollTop = scrollTop;
 }
 
 function updateSwapResultsOnly() {
@@ -1186,21 +1216,7 @@ function updateSwapResultsOnly() {
 function updateBuilderResultsOnly() {
   const box = $('#b-results');
   if (!box || !builderDraft) return;
-  const results = searchExercises({
-    query: builderDraft.query,
-    pattern: builderDraft.pattern,
-    equipment: builderDraft.equipment
-  }).slice(0, 14);
-  box.innerHTML = results.length ? results.map(ex => `
-    <button type="button" class="swap-item" data-act="baddex:${esc(ex.id)}">
-      <div class="line"><b>${esc(ex.name)}</b><span class="pill">+ Add</span></div>
-      <div class="meta-row">
-        <span class="pill">${esc(ex.pattern)}</span>
-        <span class="pill">${esc(ex.equipment)}</span>
-        <span class="pill">${esc(ex.primaryMuscle)}</span>
-      </div>
-    </button>
-  `).join('') : '<p class="small-note">No matching exercises. Try clearing filters or add a custom lift below.</p>';
+  box.innerHTML = renderBuilderResults(builderDraft);
 }
 
 function handleRestoreText(rawText) {
@@ -1255,7 +1271,8 @@ function perform(a) {
     case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
     case 'help': explain(); break;
     case 'adopt': if (s.pet !== null) break; store.adoptStarter(pick); chime([392, 494, 587, 784]); camp(); break;
-    case 'close': pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
+    case 'modalback': { const previous = modalStack.back(); if (previous) { pop.replaceChildren(...previous.nodes); pop.className = previous.className; pop.scrollTop = previous.scroll; } break; }
+    case 'close': modalStack.reset(); pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
     case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); syncPwaUi(); flushPendingBeat(); break;
     case 'pwaupdate': {
       const res = pwa.applyUpdate();
@@ -1771,7 +1788,7 @@ function perform(a) {
     case 'builder': builderDraft = createBuilderDraft(null); showBuilder(null); break;
     case 'bdup': {
       const src = getRegionById(id, s.customRegions);
-      builderDraft = createBuilderDraft(src);
+      builderDraft = createBuilderDraft(src, { duplicate: true });
       dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
       break;
     }
@@ -1789,35 +1806,54 @@ function perform(a) {
       render();
       break;
     }
-    case 'bclone': {
-      const cloneId = $('#b-clone')?.value;
-      const src = getRegionById(cloneId, s.customRegions);
-      builderDraft = createBuilderDraft(src);
-      dialog('Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
-      break;
-    }
     case 'bsel': if (builderDraft) { builderDraft.activeSessionIdx = i; dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions))); } break;
     case 'baddsession': if (builderDraft) { addBuilderSession(builderDraft); dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions))); } break;
     case 'bremsession':
       if (builderDraft && builderDraft.sessions.length > 1) {
-        builderDraft.sessions.splice(i, 1);
-        builderDraft.activeSessionIdx = Math.max(0, Math.min(builderDraft.sessions.length - 1, builderDraft.activeSessionIdx));
+        removeBuilderSession(builderDraft, i);
         dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      }
+      break;
+    case 'bopenpicker': builderDraft.selectedExercises = []; builderDraft.query = ''; showExercisePicker(); break;
+    case 'bpclose': showBuilder(); break;
+    case 'bpback': showExercisePicker(); break;
+    case 'bpnew': builderDraft.newExerciseName = ''; builderDraft.newExerciseBody = ''; builderDraft.newExerciseCategory = ''; showNewExercise(); break;
+    case 'bpbody': builderDraft.newExerciseBody = id; showNewExercise(); break;
+    case 'bpsort': { const sorts = ['A–Z', 'Body Part', 'Category']; builderDraft.pickerSort = sorts[(sorts.indexOf(builderDraft.pickerSort || 'A–Z') + 1) % sorts.length]; showExercisePicker(); break; }
+    case 'bptoggle': { const selected = builderDraft.selectedExercises; const idx = selected.indexOf(id); if (idx < 0) selected.push(id); else selected.splice(idx, 1); const scroll = pop.scrollTop; showExercisePicker(); pop.scrollTop = scroll; break; }
+    case 'bpinfo': { const ex = pickerExercises(s.customExercises).find(x => x.id === id); if (!ex) break; dialog('Exercise details', `<h3>${esc(ex.name)}</h3><p>Primary: ${esc(ex.primaryMuscle)} · Secondary: ${esc((ex.secondaryMuscles || []).join(', ') || 'None listed')}</p><p>${esc(ex.difficulty)} · ${esc(ex.defaultRepRange.join('–'))} reps</p><p>${esc(ex.cue)}</p>${button('bpback', 'Back to exercises', 'btn wide')}`); break; }
+    case 'bpadd': { const available = pickerExercises(s.customExercises); for (const exerciseId of builderDraft.selectedExercises) { const ex = available.find(x => x.id === exerciseId); if (ex) addExerciseToBuilderSession(builderDraft, ex); } builderDraft.selectedExercises = []; showBuilder(); break; }
+    case 'bpsavenew': { const name = (builderDraft.newExerciseName || '').trim(); const bodyPart = builderDraft.newExerciseBody; const category = builderDraft.newExerciseCategory; if (!name || !bodyPart || !category) return notice('Enter a name and choose a body part and category.'); const equipment = ({'Barbell':'barbell','Dumbbell':'dumbbell','Cable':'cable','Kettlebell / Band':'kettlebell','Reps Only':'bodyweight','Weighted Bodyweight':'bodyweight','Assisted Bodyweight':'bodyweight'})[category] || 'machine'; const ex = { id: 'custom-ex-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, bodyPart, category, primaryMuscle: bodyPart.toLowerCase(), secondaryMuscles: [], equipment, pattern: 'mobility', bodyweight: equipment === 'bodyweight', difficulty: 'Custom', defaultRepRange: [8, 12], swapTags: [], cue: 'Use a comfortable range of motion and controlled form.' }; s.customExercises.push(ex); store.save(); builderDraft.selectedExercises.push(ex.id); showExercisePicker(); break; }
+    case 'bpicker':
+      if (builderDraft) {
+        builderDraft.pickerTab = id;
+        refreshBuilderAtScroll();
       }
       break;
     case 'baddex':
       if (builderDraft && addExerciseToBuilderSession(builderDraft, id)) {
-        dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
-        notice('Added exercise!');
+        const draft = builderDraft;
+        draft.addedExerciseId = id;
+        refreshBuilderAtScroll();
+        setTimeout(() => {
+          if (builderDraft === draft && draft.addedExerciseId === id) {
+            draft.addedExerciseId = null;
+            updateBuilderResultsOnly();
+          }
+        }, 1400);
       }
       break;
     case 'baddcustom': {
       if (!builderDraft) break;
-      const name = ($('#b-custom')?.value || builderDraft.customLift || '').trim();
+      const name = (builderDraft.customLift || '').trim();
       if (!name) return notice('Enter a lift name.');
-      addExerciseToBuilderSession(builderDraft, name);
+      const minReps = Number(builderDraft.customMin ?? 8);
+      const maxReps = Number(builderDraft.customMax ?? 12);
+      if (maxReps < minReps) return notice('Max reps must be at least min reps.');
+      addExerciseToBuilderSession(builderDraft, name, { sets: builderDraft.customSets, minReps, maxReps });
       builderDraft.customLift = '';
-      dialog(builderDraft.isEditingExisting ? 'Edit Region' : 'Build Region', renderBuilderHTML(builderDraft, getAllRegions(s.customRegions)));
+      refreshBuilderAtScroll();
+      notice('Added exercise!');
       break;
     }
     case 'bmove': {
@@ -1877,7 +1913,13 @@ document.addEventListener('input', e => {
   if (t.id === 'restore-confirm' && restoreState) { restoreState.confirmed = !!t.checked; return; }
 
   if (!builderDraft) return;
-  if (t.id === 'b-name') builderDraft.regionName = v;
+  if (t.id === 'bp-new-name') builderDraft.newExerciseName = v;
+  else if (t.id === 'bp-new-category') builderDraft.newExerciseCategory = v;
+  else if (t.id === 'bp-search') { builderDraft.query = v; const position = t.selectionStart; showExercisePicker(); const search = $('#bp-search'); search.focus(); search.setSelectionRange(position, position); }
+  else if (t.id === 'bp-body') { builderDraft.bodyPart = v; showExercisePicker(); }
+  else if (t.id === 'bp-category') { builderDraft.category = v; showExercisePicker(); }
+  else if (t.id === 'b-name') builderDraft.regionName = v;
+  else if (t.id === 'b-split') builderDraft.splitType = v;
   else if (t.id === 'b-weeks') builderDraft.weekCount = v;
   else if (t.id === 'b-unit') builderDraft.weightUnit = v;
   else if (t.id === 'b-theme') builderDraft.theme = v;
@@ -1886,7 +1928,11 @@ document.addEventListener('input', e => {
   else if (t.id === 'b-search') { builderDraft.query = v; updateBuilderResultsOnly(); }
   else if (t.id === 'b-pat') { builderDraft.pattern = v; updateBuilderResultsOnly(); }
   else if (t.id === 'b-eq') { builderDraft.equipment = v; updateBuilderResultsOnly(); }
+  else if (t.id === 'b-sort') { builderDraft.sort = v; updateBuilderResultsOnly(); }
   else if (t.id === 'b-custom') builderDraft.customLift = v;
+  else if (t.id === 'b-custom-sets') builderDraft.customSets = v;
+  else if (t.id === 'b-custom-min') builderDraft.customMin = v;
+  else if (t.id === 'b-custom-max') builderDraft.customMax = v;
   else if (t.dataset?.bex != null) {
     const ex = builderDraft.sessions[builderDraft.activeSessionIdx]?.exercises?.[+t.dataset.bex];
     if (ex) {
@@ -1927,16 +1973,50 @@ document.addEventListener('change', async e => {
   }
 });
 
+let dpadTimer = null;
+let dpadPointer = null;
+function stopDpad() {
+  clearInterval(dpadTimer);
+  dpadTimer = null;
+  dpadPointer = null;
+}
+document.addEventListener('pointerdown', e => {
+  const button = e.target.closest('.dpad-btn');
+  if (!button || !overworld || dpadPointer !== null) return;
+  e.preventDefault();
+  dpadPointer = e.pointerId;
+  const dir = button.dataset.dpad;
+  overworld.moveDir(dir);
+  dpadTimer = setInterval(() => overworld?.moveDir(dir), 150);
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+  document.addEventListener(type, e => {
+    if (e.pointerId === dpadPointer && (type !== 'pointerleave' || e.target.closest?.('.dpad-btn'))) {
+      e.preventDefault();
+      stopDpad();
+    }
+  }, true);
+}
+document.addEventListener('contextmenu', e => { if (e.target.closest('.dpad-bar')) e.preventDefault(); });
+window.addEventListener('blur', stopDpad);
+
 document.addEventListener('click', ev => {
+  const card = ev.target.closest('.region-tile');
+  if (card && !ev.target.closest('.region-menu, summary, button, a, input, select')) {
+    const details = card.querySelector(':scope > details:not(.region-menu)');
+    if (details) details.open = !details.open;
+    return;
+  }
   const dp = ev.target.closest('[data-dpad]');
   if (dp && overworld) {
     const dir = dp.dataset.dpad;
     if (dir === 'act') overworld.interact();
-    else overworld.moveDir(dir);
+    else if (ev.detail === 0) overworld.moveDir(dir);
     return;
   }
   const b = ev.target.closest('[data-act]');
   if (!b || b.disabled) return;
+  if (!pop.contains(b)) modalStack.reset();
   if (!b.dataset.act.startsWith('sound')) chime([460]);
   perform(b.dataset.act);
 });
