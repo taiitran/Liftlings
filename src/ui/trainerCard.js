@@ -1,6 +1,7 @@
 import { getAllRegions } from '../data/plans/index.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
 import { STICKERS, getLiftlingDisplayName, getSpeciesSpriteSrc } from '../data/creatures.js';
+import { getPlazaTitleMeta } from '../data/raids.js';
 import {
   getBadgeRecord,
   getCount,
@@ -104,6 +105,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
           </div>
           <div class="meta-row">
             <span class="pill accent">Rank: ${esc(rank.name)}</span>
+            <span class="pill">${esc(getPlazaTitleMeta(db.plazaTitle).label)}</span>
             <span class="pill">${esc(leadName)} · Lv. ${level}</span>
           </div>
           <div class="tc-rank-bar-wrap">
@@ -202,6 +204,8 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
 
     <div class="actions wrap">
       ${button('party', 'Party & Moves', 'btn gold')}
+      ${button('sail:grove-plaza', 'Grove Plaza', 'btn')}
+      ${button('account', 'Guild Account', 'btn')}
       ${button('shop', 'Camp Shop', 'btn')}
       ${button('playhub', 'Rest-Day Play', 'btn')}
       ${button('guide', 'Field Guide', 'btn')}

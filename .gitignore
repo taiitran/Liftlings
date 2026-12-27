@@ -3,5 +3,7 @@ __pycache__/
 *.pyc
 node_modules/
 .env
+.env.*
+!.env.example
 *-history.json
 dist/

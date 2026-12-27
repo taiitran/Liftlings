@@ -37,12 +37,24 @@ import {
 } from '../src/state/pwa.js';
 import {
   createGroveCampMap,
+  createGrovePlazaMap,
   createIslandMap,
   canMoveTo,
   findPath,
   findApproachPath,
   getNearbyInteractable
 } from '../src/world/maps.js';
+import {
+  RAID_BOSS_MAX_HP,
+  RAID_STRIKE_DAMAGE,
+  ROAMING_TITANS,
+  applyRaidStrikeToBoss,
+  buildTitanPracticeTeam,
+  getIsoWeekKey,
+  getWeeklyTitan
+} from '../src/data/raids.js';
+import { buildProfilePayload, compareSaves } from '../src/net/sync.js';
+import { CHEER_COOLDOWN_MS, createPlazaSession, createPlazaStateReducer } from '../src/net/plaza.js';
 import { getStoryBeat, storyBeatKey } from '../src/data/story.js';
 import {
   ABILITIES,
@@ -416,7 +428,7 @@ test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills clea
     past: []
   };
   const migrated = migrateSave(v2);
-  assert.equal(migrated.schemaVersion, 4);
+  assert.equal(migrated.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.equal(migrated.trainerName, 'Trainer');
   assert.equal(migrated.activeMap, 'grove-camp');
   assert.deepEqual(migrated.seenStoryBeats, {});
@@ -429,7 +441,7 @@ test('v2 save migrates cleanly to v3, preserves Phase 1 data, and backfills clea
 
   const check = validateSaveBackup(v2, migrateSave({ logs: {} }));
   assert.equal(check.ok, true);
-  assert.equal(check.save.schemaVersion, 4);
+  assert.equal(check.save.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.equal(check.summary.totalBadges, 1);
 });
 
@@ -580,7 +592,7 @@ test('Phase 3: v3 -> v4 migration backfills roster, party, level-appropriate mov
     }
   };
   const m = migrateSave(v3);
-  assert.equal(m.schemaVersion, 4);
+  assert.equal(m.schemaVersion, SAVE_SCHEMA_VERSION);
   assert.equal(getLevel(m), 6);
   assert.equal(m.roster.length, 1);
   assert.equal(m.roster[0].uid, 'starter-0');
@@ -946,4 +958,283 @@ test('Phase 4: Legacy v1, v2, v3, and v4 liftlings.v1 saves migrate and load cle
     assert.equal(db.roster.length, 1, `${label} roster initialized`);
     assert.ok(db.roster[0].activeMoves.length >= 1, `${label} starter has active moves`);
   }
+});
+
+test('Phase 5: v1-v4 -> v5 migration adds offline raid strike queue, titles & grove-plaza position', () => {
+  const v1 = {
+    pet: 1,
+    week: 0,
+    start: '2026-03-02',
+    hearts: 4,
+    logs: { '0A': { sets: { '0.0': { lb: '50', rep: '8', done: true, name: 'Bench' } }, short: false, time: 1700000010 } }
+  };
+  const v2 = { ...v1, schemaVersion: 2, activeRegionId: 'back-to-bodybuilding-v1', frontierLogs: [], frontierStamps: [], customRegions: [] };
+  const v3 = { ...v2, schemaVersion: 3, trainerName: 'Aria', activeMap: 'grove-camp', seenStoryBeats: { intro: 1 } };
+  const v4 = { ...v3, schemaVersion: 4, stickers: ['first-befriend'], arenaWins: 2 };
+
+  for (const [label, sample] of [['v1', v1], ['v2', v2], ['v3', v3], ['v4', v4]]) {
+    const migrated = migrateSave(sample);
+    assert.equal(migrated.schemaVersion, 5, `${label} migrates to v5`);
+    assert.equal(migrated.hearts, 4, `${label} preserves hearts`);
+    assert.equal(migrated.pet, 1, `${label} preserves starter`);
+    assert.equal(getCount(migrated), 1, `${label} preserves visits`);
+    assert.deepEqual(migrated.raidState.pendingStrikes, []);
+    assert.deepEqual(migrated.raidState.submittedFingerprints, []);
+    assert.equal(migrated.plazaTitle, 'newcomer');
+    assert.deepEqual(migrated.unlockedTitles, ['newcomer']);
+    assert.ok(migrated.overworldPos['grove-plaza'], `${label} gets grove-plaza spawn`);
+    const validCheck = validateSaveBackup(sample, migrateSave({ logs: {} }));
+    assert.equal(validCheck.ok, true, `${label} remains valid backup`);
+  }
+
+  // Migrated v5 save with pending offline strikes survives round-trip safely
+  const v5WithQueue = migrateSave({
+    ...v4,
+    schemaVersion: 5,
+    activeMap: 'grove-plaza',
+    unlockedTitles: ['newcomer', 'titan-striker'],
+    plazaTitle: 'titan-striker',
+    raidState: {
+      pendingStrikes: [{ weekKey: '2026-W52', visitFingerprint: 'full:bb:0A:123', sessionKind: 'full', label: 'Workout A', damage: 9999, createdAt: 1700000020 }],
+      submittedFingerprints: ['short:bb:0B:100'],
+      strikesByWeek: { '2026-W52': 1 }
+    }
+  });
+  assert.equal(v5WithQueue.activeMap, 'grove-plaza');
+  assert.equal(v5WithQueue.plazaTitle, 'titan-striker');
+  assert.equal(v5WithQueue.raidState.pendingStrikes[0].damage, RAID_STRIKE_DAMAGE, 'Client damage sanitized to flat equal 100');
+});
+
+test('Phase 5: Deterministic weekly Titan selection across dates, year rollover & DST boundaries', () => {
+  assert.equal(ROAMING_TITANS.length, 6);
+  const uniqueTypes = new Set(ROAMING_TITANS.map(t => t.type));
+  assert.equal(uniqueTypes.size, 6, 'One unique Titan per elemental type');
+
+  // Same ISO week produces identical weekKey & Titan across DST spring-forward and fall-back
+  const preDst = new Date(2026, 2, 7, 10, 0, 0);   // Sat Mar 7 2026
+  const postDst = new Date(2026, 2, 8, 22, 0, 0);  // Sun Mar 8 2026 (DST spring forward)
+  assert.equal(getIsoWeekKey(preDst), getIsoWeekKey(postDst));
+  assert.equal(getWeeklyTitan(preDst).id, getWeeklyTitan(postDst).id);
+
+  const preFall = new Date(2026, 9, 31, 9, 0, 0);  // Sat Oct 31 2026
+  const postFall = new Date(2026, 10, 1, 21, 0, 0); // Sun Nov 1 2026 (DST fall back)
+  assert.equal(getIsoWeekKey(preFall), getIsoWeekKey(postFall));
+  assert.equal(getWeeklyTitan(preFall).id, getWeeklyTitan(postFall).id);
+
+  // Consecutive weeks cycle cleanly across all 6 Titans
+  const seen = new Set();
+  for (let d = 0; d < 6; d++) {
+    const dt = new Date(2026, 0, 5 + d * 7, 12, 0, 0);
+    seen.add(getWeeklyTitan(dt).id);
+  }
+  assert.equal(seen.size, 6, '6 consecutive weeks rotate through all 6 Roaming Titans');
+
+  // Practice Spar builds valid battle team with no workout XP tie-in
+  const spar = buildTitanPracticeTeam(getWeeklyTitan('2026-W52'), 4);
+  assert.equal(spar.enemyTeam.length, 1);
+  assert.equal(spar.allowBefriend, false);
+});
+
+test('Phase 5: Flat equal Raid Strike power across Full, Short, Frontier & Custom + idempotent dedupe', () => {
+  const store = createStore(makeMemoryStorage());
+  assert.equal(store.adoptStarter(0), true);
+
+  // 1) Full workout (heavy weight, 2 sets)
+  store.getDb().drafts['0A'] = {
+    sets: {
+      '0.0': { lb: '300', rep: '12', done: true, name: 'Squat' },
+      '0.1': { lb: '300', rep: '12', done: true, name: 'Squat' }
+    },
+    short: false, notes: '', enjoy: '', names: {}, rest: 0
+  };
+  const rFull = store.finishWorkout('0A');
+  assert.equal(rFull.raidStrike.applied, true);
+  assert.equal(rFull.raidStrike.damage, RAID_STRIKE_DAMAGE);
+  assert.ok(store.getDb().stickers.includes('raid-first-strike'));
+  assert.ok(store.getDb().unlockedTitles.includes('titan-striker'));
+
+  // 2) Short workout (bodyweight 0 lb, 1 set)
+  store.getDb().drafts['0B'] = {
+    sets: { '0.0': { lb: '0', rep: '5', done: true, name: 'Push-up' } },
+    short: true, notes: '', enjoy: '', names: {}, rest: 0
+  };
+  const rShort = store.finishWorkout('0B');
+  assert.equal(rShort.raidStrike.applied, true);
+  assert.equal(rShort.raidStrike.damage, RAID_STRIKE_DAMAGE, 'Short bodyweight workout deals EQUAL raid damage');
+
+  // 3) Frontier quick-pick
+  const fKey = frontierKey(FRONTIER_WORKOUTS[0].id);
+  store.getDb().drafts[fKey] = {
+    sets: { '0.0': { lb: '25', rep: '10', done: true, name: 'Press' } },
+    short: true, notes: '', enjoy: '', names: {}, rest: 0
+  };
+  const rFrontier = store.finishWorkout(fKey);
+  assert.equal(rFrontier.raidStrike.applied, true);
+  assert.equal(rFrontier.raidStrike.damage, RAID_STRIKE_DAMAGE, 'Frontier session deals EQUAL raid damage');
+  assert.ok(store.getDb().stickers.includes('raid-co-op-regular'), '3rd strike unlocks Guild Regular sticker');
+  assert.ok(store.getDb().unlockedTitles.includes('guild-defender'), '3rd strike unlocks Guild Defender title');
+
+  // 4) Custom Region session
+  const draft = createBuilderDraft(null);
+  draft.regionName = 'Echo Ridge';
+  const customReg = buildCartridgeFromDraft(draft).cartridge;
+  assert.equal(store.saveCustomRegion(customReg).ok, true);
+  assert.equal(store.switchRegion(customReg.id).ok, true);
+  const cKey = '0' + customReg.weeks[0].sessions[0].id;
+  store.getDb().drafts[cKey] = {
+    sets: { '0.0': { lb: '10', rep: '8', done: true, name: 'Row' } },
+    short: false, notes: '', enjoy: '', names: {}, rest: 0
+  };
+  const rCustom = store.finishWorkout(cKey);
+  assert.equal(rCustom.raidStrike.applied, true);
+  assert.equal(rCustom.raidStrike.damage, RAID_STRIKE_DAMAGE, 'Custom session deals EQUAL raid damage');
+
+  // Idempotent dedupe: re-queuing same visitFingerprint does NOT double-strike!
+  const dup = store.queueRaidStrike({
+    sessionKind: 'custom',
+    sessionKey: `${customReg.id}:${cKey}`,
+    uniqueToken: String(rCustom.record.time),
+    label: 'Dup Test',
+    now: rCustom.record.time
+  });
+  assert.equal(dup.applied, false);
+  assert.equal(dup.duplicate, true);
+
+  // Pure boss reducer also deduplicates and resets cleanly on defeat
+  let boss = { weekKey: '2026-W52', maxHp: RAID_BOSS_MAX_HP, currentHp: 100, defeats: 0, strikes: [] };
+  const hit1 = applyRaidStrikeToBoss(boss, { weekKey: '2026-W52', visitFingerprint: 'unique-fp-1', trainerName: 'Lin' });
+  assert.equal(hit1.applied, true);
+  assert.equal(hit1.defeated, true);
+  assert.equal(hit1.boss.defeats, 1);
+  assert.equal(hit1.boss.currentHp, RAID_BOSS_MAX_HP);
+  const hitDup = applyRaidStrikeToBoss(hit1.boss, { weekKey: '2026-W52', visitFingerprint: 'unique-fp-1', trainerName: 'Lin' });
+  assert.equal(hitDup.applied, false);
+  assert.equal(hitDup.duplicate, true);
+
+  // Marking strikes submitted clears pending queue and blocks future replays
+  const pending = store.getPendingRaidStrikes();
+  assert.equal(pending.length, 4);
+  store.markRaidStrikesSubmitted([pending[0].visitFingerprint]);
+  assert.equal(store.getPendingRaidStrikes().length, 3);
+  assert.ok(store.getDb().raidState.submittedFingerprints.includes(pending[0].visitFingerprint));
+
+  // Equipping unlocked Plaza title works; locked title rejected
+  assert.equal(store.setPlazaTitle('guild-defender'), true);
+  assert.equal(store.getDb().plazaTitle, 'guild-defender');
+  assert.equal(store.setPlazaTitle('plaza-friend'), false);
+
+  // Raid Practice Spar grants Hearts only — zero workout XP
+  const xpBefore = getCount(store.getDb()) * 100;
+  const sparRes = store.recordRaidPracticeWin();
+  assert.equal(sparRes.hearts, 1);
+  assert.equal(getCount(store.getDb()) * 100, xpBefore);
+});
+
+test('Phase 5: Cloud sync conflict detection, validation guards & private-data profile projection', () => {
+  const mkSave = (visits, tsBase, extra = {}) => {
+    const logs = {};
+    for (let i = 0; i < visits; i++) {
+      logs[`${Math.floor(i / 2)}${i % 2 === 0 ? 'A' : 'B'}`] = {
+        sets: { '0.0': { lb: '45', rep: '10', done: true, name: 'Press' } },
+        short: false,
+        time: tsBase + i * 1000
+      };
+    }
+    return migrateSave({ pet: 0, trainerName: 'Kai', logs, ...extra });
+  };
+
+  const baseTs = 1700000000000;
+  const local2 = mkSave(2, baseTs);
+  assert.equal(compareSaves(local2, null).status, 'upload-local');
+  assert.equal(compareSaves(local2, { save_json: JSON.parse(JSON.stringify(local2)) }).status, 'in-sync');
+  assert.equal(compareSaves(local2, { save_json: mkSave(1, baseTs) }).status, 'upload-local');
+  assert.equal(compareSaves(local2, { save_json: mkSave(4, baseTs + 50000) }).status, 'download-cloud');
+  assert.equal(compareSaves(local2, { save_json: mkSave(2, baseTs + 90000) }).status, 'conflict');
+  assert.equal(compareSaves(local2, { save_json: { broken: true } }).status, 'invalid-cloud');
+
+  // Public Plaza profile never exposes workout logs, weights, or drafts
+  const pub = buildProfilePayload(local2, 'user-123');
+  assert.equal(pub.user_id, 'user-123');
+  assert.equal(pub.total_visits, 2);
+  assert.equal('logs' in pub, false);
+  assert.equal('drafts' in pub, false);
+  assert.equal('sets' in pub, false);
+});
+
+test('Phase 5: Grove Plaza map, Camp->Plaza walkability, state reducer & mock realtime transport', () => {
+  const camp = createGroveCampMap();
+  const plazaGate = camp.interactables.find(it => it.action === 'plaza');
+  assert.ok(plazaGate, 'Grove Camp has Plaza Gate interactable');
+  const walkToGate = findApproachPath(camp, camp.spawn.x, camp.spawn.y, plazaGate);
+  assert.ok(Array.isArray(walkToGate) && walkToGate.length > 0, 'Trainer can walk from Camp spawn to Plaza Gate');
+
+  const plazaMap = createGrovePlazaMap(getWeeklyTitan('2026-W52'));
+  assert.equal(canMoveTo(plazaMap, 7, 8), true, 'Plaza spawn walkable');
+  assert.equal(canMoveTo(plazaMap, 7, 5), false, 'Central fountain solid');
+  assert.equal(canMoveTo(plazaMap, 7, 2), false, 'Raid Shrine solid');
+  assert.equal(getNearbyInteractable(plazaMap, 7, 3, 'up')?.action, 'raid');
+  assert.equal(getNearbyInteractable(plazaMap, 3, 4, 'up')?.action, 'account');
+  assert.equal(getNearbyInteractable(plazaMap, 7, 8, 'down')?.action, 'return-camp');
+
+  // Pure reducer tests: presence sync, join, move, emote, cheer cooldown, inspect, leave
+  const r = createPlazaStateReducer('self-1');
+  r.syncPresence({
+    'peer-a': [{ id: 'peer-a', trainerName: 'Lin', x: 4, y: 4, dir: 'down', badgeCount: 5, totalVisits: 10 }],
+    'self-1': [{ id: 'self-1', trainerName: 'Me', x: 7, y: 8 }]
+  });
+  assert.equal(r.listPeers().length, 1, 'Self filtered out of peers list');
+
+  r.join({ id: 'peer-b', trainerName: 'Sol', x: 10, y: 6, dir: 'left' });
+  assert.equal(r.listPeers().length, 2);
+
+  r.move({ id: 'peer-a', x: 5, y: 4, dir: 'right' });
+  assert.equal(r.getPeer('peer-a').x, 5);
+  assert.equal(r.getPeer('peer-a').dir, 'right');
+
+  r.emote({ id: 'peer-b', emoteId: 'wave' }, 1000);
+  assert.equal(r.listPeers(1500).find(p => p.id === 'peer-b').emote, 'wave');
+  assert.equal(r.listPeers(6000).find(p => p.id === 'peer-b').emote, null, 'Emote expires cleanly');
+
+  const cheer1 = r.recordCheerSent('peer-a', 1000);
+  assert.equal(cheer1.ok, true);
+  const cheerBlocked = r.recordCheerSent('peer-a', 1000 + 2000);
+  assert.equal(cheerBlocked.ok, false, 'Cheer cooldown prevents spamming');
+  assert.equal(r.recordCheerSent('peer-a', 1000 + CHEER_COOLDOWN_MS + 10).ok, true);
+
+  assert.equal(r.selectPeer('peer-a').trainerName, 'Lin');
+  assert.equal(r.leave('peer-a'), true);
+  assert.equal(r.getSelectedPeer(), null, 'Leaving peer clears selection');
+
+  // Mock Supabase Realtime transport verifies presence track + broadcast wiring
+  const handlers = {};
+  const sent = [];
+  let tracked = null;
+  const mockChannel = {
+    on(type, filter, cb) {
+      handlers[`${type}:${filter.event}`] = cb;
+      return mockChannel;
+    },
+    presenceState: () => ({ 'peer-z': [{ id: 'peer-z', trainerName: 'Rowan', x: 6, y: 6 }] }),
+    subscribe(cb) { cb('SUBSCRIBED'); return mockChannel; },
+    track: async payload => { tracked = payload; },
+    send: async msg => { sent.push(msg); },
+    untrack() {},
+    unsubscribe() {}
+  };
+  const mockClient = { channel: () => mockChannel };
+  const session = createPlazaSession({
+    client: mockClient,
+    map: plazaMap,
+    selfProfile: { id: 'me-1', trainerName: 'Milo' },
+    moveThrottleMs: 100
+  });
+  assert.equal(session.getMode(), 'live');
+  assert.equal(tracked.trainerName, 'Milo');
+  handlers['presence:sync']();
+  assert.equal(session.getPeers().length, 1);
+  session.broadcastMove(8, 7, 'right');
+  session.sendEmote('flex');
+  assert.ok(sent.some(m => m.event === 'move' && m.payload.x === 8));
+  assert.ok(sent.some(m => m.event === 'emote' && m.payload.emoteId === 'flex'));
+  session.destroy();
 });

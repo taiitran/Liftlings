@@ -52,8 +52,10 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+  // Never cache cross-origin requests or Supabase REST / Auth / Realtime / Functions endpoints
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
+  if (/^\/(api|rest|auth|realtime|functions|storage)\//i.test(url.pathname)) return;
   if (url.searchParams.has('save')) return;
 
   // Never serve or cache sw.js itself through runtime cache

@@ -12,11 +12,18 @@ import {
   getUnlockedMovesForLevel
 } from '../data/creatures.js';
 
+import {
+  PLAZA_TITLES,
+  RAID_BOSS_MAX_HP,
+  RAID_STRIKE_DAMAGE,
+  ensureLocalBossForWeek
+} from '../data/raids.js';
+
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
-export const VALID_MAPS = ['grove-camp', 'island'];
+export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
 export const BADGE_TIERS = ['bronze', 'silver', 'gold', 'starlight'];
 
 export function tierForCycleCount(cycles = 0) {
@@ -32,7 +39,8 @@ export function sanitizeTrainerName(name) {
 export function createDefaultOverworldPos() {
   return {
     'grove-camp': { x: 7, y: 5, dir: 'down' },
-    island: { x: 7, y: 7, dir: 'up' }
+    island: { x: 7, y: 7, dir: 'up' },
+    'grove-plaza': { x: 7, y: 8, dir: 'up' }
   };
 }
 
@@ -49,8 +57,80 @@ function sanitizeOverworldPos(rawPos) {
   if (!rawPos || typeof rawPos !== 'object' || Array.isArray(rawPos)) return defaults;
   return {
     'grove-camp': sanitizePosEntry(rawPos['grove-camp'], defaults['grove-camp']),
-    island: sanitizePosEntry(rawPos.island, defaults.island)
+    island: sanitizePosEntry(rawPos.island, defaults.island),
+    'grove-plaza': sanitizePosEntry(rawPos['grove-plaza'], defaults['grove-plaza'])
   };
+}
+
+export function createDefaultRaidState() {
+  return {
+    pendingStrikes: [],
+    submittedFingerprints: [],
+    strikesByWeek: {},
+    localBoss: null,
+    practiceWins: 0
+  };
+}
+
+function sanitizeRaidState(rawRaid) {
+  const defaults = createDefaultRaidState();
+  if (!rawRaid || typeof rawRaid !== 'object' || Array.isArray(rawRaid)) return defaults;
+  const pendingStrikes = Array.isArray(rawRaid.pendingStrikes)
+    ? rawRaid.pendingStrikes
+      .filter(s => s && typeof s === 'object' && /^\d{4}-W\d{2}$/.test(String(s.weekKey || '')) && typeof s.visitFingerprint === 'string' && s.visitFingerprint.trim().length >= 4)
+      .map(s => ({
+        weekKey: String(s.weekKey),
+        visitFingerprint: String(s.visitFingerprint).trim().slice(0, 120),
+        sessionKind: String(s.sessionKind || 'region').slice(0, 16),
+        label: String(s.label || 'Workout Visit').slice(0, 48),
+        damage: RAID_STRIKE_DAMAGE,
+        createdAt: Number.isFinite(Number(s.createdAt)) && Number(s.createdAt) > 0 ? Number(s.createdAt) : Date.now()
+      }))
+      .slice(-100)
+    : [];
+  const submittedFingerprints = Array.isArray(rawRaid.submittedFingerprints)
+    ? [...new Set(rawRaid.submittedFingerprints.filter(fp => typeof fp === 'string' && fp.trim()).map(fp => fp.trim().slice(0, 120)))].slice(-200)
+    : [];
+  const strikesByWeek = {};
+  if (rawRaid.strikesByWeek && typeof rawRaid.strikesByWeek === 'object' && !Array.isArray(rawRaid.strikesByWeek)) {
+    for (const [wk, cnt] of Object.entries(rawRaid.strikesByWeek)) {
+      if (/^\d{4}-W\d{2}$/.test(wk)) strikesByWeek[wk] = sanitizeNonNegInt(cnt, 0);
+    }
+  }
+  let localBoss = null;
+  if (rawRaid.localBoss && typeof rawRaid.localBoss === 'object' && !Array.isArray(rawRaid.localBoss) && /^\d{4}-W\d{2}$/.test(String(rawRaid.localBoss.weekKey || ''))) {
+    const base = ensureLocalBossForWeek(null, rawRaid.localBoss.weekKey);
+    localBoss = {
+      ...base,
+      weekKey: String(rawRaid.localBoss.weekKey),
+      maxHp: sanitizeNonNegInt(rawRaid.localBoss.maxHp, RAID_BOSS_MAX_HP) || RAID_BOSS_MAX_HP,
+      currentHp: Math.min(
+        sanitizeNonNegInt(rawRaid.localBoss.maxHp, RAID_BOSS_MAX_HP) || RAID_BOSS_MAX_HP,
+        sanitizeNonNegInt(rawRaid.localBoss.currentHp, RAID_BOSS_MAX_HP)
+      ),
+      defeats: sanitizeNonNegInt(rawRaid.localBoss.defeats, 0),
+      strikes: Array.isArray(rawRaid.localBoss.strikes) ? rawRaid.localBoss.strikes.slice(0, 30) : base.strikes,
+      simulated: rawRaid.localBoss.simulated !== false
+    };
+  }
+  return {
+    pendingStrikes,
+    submittedFingerprints,
+    strikesByWeek,
+    localBoss,
+    practiceWins: sanitizeNonNegInt(rawRaid.practiceWins, 0)
+  };
+}
+
+function sanitizeTitles(rawPlazaTitle, rawUnlocked) {
+  const validIds = new Set(PLAZA_TITLES.map(t => t.id));
+  const unlockedTitles = Array.isArray(rawUnlocked)
+    ? [...new Set(['newcomer', ...rawUnlocked.filter(id => validIds.has(id))])]
+    : ['newcomer'];
+  const plazaTitle = validIds.has(rawPlazaTitle) && unlockedTitles.includes(rawPlazaTitle)
+    ? rawPlazaTitle
+    : 'newcomer';
+  return { plazaTitle, unlockedTitles };
 }
 
 function sanitizeSeenStoryBeats(rawBeats) {
@@ -343,7 +423,10 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     inventory: createDefaultInventory(),
     campDecor: { owned: [], placed: [] },
     stickers: [],
-    arenaWins: 0
+    arenaWins: 0,
+    plazaTitle: 'newcomer',
+    unlockedTitles: ['newcomer'],
+    raidState: createDefaultRaidState()
   };
 }
 
@@ -386,7 +469,9 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     inventory: sanitizeInventory(raw.inventory, isPreV4),
     campDecor: sanitizeCampDecor(raw.campDecor),
     stickers: sanitizeStickers(raw.stickers),
-    arenaWins: sanitizeNonNegInt(raw.arenaWins, 0)
+    arenaWins: sanitizeNonNegInt(raw.arenaWins, 0),
+    ...sanitizeTitles(raw.plazaTitle, raw.unlockedTitles),
+    raidState: sanitizeRaidState(raw.raidState)
   };
   const level = countVisitsFromSave(migrated) + 1;
   const rp = sanitizeRosterAndParty(raw.roster, raw.party, pet, level);
@@ -470,6 +555,7 @@ export function summarizeSave(save) {
     partyCount: (s.party || []).length,
     decorOwned: (s.campDecor?.owned || []).length,
     stickersCount: (s.stickers || []).length,
+    pendingStrikes: (s.raidState?.pendingStrikes || []).length,
     activeRegionId: s.activeRegionId,
     latestVisit: timestamps.length ? Math.max(...timestamps) : null
   };
@@ -504,7 +590,10 @@ function saveFingerprint(save) {
     inventory: s.inventory,
     campDecor: s.campDecor,
     stickers: (s.stickers || []).slice().sort(),
-    arenaWins: s.arenaWins || 0
+    arenaWins: s.arenaWins || 0,
+    plazaTitle: s.plazaTitle || 'newcomer',
+    unlockedTitles: (s.unlockedTitles || ['newcomer']).slice().sort(),
+    raidStrikesCount: Object.values(s.raidState?.strikesByWeek || {}).reduce((a, b) => a + b, 0)
   });
 }
 
@@ -518,8 +607,17 @@ export function validateSaveBackup(raw, currentDb = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, errors: ['Backup must be a JSON object.'], duplicate: false, save: null, summary: null };
   }
-  if (raw.schemaVersion != null && ![1, 2, 3, 4].includes(raw.schemaVersion)) {
+  if (raw.schemaVersion != null && ![1, 2, 3, 4, 5].includes(raw.schemaVersion)) {
     errors.push(`Unsupported schemaVersion: ${raw.schemaVersion}.`);
+  }
+  if (raw.raidState != null && (typeof raw.raidState !== 'object' || Array.isArray(raw.raidState))) {
+    errors.push('raidState must be an object.');
+  }
+  if (raw.unlockedTitles != null && !Array.isArray(raw.unlockedTitles)) {
+    errors.push('unlockedTitles must be an array.');
+  }
+  if (raw.plazaTitle != null && typeof raw.plazaTitle !== 'string') {
+    errors.push('plazaTitle must be a string.');
   }
   if (raw.roster != null && !Array.isArray(raw.roster)) {
     errors.push('roster must be an array.');

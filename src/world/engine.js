@@ -11,6 +11,7 @@ import {
 } from './maps.js';
 import {
   drawCharacter,
+  drawEmoteBubble,
   drawFloatingTag,
   drawFollowerPet,
   drawProp,
@@ -31,7 +32,10 @@ export function createOverworldEngine({
   isBlocked = () => false,
   onMove = () => {},
   onInteract = () => {},
-  onNearbyChange = () => {}
+  onNearbyChange = () => {},
+  getPeers = () => [],
+  getSelfEmote = () => null,
+  onPeerClick = () => {}
 }) {
   const ctx = canvas.getContext('2d');
   const logicalW = map.cols * TILE_SIZE;
@@ -178,6 +182,14 @@ export function createOverworldEngine({
     const gx = Math.floor(((ev.clientX - rect.left) / rect.width) * map.cols);
     const gy = Math.floor(((ev.clientY - rect.top) / rect.height) * map.rows);
     if (gx < 0 || gy < 0 || gx >= map.cols || gy >= map.rows) return;
+
+    // Check if user tapped a live/preview peer Trainer in Grove Plaza
+    const peers = getPeers() || [];
+    const hitPeer = peers.find(p => Math.round(p.x) === gx && Math.round(p.y) === gy);
+    if (hitPeer) {
+      onPeerClick(hitPeer);
+      return;
+    }
 
     // Check if user tapped an interactable or a prop belonging to one
     let tappedInteract = getInteractableAt(map, gx, gy);
@@ -342,6 +354,7 @@ export function createOverworldEngine({
     }
 
     // 3. Draw static ground/building props & Y-sorted entities
+    const bob = reduced ? 0 : (Math.floor(tick / 18) % 2 === 0 ? 0 : -1);
     const renderables = [];
 
     for (const prop of (map.props || [])) {
@@ -368,8 +381,28 @@ export function createOverworldEngine({
       }
     }
 
+    // Remote / simulated Grove Plaza Trainers & their Lead Liftlings
+    const peers = getPeers() || [];
+    for (const peer of peers) {
+      const pxTile = Math.round(peer.x) * TILE_SIZE;
+      const pyTile = Math.round(peer.y) * TILE_SIZE;
+      const pPetX = pxTile + (peer.dir === 'right' ? -12 : peer.dir === 'left' ? 12 : -10);
+      const pPetY = pyTile + (peer.dir === 'down' ? -4 : 3);
+      renderables.push({
+        sortY: pPetY + 11,
+        draw: () => drawFollowerPet(ctx, pPetX, pPetY, 0, peer.leadStage || 0, bob, peer.leadSpeciesId || 'mossby')
+      });
+      renderables.push({
+        sortY: pyTile + 14,
+        draw: () => drawCharacter(ctx, pxTile, pyTile, {
+          dir: peer.dir || 'down',
+          frame: 0,
+          variant: peer.palette || 'peer0'
+        })
+      });
+    }
+
     // Follower Liftling
-    const bob = reduced ? 0 : (Math.floor(tick / 18) % 2 === 0 ? 0 : -1);
     renderables.push({
       sortY: follower.renderY + 13,
       draw: () => drawFollowerPet(ctx, follower.renderX, follower.renderY, petIdx, petStage, bob, leadSpeciesId)
@@ -393,6 +426,18 @@ export function createOverworldEngine({
     for (const it of (map.interactables || [])) {
       const isActive = nearby?.id === it.id;
       drawFloatingTag(ctx, it.x * TILE_SIZE, it.y * TILE_SIZE, it.label, isActive);
+    }
+
+    // Peer names & overhead emote bubbles
+    for (const peer of peers) {
+      const pxTile = Math.round(peer.x) * TILE_SIZE;
+      const pyTile = Math.round(peer.y) * TILE_SIZE;
+      drawFloatingTag(ctx, pxTile, pyTile, peer.trainerName, false);
+      if (peer.emote) drawEmoteBubble(ctx, pxTile, pyTile, peer.emote);
+    }
+    const selfEmote = getSelfEmote();
+    if (selfEmote) {
+      drawEmoteBubble(ctx, player.renderX, player.renderY, selfEmote);
     }
   }
 

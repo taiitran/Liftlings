@@ -212,8 +212,7 @@ export function createGroveCampMap(placedDecorIds = []) {
 
   // Dirt paths connecting landmarks
   paintRect(tiles, 4, 4, 3, 1, T.PATH);
-  paintRect(tiles, 7, 3, 1, 4, T.PATH);
-  paintRect(tiles, 7, 6, 1, 1, T.PATH);
+  paintRect(tiles, 7, 0, 1, 7, T.PATH);
   paintRect(tiles, 9, 4, 4, 1, T.PATH);
   paintRect(tiles, 10, 5, 2, 1, T.PATH);
 
@@ -230,6 +229,7 @@ export function createGroveCampMap(placedDecorIds = []) {
     { id: 'trophy-post', type: 'trophy', x: 2, y: 5, solid: true },
     { id: 'lantern-l', type: 'lantern', x: 6, y: 7 },
     { id: 'lantern-r', type: 'lantern', x: 8, y: 7 },
+    { id: 'plaza-gate', type: 'plaza-gate', x: 7, y: 0 },
     { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: 'Koa' }
   ];
 
@@ -294,6 +294,15 @@ export function createGroveCampMap(placedDecorIds = []) {
       x: 2,
       y: 5,
       triggerTiles: [{ x: 2, y: 6 }, { x: 3, y: 5 }, { x: 2, y: 4 }, { x: 1, y: 5 }]
+    },
+    {
+      id: 'plaza-gate',
+      action: 'plaza',
+      label: 'Plaza',
+      title: 'Grove Plaza',
+      x: 7,
+      y: 0,
+      triggerTiles: [{ x: 7, y: 0 }, { x: 7, y: 1 }, { x: 6, y: 1 }, { x: 8, y: 1 }]
     },
     {
       id: 'ferry-dock',
@@ -450,6 +459,96 @@ export function createIslandMap(region, weekIdx = 0) {
     props,
     interactables,
     spawn: { x: 7, y: 7, dir: 'up' }
+  };
+}
+
+export function createGrovePlazaMap(titan = null) {
+  const tiles = createGrid(T.GRASS);
+
+  // Cozy tree border around the sunlit plaza
+  paintRect(tiles, 0, 0, MAP_COLS, 1, T.TREE);
+  paintRect(tiles, 0, 0, 1, MAP_ROWS, T.TREE);
+  paintRect(tiles, MAP_COLS - 1, 0, 1, MAP_ROWS, T.TREE);
+  paintRect(tiles, 0, MAP_ROWS - 1, MAP_COLS, 1, T.TREE);
+
+  // Wide stone plaza courtyard so Trainers & Liftlings have plenty of space
+  paintRect(tiles, 2, 2, 12, 7, T.STONE);
+  // Central walkway from south Camp Gate up to north Raid Shrine
+  paintRect(tiles, 7, 1, 2, 9, T.PATH);
+  tiles[9][7] = T.PATH;
+  tiles[9][8] = T.PATH;
+  tiles[2][7] = T.STONE;
+  tiles[2][8] = T.STONE;
+
+  // Decorative flowers framing the corners
+  const flowers = [[1, 1], [2, 1], [13, 1], [14, 1], [1, 8], [14, 8], [1, 4], [14, 4], [1, 6], [14, 6]];
+  for (const [fx, fy] of flowers) {
+    if (tiles[fy][fx] === T.GRASS) tiles[fy][fx] = T.FLOWER;
+  }
+
+  const props = [
+    { id: 'raid-shrine', type: 'raid-shrine', x: 7, y: 2, w: 2, h: 1, solid: true, titanType: titan?.type || 'Leaf' },
+    { id: 'plaza-fountain', type: 'fountain', x: 7, y: 5, w: 2, h: 1, solid: true },
+    { id: 'guild-board', type: 'guild-board', x: 3, y: 3, solid: true },
+    { id: 'camp-gate', type: 'plaza-gate', x: 7, y: 9 },
+    { id: 'lantern-nw', type: 'lantern', x: 6, y: 2 },
+    { id: 'lantern-ne', type: 'lantern', x: 9, y: 2 },
+    { id: 'lantern-sw', type: 'lantern', x: 6, y: 8 },
+    { id: 'lantern-se', type: 'lantern', x: 9, y: 8 },
+    { id: 'plaza-bench-e', type: 'decor-clover-bench', x: 12, y: 3, solid: false },
+    { id: 'plaza-banner-w', type: 'decor-starlit-banner', x: 2, y: 2, solid: false },
+    { id: 'plaza-banner-e', type: 'decor-starlit-banner', x: 13, y: 2, solid: false }
+  ];
+
+  const interactables = [
+    {
+      id: 'raid-shrine',
+      action: 'raid',
+      label: 'Titan',
+      title: titan ? titan.name : 'Raid Shrine',
+      x: 7,
+      y: 2,
+      triggerTiles: [{ x: 7, y: 3 }, { x: 8, y: 3 }, { x: 6, y: 2 }, { x: 9, y: 2 }]
+    },
+    {
+      id: 'guild-board',
+      action: 'account',
+      label: 'Guild',
+      title: 'Guild Account & Sync',
+      x: 3,
+      y: 3,
+      triggerTiles: [{ x: 3, y: 4 }, { x: 4, y: 3 }, { x: 2, y: 3 }]
+    },
+    {
+      id: 'emote-spot',
+      action: 'emotes',
+      label: 'Emote',
+      title: 'Plaza Fountain',
+      x: 8,
+      y: 5,
+      triggerTiles: [{ x: 7, y: 6 }, { x: 8, y: 6 }, { x: 6, y: 5 }, { x: 9, y: 5 }, { x: 7, y: 4 }, { x: 8, y: 4 }]
+    },
+    {
+      id: 'camp-gate',
+      action: 'return-camp',
+      label: 'Camp',
+      title: 'Gate to Grove Camp',
+      x: 7,
+      y: 9,
+      triggerTiles: [{ x: 7, y: 9 }, { x: 8, y: 9 }, { x: 7, y: 8 }, { x: 8, y: 8 }]
+    }
+  ];
+
+  return {
+    id: 'grove-plaza',
+    name: 'Grove Plaza',
+    theme: 'verdant',
+    cols: MAP_COLS,
+    rows: MAP_ROWS,
+    tiles,
+    props,
+    interactables,
+    spawn: { x: 7, y: 8, dir: 'up' }
   };
 }
 

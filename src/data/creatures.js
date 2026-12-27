@@ -431,7 +431,10 @@ export const STICKERS = [
   { id: 'camp-stylist', name: 'Cozy Camp', icon: 'lantern', desc: 'Placed your first Camp Decoration at Grove Camp.' },
   { id: 'move-tinkerer', name: 'Bench Tactician', icon: 'book', desc: 'Customized a Liftling’s moveset at the Move Bench.' },
   { id: 'party-full', name: 'Full Squad', icon: 'heart', desc: 'Assembled a 4-Liftling Party.' },
-  { id: 'manual-pro', name: 'Scholar', icon: 'star', desc: 'Taught a Training Manual move.' }
+  { id: 'manual-pro', name: 'Scholar', icon: 'star', desc: 'Taught a Training Manual move.' },
+  { id: 'raid-first-strike', name: 'Titan Striker', icon: 'spark', desc: 'Landed your first weekly Co-op Raid Strike.' },
+  { id: 'raid-co-op-regular', name: 'Guild Regular', icon: 'trophy', desc: 'Contributed 3 Raid Strikes against Roaming Titans.' },
+  { id: 'plaza-friend', name: 'Plaza Friend', icon: 'heart', desc: 'Sent a Cheer or emote to a fellow Trainer in Grove Plaza.' }
 ];
 
 // Starter lines (3 stages: Lv.1, Lv.5, Lv.11) + 6 Region 1 wild families (2 stages: Lv.1, Lv.5)

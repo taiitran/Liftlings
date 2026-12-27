@@ -15,6 +15,15 @@ import {
   isManualCompatible
 } from '../data/creatures.js';
 import {
+  PLAZA_TITLES,
+  RAID_STRIKE_DAMAGE,
+  applyRaidStrikeToBoss,
+  ensureLocalBossForWeek,
+  getIsoWeekKey,
+  getWeeklyTitan,
+  makeVisitFingerprint
+} from '../data/raids.js';
+import {
   SAVE_KEY,
   BADGE_TIERS,
   VALID_DIRS,
@@ -371,6 +380,139 @@ export function createStore(storage = globalThis.localStorage) {
     return added;
   }
 
+  function unlockTitleInternal(titleId) {
+    if (!PLAZA_TITLES.some(t => t.id === titleId)) return false;
+    db.unlockedTitles ??= ['newcomer'];
+    if (db.unlockedTitles.includes(titleId)) return false;
+    db.unlockedTitles.push(titleId);
+    return true;
+  }
+
+  function unlockTitle(titleId) {
+    const added = unlockTitleInternal(titleId);
+    if (added) persist();
+    return added;
+  }
+
+  function setPlazaTitle(titleId) {
+    db.unlockedTitles ??= ['newcomer'];
+    if (!PLAZA_TITLES.some(t => t.id === titleId)) return false;
+    if (!db.unlockedTitles.includes(titleId)) return false;
+    db.plazaTitle = titleId;
+    return persist();
+  }
+
+  function ensureRaidStateInternal() {
+    db.raidState ??= {
+      pendingStrikes: [],
+      submittedFingerprints: [],
+      strikesByWeek: {},
+      localBoss: null,
+      practiceWins: 0
+    };
+    return db.raidState;
+  }
+
+  function recordRaidStrikeInternal({ sessionKind, sessionKey, uniqueToken, label, now = Date.now() }) {
+    const rs = ensureRaidStateInternal();
+    const weekKey = getIsoWeekKey(new Date(now));
+    const titan = getWeeklyTitan(weekKey);
+    const visitFingerprint = makeVisitFingerprint(sessionKind, sessionKey, uniqueToken);
+
+    const alreadyPending = (rs.pendingStrikes || []).some(s => s.visitFingerprint === visitFingerprint);
+    const alreadySubmitted = (rs.submittedFingerprints || []).includes(visitFingerprint);
+    if (alreadyPending || alreadySubmitted) {
+      return { applied: false, duplicate: true, weekKey, visitFingerprint, titan, damage: 0 };
+    }
+
+    const strike = {
+      weekKey,
+      visitFingerprint,
+      sessionKind: String(sessionKind || 'region'),
+      label: String(label || 'Workout Visit').slice(0, 48),
+      damage: RAID_STRIKE_DAMAGE,
+      createdAt: now,
+      trainerName: db.trainerName || 'Trainer',
+      pending: true
+    };
+
+    const bossRes = applyRaidStrikeToBoss(ensureLocalBossForWeek(rs.localBoss, weekKey), strike);
+    rs.localBoss = bossRes.boss;
+    rs.pendingStrikes = [...(rs.pendingStrikes || []), {
+      weekKey: strike.weekKey,
+      visitFingerprint: strike.visitFingerprint,
+      sessionKind: strike.sessionKind,
+      label: strike.label,
+      damage: strike.damage,
+      createdAt: strike.createdAt
+    }].slice(-100);
+    rs.strikesByWeek = { ...(rs.strikesByWeek || {}) };
+    rs.strikesByWeek[weekKey] = (rs.strikesByWeek[weekKey] || 0) + 1;
+
+    const totalStrikes = Object.values(rs.strikesByWeek).reduce((a, b) => a + b, 0);
+    awardStickerInternal('raid-first-strike');
+    unlockTitleInternal('titan-striker');
+    if (totalStrikes >= 3) {
+      awardStickerInternal('raid-co-op-regular');
+      unlockTitleInternal('guild-defender');
+    }
+
+    return {
+      applied: true,
+      duplicate: false,
+      weekKey,
+      visitFingerprint,
+      damage: RAID_STRIKE_DAMAGE,
+      defeated: bossRes.defeated,
+      titan,
+      boss: bossRes.boss,
+      totalStrikes
+    };
+  }
+
+  function queueRaidStrike(payload) {
+    const res = recordRaidStrikeInternal(payload);
+    if (res.applied) persist();
+    return res;
+  }
+
+  function markRaidStrikesSubmitted(fingerprints = []) {
+    if (!Array.isArray(fingerprints) || !fingerprints.length) return false;
+    const rs = ensureRaidStateInternal();
+    const doneSet = new Set(fingerprints.filter(Boolean));
+    rs.pendingStrikes = (rs.pendingStrikes || []).filter(s => !doneSet.has(s.visitFingerprint));
+    rs.submittedFingerprints = [...new Set([...(rs.submittedFingerprints || []), ...doneSet])].slice(-200);
+    if (rs.localBoss?.strikes) {
+      rs.localBoss.strikes = rs.localBoss.strikes.map(st =>
+        doneSet.has(st.visitFingerprint) ? { ...st, pending: false } : st
+      );
+    }
+    return persist();
+  }
+
+  function syncLocalBossState(bossState) {
+    if (!bossState || !bossState.weekKey) return false;
+    const rs = ensureRaidStateInternal();
+    rs.localBoss = {
+      ...ensureLocalBossForWeek(rs.localBoss, bossState.weekKey),
+      ...bossState,
+      strikes: Array.isArray(bossState.strikes) ? bossState.strikes.slice(0, 30) : (rs.localBoss?.strikes || [])
+    };
+    return persist();
+  }
+
+  function recordRaidPracticeWin() {
+    const rs = ensureRaidStateInternal();
+    rs.practiceWins = (rs.practiceWins || 0) + 1;
+    db.hearts = (db.hearts || 0) + 1;
+    persist();
+    return { hearts: 1, practiceWins: rs.practiceWins };
+  }
+
+  function getPendingRaidStrikes() {
+    return (db.raidState?.pendingStrikes || []).slice();
+  }
+
   function buyShopItem(kind, itemId) {
     db.inventory ??= { cloverDew: 0, warmTea: 0, groveTreat: 0, manuals: [] };
     db.campDecor ??= { owned: [], placed: [] };
@@ -491,14 +633,27 @@ export function createStore(storage = globalThis.localStorage) {
       delete db.drafts[id];
       const newLevel = getLevel(db);
       const levelUpInfo = applyLevelUpToRoster(oldLevel, newLevel);
+      const prevRaidJson = JSON.stringify(db.raidState || {});
+      const prevStickersJson = JSON.stringify(db.stickers || []);
+      const prevTitlesJson = JSON.stringify(db.unlockedTitles || ['newcomer']);
+      const raidStrike = recordRaidStrikeInternal({
+        sessionKind: 'frontier',
+        sessionKey: fid,
+        uniqueToken: record.id,
+        label: frontier.title,
+        now: record.time
+      });
       if (!persist()) {
         db.frontierLogs.pop();
         db.frontierStamps.pop();
         db.drafts[id] = d;
         db.roster = JSON.parse(prevRosterJson);
+        db.raidState = JSON.parse(prevRaidJson);
+        db.stickers = JSON.parse(prevStickersJson);
+        db.unlockedTitles = JSON.parse(prevTitlesJson);
         return null;
       }
-      return { kind: 'frontier', record, frontier, oldLevel, newLevel, ...levelUpInfo };
+      return { kind: 'frontier', record, frontier, oldLevel, newLevel, raidStrike, ...levelUpInfo };
     }
 
     if (db.logs[id]) return null;
@@ -528,11 +683,25 @@ export function createStore(storage = globalThis.localStorage) {
 
     const newLevel = getLevel(db);
     const levelUpInfo = applyLevelUpToRoster(oldLevel, newLevel);
+    const prevRaidJson = JSON.stringify(db.raidState || {});
+    const prevStickersJson = JSON.stringify(db.stickers || []);
+    const prevTitlesJson = JSON.stringify(db.unlockedTitles || ['newcomer']);
+    const isCustom = !(region.id === DEFAULT_REGION_ID) && (db.customRegions || []).some(c => c.id === region.id);
+    const raidStrike = recordRaidStrikeInternal({
+      sessionKind: isCustom ? 'custom' : (record.short ? 'short' : 'full'),
+      sessionKey: `${region.id}:${id}`,
+      uniqueToken: String(record.time),
+      label: sessionDef?.name || `${region.regionName} ${id}`,
+      now: record.time
+    });
 
     if (!persist()) {
       delete db.logs[id];
       db.drafts[id] = d;
       db.roster = JSON.parse(prevRosterJson);
+      db.raidState = JSON.parse(prevRaidJson);
+      db.stickers = JSON.parse(prevStickersJson);
+      db.unlockedTitles = JSON.parse(prevTitlesJson);
       if (badgeAward) {
         db.badges[region.id] = JSON.parse(prevBadgeJson);
       }
@@ -549,6 +718,7 @@ export function createStore(storage = globalThis.localStorage) {
       badgeAward,
       oldLevel,
       newLevel,
+      raidStrike,
       ...levelUpInfo
     };
   }
@@ -679,6 +849,13 @@ export function createStore(storage = globalThis.localStorage) {
     awardSticker,
     buyShopItem,
     toggleDecorPlaced,
-    recordBattleResult
+    recordBattleResult,
+    unlockTitle,
+    setPlazaTitle,
+    queueRaidStrike,
+    markRaidStrikesSubmitted,
+    syncLocalBossState,
+    recordRaidPracticeWin,
+    getPendingRaidStrikes
   };
 }

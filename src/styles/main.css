@@ -470,3 +470,48 @@ nav.quick-dock .btn span{white-space:nowrap;overflow:hidden;text-overflow:ellips
 .pwa-floating .pwa-pill{pointer-events:auto}
 #app:has(.rpg-camp) .pwa-floating{position:relative;z-index:4;transform:none;width:100%;max-width:740px;margin:max(68px,calc(3.4vh + 48px)) auto -58px;padding:0 10px;pointer-events:auto}
 #app:has(.rpg-camp) .pwa-floating:empty{display:none;margin:0}
+
+/* === Phase 5: Grove Plaza, World Boss Raids & Guild Cloud Sync === */
+.plaza-hud-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;margin-bottom:6px;border:2px solid #c8ba98;border-radius:9px;background:#fffef8}
+.raid-mini-btn{display:flex;align-items:center;gap:8px;padding:4px 9px;border:2px solid var(--ink);border-radius:999px;background:#fff3c4;color:var(--ink);font-family:bit,monospace;font-size:11px;cursor:pointer;min-height:30px;max-width:100%}
+.raid-mini-track{width:56px;height:8px;border:1.5px solid var(--ink);border-radius:4px;background:#31415a;overflow:hidden;flex:none}
+.raid-mini-track i{display:block;height:100%;background:linear-gradient(90deg,#e85848,#ffcf48)}
+
+.plaza-emote-bar{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:6px 2px 2px}
+.emote-pill{display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border:2px solid var(--ink);border-radius:999px;background:#fffef8;font-size:12px;font-weight:700;cursor:pointer;min-height:34px;box-shadow:0 2px var(--ink)}
+.emote-pill:active{transform:translateY(1px);box-shadow:0 1px var(--ink)}
+.emote-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.emote-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:0;min-height:48px}
+.em-sym{font-size:18px}
+
+.raid-hero{background:#fffef8}
+.raid-head{display:flex;gap:12px;align-items:center}
+.raid-sprite-wrap{width:84px;height:84px;flex:none;display:grid;place-items:center;border:3px solid var(--ink);border-radius:12px}
+.raid-sprite-wrap img{width:76px;height:76px;image-rendering:pixelated;object-fit:contain}
+.raid-meta{flex:1;min-width:0}
+.raid-hp-box{margin-top:10px;padding:9px 10px;border:2px solid #c8ba98;border-radius:9px;background:#f9f4e2}
+.raid-hp-track{height:14px;border:2px solid var(--ink);border-radius:7px;background:#31415a;overflow:hidden;margin:6px 0}
+.raid-hp-track i{display:block;height:100%;background:linear-gradient(90deg,#d94436,#ff9f2e,#ffdf5e);transition:width .3s ease}
+.raid-banner{border-color:#c78c18;background:#fff7d6}
+
+.title-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.title-chip{display:grid;gap:3px;text-align:left;padding:8px 10px;border:2px solid #c8ba98;border-radius:9px;background:#f6f0dc;cursor:pointer}
+.title-chip.equipped{border-color:#c78c18;background:#fff4c2;box-shadow:0 2px #a57411}
+.title-chip.locked{opacity:.6;cursor:not-allowed}
+.strike-feed{display:grid;gap:4px;margin-top:6px}
+.strike-row{padding:6px 4px;border-bottom:1px dashed #d6cab0}
+.strike-row:last-child{border-bottom:0}
+
+.sync-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.sync-box{display:grid;gap:3px;padding:8px 10px;border:2px solid var(--ink);border-radius:8px;background:#fffef8}
+
+@media(prefers-reduced-motion:reduce){
+  .raid-hp-track i,.btl-hp-track i{transition:none}
+  .badge-slot.polishing{animation:none}
+}
+@media(max-width:540px){
+  .raid-head{flex-direction:column;align-items:flex-start}
+  .title-grid,.sync-compare,.emote-grid{grid-template-columns:1fr}
+  .plaza-emote-bar{gap:4px}
+  .emote-pill{font-size:11px;padding:4px 7px;min-height:32px}
+}

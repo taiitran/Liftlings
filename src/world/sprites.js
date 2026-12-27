@@ -347,6 +347,63 @@ export function drawProp(ctx, prop, pal, tick = 0, reduced = false, clearedCount
       px(ctx, x + 11, y + 6, 2, 7, '#e45b51');
       break;
     }
+    case 'plaza-gate': {
+      // Wooden & golden arch leading between Grove Camp and Grove Plaza
+      px(ctx, x + 0, y + 2, 3, 14, '#59371f');
+      px(ctx, x + 13, y + 2, 3, 14, '#59371f');
+      px(ctx, x - 1, y + 0, 18, 5, '#172738');
+      px(ctx, x + 0, y + 1, 16, 3, '#c84b3e');
+      px(ctx, x + 5, y + 1, 6, 3, '#ffcf48');
+      break;
+    }
+    case 'fountain': {
+      const ripple = reduced ? 0 : Math.floor(tick / 14) % 2;
+      px(ctx, x + 1, y + 12, 30, 4, 'rgba(15,28,38,0.25)');
+      px(ctx, x + 1, y + 3, 30, 11, '#172738');
+      px(ctx, x + 2, y + 4, 28, 9, '#c7cfd6');
+      px(ctx, x + 4, y + 6, 24, 5, '#3b9be0');
+      px(ctx, x + 6 + ripple, y + 7, 6, 2, '#9fe3ff');
+      px(ctx, x + 18 - ripple, y + 8, 6, 1, '#9fe3ff');
+      // Center spout
+      px(ctx, x + 14, y + 0, 4, 8, '#e6edf2');
+      px(ctx, x + 12, y - 2 + ripple, 8, 2, '#bfefff');
+      px(ctx, x + 15, y - 3, 2, 2, '#ffffff');
+      break;
+    }
+    case 'raid-shrine': {
+      const typeColors = {
+        Leaf: ['#43b557', '#b8ffbe'],
+        Fire: ['#e85b2c', '#ffd98a'],
+        Water: ['#2f90e0', '#b5ecff'],
+        Stone: ['#8a7c66', '#e8d8b8'],
+        Gale: ['#40a8a8', '#c4fff6'],
+        Glow: ['#9a63e8', '#f1d6ff']
+      };
+      const [cMain, cGlow] = typeColors[prop.titanType] || typeColors.Leaf;
+      const bob = reduced ? 0 : (Math.floor(tick / 16) % 2 === 0 ? 0 : -1);
+      px(ctx, x + 1, y + 11, 30, 5, 'rgba(15,25,38,0.32)');
+      // Stone dais
+      px(ctx, x + 2, y + 6, 28, 9, '#172738');
+      px(ctx, x + 3, y + 7, 26, 7, '#a8b0b8');
+      px(ctx, x + 5, y + 8, 22, 4, '#dce2e8');
+      // Floating elemental Titan crystal
+      px(ctx, x + 11, y - 6 + bob, 10, 14, '#172738');
+      px(ctx, x + 12, y - 5 + bob, 8, 12, cMain);
+      px(ctx, x + 14, y - 4 + bob, 3, 7, cGlow);
+      px(ctx, x + 15, y + 3 + bob, 2, 2, '#ffffff');
+      break;
+    }
+    case 'guild-board': {
+      px(ctx, x + 3, y + 13, 10, 2, 'rgba(0,0,0,0.22)');
+      px(ctx, x + 3, y + 10, 2, 5, '#59371f');
+      px(ctx, x + 11, y + 10, 2, 5, '#59371f');
+      px(ctx, x + 1, y + 1, 14, 11, '#172738');
+      px(ctx, x + 2, y + 2, 12, 9, '#2b6cb0');
+      px(ctx, x + 3, y + 3, 10, 7, '#eef6ff');
+      px(ctx, x + 5, y + 4, 6, 2, '#ffcf48');
+      px(ctx, x + 4, y + 7, 8, 1, '#2b6cb0');
+      break;
+    }
     default:
       break;
   }
@@ -387,6 +444,46 @@ export function drawCharacter(ctx, wx, wy, { dir = 'down', frame = 0, variant = 
       trim: accent,
       pants: '#263047',
       bag: '#ffcf48'
+    },
+    peer0: {
+      cap: '#3a7bd5',
+      capLight: '#7ab6ff',
+      hair: '#4a3525',
+      skin: '#f3cfa8',
+      coat: '#f0f7ff',
+      trim: '#3a7bd5',
+      pants: '#253959',
+      bag: '#9c6a3e'
+    },
+    peer1: {
+      cap: '#8c52c9',
+      capLight: '#cba3ff',
+      hair: '#261e30',
+      skin: '#e0b38e',
+      coat: '#faf3ff',
+      trim: '#8c52c9',
+      pants: '#2d2542',
+      bag: '#c98838'
+    },
+    peer2: {
+      cap: '#d97a26',
+      capLight: '#ffc166',
+      hair: '#3b2416',
+      skin: '#f7d5b5',
+      coat: '#fff9ed',
+      trim: '#d97a26',
+      pants: '#2c4252',
+      bag: '#6b472d'
+    },
+    peer3: {
+      cap: '#20969a',
+      capLight: '#7be0e3',
+      hair: '#1e2c30',
+      skin: '#cfa17c',
+      coat: '#f0fffe',
+      trim: '#20969a',
+      pants: '#1c3b40',
+      bag: '#8f603b'
     }
   };
   const s = styles[variant] || styles.trainer;
@@ -486,5 +583,24 @@ export function drawFloatingTag(ctx, wx, wy, label, active = false) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillText(text, x + tw / 2, y + 4.5);
+  ctx.restore();
+}
+
+export function drawEmoteBubble(ctx, wx, wy, emoteId) {
+  const symbols = { wave: '👋', cheer: '🎉', flex: '💪', heart: '♥', rest: '🍵' };
+  const sym = symbols[emoteId] || '✨';
+  const x = Math.round(wx + 1);
+  const y = Math.round(wy - 18);
+  ctx.save();
+  px(ctx, x, y, 14, 11, '#fffef8');
+  ctx.strokeStyle = '#172738';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, 13, 10);
+  px(ctx, x + 6, y + 11, 2, 2, '#fffef8');
+  ctx.font = '7px sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = emoteId === 'heart' ? '#d93d4c' : '#172738';
+  ctx.fillText(sym, x + 7, y + 6);
   ctx.restore();
 }

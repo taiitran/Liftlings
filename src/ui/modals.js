@@ -150,6 +150,7 @@ export function renderJournalModal(db, region, restoreState = null, pwaState = n
       <h3>Backup & Restore</h3>
       <p>Saved in this browser only. Download a copy before clearing site data.</p>
       ${button('export', 'Download backup JSON', 'btn wide')}
+      ${button('account', 'Guild Account & Cloud Sync', 'btn gold sm wide')}
       <label style="margin-top:12px">Restore from backup JSON file
         <input type="file" id="restore-file" accept=".json,application/json" aria-label="Choose backup JSON file to restore">
       </label>

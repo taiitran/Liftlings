@@ -13,6 +13,8 @@ import {
   getLevel,
   getPlacedDecorIds,
   getStage,
+  getTotalBadges,
+  getTrainerRank,
   getSession,
   isShortAllowed,
   getLifts,
@@ -48,13 +50,33 @@ import {
   createBattle,
   resolveTurn
 } from './battle/engine.js';
-import { createGroveCampMap, createIslandMap } from './world/maps.js';
+import { createGroveCampMap, createGrovePlazaMap, createIslandMap } from './world/maps.js';
 import { createOverworldEngine } from './world/engine.js';
 import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { renderBattleModal } from './ui/battle.js';
 import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
 import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
+import { renderAccountModal } from './ui/account.js';
+import { renderRaidModal } from './ui/raid.js';
+import { renderEmotePickerModal, renderInspectTrainerModal } from './ui/plaza.js';
+import {
+  PLAZA_EMOTES,
+  buildTitanPracticeTeam,
+  ensureLocalBossForWeek,
+  getPlazaTitleMeta,
+  getWeeklyTitan
+} from './data/raids.js';
+import { getSupabaseClient, isOnlineNow } from './net/supabase.js';
+import { createAuthService } from './net/auth.js';
+import {
+  compareSaves,
+  fetchCloudSave,
+  fetchWeeklyBoss,
+  submitPendingRaidStrikes,
+  uploadCloudSave
+} from './net/sync.js';
+import { createPlazaSession } from './net/plaza.js';
 import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
 import {
   createBuilderDraft,
@@ -105,6 +127,15 @@ let partySelectedUid = null;
 let partySwapMoveId = null;
 let shopTab = 'decor';
 let levelUpPrompts = [];
+const auth = createAuthService();
+let currentUser = null;
+let authError = '';
+let authBusy = false;
+let cloudSyncState = null;
+let plazaSession = null;
+let plazaMode = 'preview';
+let plazaOnlineCount = 1;
+let inspectingPeerId = null;
 
 const db = () => store.getDb();
 const region = () => getActiveRegion(db());
@@ -183,6 +214,8 @@ function dialog(title, content) {
 function choose() {
   overworld?.destroy();
   overworld = null;
+  plazaSession?.destroy();
+  plazaSession = null;
   dialogue.close(true);
   show(
     '<main class="landing">'
@@ -299,6 +332,139 @@ function showPlayHub() {
   dialog('Rest-Day Play', renderPlayHubModal(db()));
 }
 
+function showAccount() {
+  dialog('Guild Account', renderAccountModal({
+    db: db(),
+    configured: auth.configured(),
+    online: isOnlineNow(),
+    user: currentUser,
+    syncState: cloudSyncState,
+    authError,
+    busy: authBusy
+  }));
+}
+
+function showRaidShrine() {
+  const titan = getWeeklyTitan();
+  dialog(`${titan.name}`, renderRaidModal(db(), {
+    mode: currentUser && auth.configured() ? 'live' : plazaMode,
+    online: isOnlineNow()
+  }));
+}
+
+function showInspectPeer(peer) {
+  if (!peer) return;
+  inspectingPeerId = peer.id;
+  const check = plazaSession ? plazaSession.canCheer(peer.id) : { ok: true, remainingMs: 0 };
+  const sec = Math.ceil((check.remainingMs || 0) / 1000);
+  dialog(`${peer.trainerName}`, renderInspectTrainerModal(peer, { cheerCooldownSec: sec }));
+}
+
+function syncPlazaHudOnly() {
+  const badge = $('#plaza-status-pill');
+  if (badge) {
+    badge.textContent = (plazaMode === 'live' ? 'Live Plaza' : 'Preview Mode') + ' · ' + plazaOnlineCount + ' Trainers';
+    badge.classList.toggle('match', plazaMode === 'live');
+  }
+  const bossPill = $('#plaza-boss-hp');
+  if (bossPill) {
+    const titan = getWeeklyTitan();
+    const boss = ensureLocalBossForWeek(db().raidState?.localBoss, titan.weekKey);
+    const pct = Math.round(Math.max(0, Math.min(1, boss.currentHp / Math.max(1, boss.maxHp))) * 100);
+    bossPill.style.width = `${pct}%`;
+  }
+}
+
+async function flushOfflineRaidStrikes({ quiet = false } = {}) {
+  const pending = store.getPendingRaidStrikes();
+  if (!pending.length || !currentUser || !isOnlineNow()) return;
+  const sb = getSupabaseClient();
+  if (!sb) return;
+  const res = await submitPendingRaidStrikes(pending, db().trainerName, sb);
+  if (res.confirmed.length) {
+    store.markRaidStrikesSubmitted(res.confirmed);
+    if (res.latestBoss) {
+      store.syncLocalBossState(res.latestBoss);
+    }
+    syncPlazaHudOnly();
+    if (!quiet) notice(`Synced ${res.confirmed.length} Guild Raid ${res.confirmed.length === 1 ? 'Strike' : 'Strikes'}!`);
+  }
+}
+
+async function refreshCloudWorldBoss() {
+  const sb = getSupabaseClient();
+  if (!sb || !currentUser || !isOnlineNow()) return;
+  const res = await fetchWeeklyBoss(new Date(), sb);
+  if (res.ok && res.boss) {
+    store.syncLocalBossState(res.boss);
+    syncPlazaHudOnly();
+    if (pop.open && $('#dt')?.textContent === getWeeklyTitan().name) {
+      showRaidShrine();
+    }
+  }
+}
+
+async function runCloudSync() {
+  const sb = getSupabaseClient();
+  if (!sb || !currentUser) return showAccount();
+  if (!isOnlineNow()) {
+    notice('Offline — progress stays safely saved on this device.');
+    return showAccount();
+  }
+  authBusy = true;
+  showAccount();
+  await flushOfflineRaidStrikes({ quiet: true });
+  const fetched = await fetchCloudSave(currentUser.id, sb);
+  authBusy = false;
+  if (!fetched.ok) {
+    authError = fetched.error || 'Unable to reach cloud save.';
+    return showAccount();
+  }
+  const cmp = compareSaves(db(), fetched.row);
+  if (cmp.status === 'in-sync') {
+    cloudSyncState = null;
+    notice('Already in sync with Guild Cloud!');
+    await refreshCloudWorldBoss();
+    return showAccount();
+  }
+  if (cmp.status === 'upload-local') {
+    const up = await uploadCloudSave(currentUser.id, db(), sb);
+    cloudSyncState = null;
+    if (up.ok) {
+      notice('Cloud save & Trainer Card synced!');
+      await refreshCloudWorldBoss();
+    } else {
+      authError = up.error || 'Upload failed.';
+    }
+    return showAccount();
+  }
+  if (cmp.status === 'invalid-cloud') {
+    cloudSyncState = null;
+    authError = 'Cloud save failed validation. Local save was kept safe.';
+    return showAccount();
+  }
+  cloudSyncState = cmp;
+  showAccount();
+}
+
+function buildSelfPlazaProfile() {
+  const s = db();
+  const lead = getLeadLiftling(s);
+  const rank = getTrainerRank(s);
+  return {
+    id: currentUser?.id || `local-${(s.trainerName || 'trainer').toLowerCase().replace(/[^a-z0-9]/g, '') || 'self'}`,
+    trainerName: s.trainerName || 'Trainer',
+    trainerRank: rank.name,
+    plazaTitle: getPlazaTitleMeta(s.plazaTitle).label,
+    leadSpeciesId: lead?.speciesId || 'mossby',
+    leadStage: stage(),
+    leadVariant: lead?.variant || 'default',
+    badgeCount: getTotalBadges(s),
+    totalVisits: count(),
+    palette: 'peer0'
+  };
+}
+
 function renderBattleDialog() {
   if (!battleState) return;
   dialog(battleState.title || 'Battle', renderBattleModal(battleState, db(), {
@@ -352,9 +518,24 @@ function handleWorldInteract(interactable) {
       showFerryMenu();
       break;
     case 'return-camp':
-      store.setActiveMap('grove-camp', { x: 7, y: 7, dir: 'up' });
+      store.setActiveMap('grove-camp', { x: 7, y: s.activeMap === 'grove-plaza' ? 1 : 7, dir: s.activeMap === 'grove-plaza' ? 'down' : 'up' });
       notice('Returned to Grove Camp!');
       camp();
+      break;
+    case 'plaza':
+      store.setActiveMap('grove-plaza', { x: 7, y: 8, dir: 'up' });
+      notice('Entered Grove Plaza!');
+      camp();
+      break;
+    case 'raid':
+      showRaidShrine();
+      break;
+    case 'account':
+      authError = '';
+      showAccount();
+      break;
+    case 'emotes':
+      dialog('Plaza Emotes', renderEmotePickerModal());
       break;
     case 'rival':
       playStoryBeat('rival', info.w, {
@@ -401,6 +582,8 @@ function updateInteractBtnLabel() {
 function camp() {
   overworld?.destroy();
   overworld = null;
+  plazaSession?.destroy();
+  plazaSession = null;
 
   const s = db();
   const r = region();
@@ -415,9 +598,21 @@ function camp() {
   const leadName = lead ? getLiftlingDisplayName(lead) : petName();
   const leadSprite = lead ? getSpeciesSpriteSrc(lead.speciesId) : `./${stage()}${i}.png`;
   const isIsland = s.activeMap === 'island';
+  const isPlaza = s.activeMap === 'grove-plaza';
   const placedDecor = getPlacedDecorIds(s);
-  const mapObj = isIsland ? createIslandMap(r, w) : createGroveCampMap(placedDecor);
-  const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : 'Grove Camp';
+  const weeklyTitan = getWeeklyTitan();
+  const localBoss = ensureLocalBossForWeek(s.raidState?.localBoss, weeklyTitan.weekKey);
+  const bossPct = Math.round(Math.max(0, Math.min(1, localBoss.currentHp / Math.max(1, localBoss.maxHp))) * 100);
+  const mapObj = isPlaza
+    ? createGrovePlazaMap(weeklyTitan)
+    : isIsland
+      ? createIslandMap(r, w)
+      : createGroveCampMap(placedDecor);
+  const mapLabel = isPlaza
+    ? 'Grove Plaza'
+    : isIsland
+      ? `W${w + 1} · ${badge?.island || r.regionName}`
+      : 'Grove Camp';
 
   show(
     '<main class="camp rpg-camp' + (showTouchPad ? ' pad-open' : '') + '">'
@@ -436,15 +631,30 @@ function camp() {
     + '<div class="world-top">'
     + '<span class="world-loc bit">' + esc(mapLabel) + '</span>'
     + '<div class="world-top-btns">'
-    + button(isIsland ? 'sail:grove-camp' : 'sail:island', isIsland ? '⇄ Camp' : '⇄ Island', 'btn sm')
+    + (isPlaza
+      ? button('sail:grove-camp', '⇄ Camp', 'btn sm')
+      : button('sail:grove-plaza', '★ Plaza', 'btn sm gold') + button(isIsland ? 'sail:grove-camp' : 'sail:island', isIsland ? '⇄ Camp' : '⇄ Island', 'btn sm'))
     + button('tpad', showTouchPad ? 'Hide pad' : 'D-pad', 'btn sm ' + (showTouchPad ? 'gold' : ''))
     + '</div></div>'
+    + (isPlaza
+      ? '<div class="plaza-hud-bar">'
+        + '<span id="plaza-status-pill" class="pill">' + (plazaMode === 'live' ? 'Live Plaza' : 'Preview Mode') + ' · ' + plazaOnlineCount + ' Trainers</span>'
+        + '<button type="button" class="raid-mini-btn" data-act="raid">'
+        + '<span>' + esc(weeklyTitan.name) + '</span>'
+        + '<span class="raid-mini-track"><i id="plaza-boss-hp" style="width:' + bossPct + '%"></i></span>'
+        + '</button>'
+        + '</div>'
+      : '')
     + '<div class="world-frame">'
     + '<canvas id="world-canvas" width="256" height="160" aria-label="' + esc(mapObj.name) + ' overworld map. Tap a tile or landmark to walk, or use WASD and Arrow keys."></canvas>'
     + '</div>'
-    + '<div class="world-hint">Tap map or landmark to walk · WASD / Arrows + Space'
-    + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit Ferry, Hall, Table, or Koa')
-    + '</div>'
+    + (isPlaza
+      ? '<div class="plaza-emote-bar" aria-label="Quick emotes">'
+        + PLAZA_EMOTES.map(em => '<button type="button" class="emote-pill" data-act="emote:' + esc(em.id) + '" aria-label="' + esc(em.label) + '">' + em.symbol + ' ' + esc(em.label) + '</button>').join('')
+        + '</div>'
+      : '<div class="world-hint">Tap map or landmark to walk · WASD / Arrows + Space'
+        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit Plaza Gate, Ferry, Hall, or Koa')
+        + '</div>')
     + (showTouchPad
       ? '<div class="dpad-bar" aria-label="Touch movement controls">'
         + '<div class="dpad">'
@@ -475,7 +685,7 @@ function camp() {
     + '<nav class="quick-dock" aria-label="Quick actions">'
     + button('qtrain', icon('weight', 18, '#a66212') + '<span>Train</span>', 'btn gold')
     + button('party', icon('paw', 18, '#2b7547') + '<span>Party</span>', 'btn')
-    + button('playhub', icon('heart', 18, '#c94338') + '<span>Play</span>', 'btn')
+    + button(isPlaza ? 'raid' : 'sail:grove-plaza', icon('heart', 18, '#c94338') + '<span>' + (isPlaza ? 'Titan' : 'Plaza') + '</span>', 'btn')
     + button('regions', icon('map', 18, '#216456') + '<span>Regions</span>', 'btn')
     + button('frontier', icon('compass', 18, '#1f648a') + '<span>Frontier</span>', 'btn')
     + button('card', icon('book', 18, '#6c52bd') + '<span>Card</span>', 'btn')
@@ -485,6 +695,33 @@ function camp() {
   const canvas = $('#world-canvas');
   if (canvas) {
     currentNearby = null;
+    if (isPlaza) {
+      const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
+      plazaSession = createPlazaSession({
+        client: currentUser ? getSupabaseClient() : null,
+        map: mapObj,
+        selfProfile: buildSelfPlazaProfile(),
+        initialPos: startPos,
+        onChange: info => {
+          plazaMode = info.mode;
+          plazaOnlineCount = info.onlineCount;
+          syncPlazaHudOnly();
+        },
+        onCheer: info => {
+          chime([660, 880, 1040]);
+          notice(`♥ ${info.fromName} sent you a Cheer!`);
+        },
+        onEmote: (peer, em) => {
+          const emMeta = PLAZA_EMOTES.find(x => x.id === em);
+          if (emMeta) notice(`${peer.trainerName} ${emMeta.toast}`);
+        }
+      });
+      plazaMode = plazaSession.getMode();
+      plazaOnlineCount = plazaSession.getPeers().length + 1;
+      syncPlazaHudOnly();
+      refreshCloudWorldBoss();
+    }
+
     overworld = createOverworldEngine({
       canvas,
       map: mapObj,
@@ -494,8 +731,12 @@ function camp() {
       leadSpeciesId: lead?.speciesId || null,
       clearedCount: clears(),
       isBlocked: () => pop.open || dialogue.isOpen(),
+      getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
+      getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
+      onPeerClick: peer => showInspectPeer(peer),
       onMove: (x, y, dir, moved) => {
         store.setOverworldPos(mapObj.id, x, y, dir, moved);
+        if (moved && isPlaza && plazaSession) plazaSession.broadcastMove(x, y, dir);
       },
       onInteract: handleWorldInteract,
       onNearbyChange: near => {
@@ -507,7 +748,7 @@ function camp() {
   }
 
   // Trigger first arrival at Grove Camp welcome beat once
-  if (!pop.open && !dialogue.isOpen() && !hasStoryBeat(db(), storyBeatKey(r.id, 'welcome'))) {
+  if (!isPlaza && !pop.open && !dialogue.isOpen() && !hasStoryBeat(db(), storyBeatKey(r.id, 'welcome'))) {
     playStoryBeat('welcome', 0);
   }
 }
@@ -747,6 +988,14 @@ function completeWorkout(id) {
       ).join('')}</div>`
     : '';
   const movePromptHtml = renderLevelUpMovePrompts(db(), levelUpPrompts);
+  const strike = result.raidStrike;
+  const raidStrikeHtml = strike?.applied
+    ? `<div class="card raid-banner"><h3>⚔ Raid Strike Landed! -${strike.damage} HP</h3>
+        <p>${esc(strike.titan?.name || 'Weekly Titan')} took your equal <strong>${strike.damage}</strong> Guild Strike${strike.defeated ? ' — Titan defeated & reset for the Guild!' : ''}${currentUser && isOnlineNow() ? ' Syncing with Guild Cloud…' : ' (queued safely for next online sync).'}</p>
+        ${button('raid', 'View Raid Shrine', 'btn sm')}</div>`
+    : '';
+  // Submit queued Raid Strike asynchronously if signed in and online
+  flushOfflineRaidStrikes({ quiet: true });
 
   if (result.kind === 'frontier') {
     const nSets = totalSets(result.record);
@@ -757,7 +1006,7 @@ function completeWorkout(id) {
       + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
       + '<div class="card ok-card"><h3>' + esc(result.frontier.stamp) + ' stamped!</h3>'
       + '<p>' + esc(result.frontier.title) + ' expedition complete. Your active Region week stayed untouched.</p></div>'
-      + autoMoveHtml + movePromptHtml
+      + raidStrikeHtml + autoMoveHtml + movePromptHtml
       + button('home', 'Back to camp', 'btn wide gold')
     );
     return;
@@ -791,7 +1040,7 @@ function completeWorkout(id) {
         + '<div><h3>' + esc(badge?.name || badge?.island || 'Badge earned!') + '</h3>'
         + '<p>' + (result.badgeAward.upgraded ? 'Upgraded to ' + esc(badgeRec.tier.toUpperCase()) + ' tier!' : esc(badgeRec.tier.toUpperCase()) + ' Badge added to your Trainer Card!') + '</p></div></div>'
       : '')
-    + autoMoveHtml + movePromptHtml
+    + raidStrikeHtml + autoMoveHtml + movePromptHtml
     + '<p>Enjoy the rest day. Your partner will be here when you get back.</p>'
     + (pendingBeat ? button('storybeat', 'Watch story scene', 'btn gold wide') : '')
     + button('home', 'Back to camp', pendingBeat ? 'btn wide' : 'btn wide gold')
@@ -1193,11 +1442,134 @@ function perform(a) {
       break;
     }
     case 'sail': {
-      const dest = id === 'island' ? 'island' : 'grove-camp';
-      store.setActiveMap(dest, dest === 'island' ? { x: 7, y: 7, dir: 'up' } : { x: 7, y: 7, dir: 'up' });
+      const dest = id === 'island' ? 'island' : id === 'grove-plaza' ? 'grove-plaza' : 'grove-camp';
+      const pos = dest === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' };
+      store.setActiveMap(dest, pos);
       pop.close();
       camp();
-      notice(dest === 'island' ? `Sailed to ${region().badges?.[db().week]?.island || region().regionName}!` : 'Returned to Grove Camp!');
+      notice(dest === 'grove-plaza'
+        ? 'Welcome to Grove Plaza!'
+        : dest === 'island'
+          ? `Sailed to ${region().badges?.[db().week]?.island || region().regionName}!`
+          : 'Returned to Grove Camp!');
+      break;
+    }
+    case 'raid': showRaidShrine(); break;
+    case 'raidspar': {
+      const titan = getWeeklyTitan();
+      const playerTeam = buildPartyBattleTeam(db(), level());
+      if (!playerTeam.length) { notice('Adopt a starter Liftling first!'); break; }
+      battleState = createBattle({ ...buildTitanPracticeTeam(titan, level()), playerTeam });
+      battleSubMenu = 'root';
+      battleRewards = null;
+      chime([440, 587, 740]);
+      renderBattleDialog();
+      break;
+    }
+    case 'settitle': {
+      if (store.setPlazaTitle(id)) {
+        chime([660, 880]);
+        notice(`Equipped title: ${getPlazaTitleMeta(id).label}`);
+      }
+      showRaidShrine();
+      break;
+    }
+    case 'emote': {
+      const emMeta = PLAZA_EMOTES.find(x => x.id === id) || PLAZA_EMOTES[0];
+      store.awardSticker('plaza-friend');
+      store.unlockTitle('plaza-friend');
+      if (plazaSession) plazaSession.sendEmote(emMeta.id);
+      if (pop.open && $('#dt')?.textContent === 'Plaza Emotes') pop.close();
+      chime([580, 720]);
+      notice(`${emMeta.symbol} You sent ${emMeta.label}!`);
+      break;
+    }
+    case 'cheerpeer': {
+      const peer = plazaSession?.getPeer(id) || { id, trainerName: 'Trainer' };
+      if (plazaSession) {
+        const res = plazaSession.sendCheer(id);
+        if (!res.ok) {
+          notice(`Wait ${Math.ceil(res.remainingMs / 1000)}s before cheering again.`);
+          showInspectPeer(peer);
+          break;
+        }
+      }
+      store.awardSticker('plaza-friend');
+      store.unlockTitle('plaza-friend');
+      chime([660, 880, 1046]);
+      notice(`♥ Sent a warm Cheer to ${peer.trainerName}!`);
+      showInspectPeer(plazaSession?.getPeer(id) || peer);
+      break;
+    }
+    case 'account': authError = ''; showAccount(); break;
+    case 'authsignin': {
+      const email = $('#guild-email')?.value || '';
+      const password = $('#guild-password')?.value || '';
+      authBusy = true;
+      authError = '';
+      showAccount();
+      auth.signIn(email, password).then(res => {
+        authBusy = false;
+        if (!res.ok) { authError = res.error; return showAccount(); }
+        currentUser = res.user;
+        notice(`Welcome back, ${currentUser.email}!`);
+        runCloudSync();
+      });
+      break;
+    }
+    case 'authsignup': {
+      const email = $('#guild-email')?.value || '';
+      const password = $('#guild-password')?.value || '';
+      authBusy = true;
+      authError = '';
+      showAccount();
+      auth.signUp(email, password).then(res => {
+        authBusy = false;
+        if (!res.ok) { authError = res.error; return showAccount(); }
+        if (res.needsEmailConfirm) {
+          notice('Check your email to confirm your Guild Account!');
+          return showAccount();
+        }
+        currentUser = res.user;
+        notice('Guild Account created!');
+        runCloudSync();
+      });
+      break;
+    }
+    case 'authsignout': {
+      auth.signOut().then(() => {
+        currentUser = null;
+        cloudSyncState = null;
+        authError = '';
+        notice('Signed out — local save kept safely.');
+        showAccount();
+        camp();
+      });
+      break;
+    }
+    case 'syncnow': runCloudSync(); break;
+    case 'synccancel': cloudSyncState = null; showAccount(); break;
+    case 'syncpush': {
+      if (!currentUser) break;
+      authBusy = true;
+      showAccount();
+      uploadCloudSave(currentUser.id, db(), getSupabaseClient()).then(res => {
+        authBusy = false;
+        cloudSyncState = null;
+        if (res.ok) notice('Uploaded local save to Guild Cloud!');
+        else authError = res.error || 'Upload failed.';
+        showAccount();
+      });
+      break;
+    }
+    case 'syncpull': {
+      if (!cloudSyncState?.cloudSave) break;
+      store.replaceDb(cloudSyncState.cloudSave);
+      cloudSyncState = null;
+      cur = null;
+      notice('Downloaded Guild Cloud save!');
+      render();
+      showAccount();
       break;
     }
     case 'card': tcPolishKey = null; showTrainerCard({ preserveTab: false }); break;
@@ -1596,6 +1968,24 @@ window.addEventListener('pageshow', () => {
   overworld?.resume?.();
   syncPwaUi();
 });
+
+window.addEventListener('online', () => {
+  flushOfflineRaidStrikes({ quiet: false });
+  if (db().activeMap === 'grove-plaza') refreshCloudWorldBoss();
+});
+
+if (auth.configured()) {
+  auth.getSession().then(res => {
+    if (res.user) {
+      currentUser = res.user;
+      flushOfflineRaidStrikes({ quiet: true });
+      if (db().activeMap === 'grove-plaza') camp();
+    }
+  });
+  auth.onAuthChange((_evt, _sess, user) => {
+    currentUser = user || null;
+  });
+}
 
 render();
 pwa.init();
