@@ -21,6 +21,11 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Phase 6D.1. Existing profiles and clients may omit both fields.
+alter table public.profiles
+  add column if not exists appearance jsonb,
+  add column if not exists partner_accessory text;
+
 alter table public.profiles enable row level security;
 
 drop policy if exists "Authenticated users can read Plaza profiles" on public.profiles;

@@ -245,7 +245,7 @@ test('Trainer Card pairs the partner with its portrait and exposes inline rename
   assert.match(html, /tc-partner[\s\S]*alt="Spark"[\s\S]*Edit partner nickname[\s\S]*Spark[\s\S]*Lv\. 1/);
   assert.doesNotMatch(html, /Spark · Lv\./);
   assert.doesNotMatch(html, /Rival: Koa/);
-  assert.match(html, /Style &amp; Rival/);
+  assert.match(html, /Appearance &amp; Rival/);
   assert.doesNotMatch(html, /Rival · Koa/);
   assert.equal((html.split('class="trainer-actions"')[1].split('</div>')[0].match(/data-act=/g) || []).length, 8);
   assert.match(renderTrainerCardModal(store.getDb(), { editing: 'trainer' }), /data-card-rename="trainer"/);

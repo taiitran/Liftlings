@@ -1,0 +1,6 @@
+Gen 4 / Gen 5 Style & Animation References (Design Original Liftlings Only)
+- HeartGold / SoulSilver: https://www.spriters-resource.com/ds_dsi/pokemonheartgoldsoulsilver/
+- Black / White: https://www.spriters-resource.com/ds_dsi/pokemonblackwhite/asset/34110/
+
+Attach before_01_current_overworld_and_sprites.png and before_02_current_battle_sprites.png
+so Codex can see the current mixed art styles (blocky sprites vs chibi art) it is replacing.

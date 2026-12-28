@@ -1,3 +1,4 @@
+import { LIFTLINGS, STARTER_LINES } from './sprites.js';
 // Original Region 1 Creature Roster, Typing, Movesets, Items, Manuals, Decor & Stickers
 // Aligned with docs/CREATURES.md (100% original IP, zero workout XP from battles).
 
@@ -444,7 +445,7 @@ export const SPECIES = {
     id: 'mossby', name: 'Mossby', types: ['Leaf'], isStarter: true, petIdx: 0, stage: 0,
     abilityId: 'chlorophyll-pulse', evolvesTo: 'mossbell', evolveLevel: 5,
     baseStats: { hp: 52, atk: 48, def: 50, spa: 48, spdDef: 52, spe: 46 },
-    sprite: './00.png',
+    sprite: LIFTLINGS.mossby.portrait.src,
     learnset: [
       { level: 1, moveId: 'clover-tap' },
       { level: 1, moveId: 'canopy-tuck' },
@@ -459,7 +460,7 @@ export const SPECIES = {
     id: 'mossbell', name: 'Mossbell', types: ['Leaf'], isStarter: true, petIdx: 0, stage: 1,
     abilityId: 'chlorophyll-pulse', evolvesTo: 'grovecrest', evolveLevel: 11,
     baseStats: { hp: 64, atk: 58, def: 62, spa: 60, spdDef: 64, spe: 54 },
-    sprite: './10.png',
+    sprite: LIFTLINGS.mossbell.portrait.src,
     learnset: [
       { level: 1, moveId: 'clover-tap' },
       { level: 1, moveId: 'canopy-tuck' },
@@ -474,7 +475,7 @@ export const SPECIES = {
     id: 'grovecrest', name: 'Grovecrest', types: ['Leaf'], isStarter: true, petIdx: 0, stage: 2,
     abilityId: 'chlorophyll-pulse', evolvesTo: null, evolveLevel: null,
     baseStats: { hp: 78, atk: 70, def: 74, spa: 74, spdDef: 76, spe: 64 },
-    sprite: './20.png',
+    sprite: LIFTLINGS.grovecrest.portrait.src,
     learnset: [
       { level: 1, moveId: 'clover-tap' },
       { level: 1, moveId: 'canopy-tuck' },
@@ -491,7 +492,7 @@ export const SPECIES = {
     id: 'cinder', name: 'Cinder', types: ['Fire'], isStarter: true, petIdx: 1, stage: 0,
     abilityId: 'hearth-spark', evolvesTo: 'flintuff', evolveLevel: 5,
     baseStats: { hp: 48, atk: 54, def: 44, spa: 56, spdDef: 44, spe: 54 },
-    sprite: './01.png',
+    sprite: LIFTLINGS.cinder.portrait.src,
     learnset: [
       { level: 1, moveId: 'ember-hop' },
       { level: 1, moveId: 'warm-huddle' },
@@ -506,7 +507,7 @@ export const SPECIES = {
     id: 'flintuff', name: 'Flintuff', types: ['Fire'], isStarter: true, petIdx: 1, stage: 1,
     abilityId: 'hearth-spark', evolvesTo: 'solram', evolveLevel: 11,
     baseStats: { hp: 60, atk: 66, def: 56, spa: 68, spdDef: 55, spe: 64 },
-    sprite: './11.png',
+    sprite: LIFTLINGS.flintuff.portrait.src,
     learnset: [
       { level: 1, moveId: 'ember-hop' },
       { level: 1, moveId: 'warm-huddle' },
@@ -521,7 +522,7 @@ export const SPECIES = {
     id: 'solram', name: 'Solram', types: ['Fire'], isStarter: true, petIdx: 1, stage: 2,
     abilityId: 'hearth-spark', evolvesTo: null, evolveLevel: null,
     baseStats: { hp: 72, atk: 78, def: 66, spa: 82, spdDef: 66, spe: 76 },
-    sprite: './21.png',
+    sprite: LIFTLINGS.solram.portrait.src,
     learnset: [
       { level: 1, moveId: 'ember-hop' },
       { level: 1, moveId: 'warm-huddle' },
@@ -538,7 +539,7 @@ export const SPECIES = {
     id: 'ripplet', name: 'Ripplet', types: ['Water'], isStarter: true, petIdx: 2, stage: 0,
     abilityId: 'tide-bounce', evolvesTo: 'tideroll', evolveLevel: 5,
     baseStats: { hp: 50, atk: 46, def: 48, spa: 54, spdDef: 52, spe: 50 },
-    sprite: './02.png',
+    sprite: LIFTLINGS.ripplet.portrait.src,
     learnset: [
       { level: 1, moveId: 'splash-pop' },
       { level: 1, moveId: 'ripple-guard' },
@@ -553,7 +554,7 @@ export const SPECIES = {
     id: 'tideroll', name: 'Tideroll', types: ['Water'], isStarter: true, petIdx: 2, stage: 1,
     abilityId: 'tide-bounce', evolvesTo: 'oceara', evolveLevel: 11,
     baseStats: { hp: 62, atk: 56, def: 60, spa: 66, spdDef: 64, spe: 60 },
-    sprite: './12.png',
+    sprite: LIFTLINGS.tideroll.portrait.src,
     learnset: [
       { level: 1, moveId: 'splash-pop' },
       { level: 1, moveId: 'ripple-guard' },
@@ -568,7 +569,7 @@ export const SPECIES = {
     id: 'oceara', name: 'Oceara', types: ['Water'], isStarter: true, petIdx: 2, stage: 2,
     abilityId: 'tide-bounce', evolvesTo: null, evolveLevel: null,
     baseStats: { hp: 76, atk: 66, def: 72, spa: 80, spdDef: 78, spe: 70 },
-    sprite: './22.png',
+    sprite: LIFTLINGS.oceara.portrait.src,
     learnset: [
       { level: 1, moveId: 'splash-pop' },
       { level: 1, moveId: 'ripple-guard' },
@@ -585,7 +586,7 @@ export const SPECIES = {
     id: 'dewkit', name: 'Dewkit', types: ['Water'], isStarter: false, stage: 0,
     abilityId: 'dew-veil', evolvesTo: 'dewmellow', evolveLevel: 5, habitatWeek: 0,
     baseStats: { hp: 48, atk: 40, def: 46, spa: 50, spdDef: 52, spe: 48 },
-    sprite: './wild/dewkit.png',
+    sprite: LIFTLINGS.dewkit.portrait.src,
     learnset: [
       { level: 1, moveId: 'splash-pop' },
       { level: 1, moveId: 'ripple-guard' },
@@ -598,7 +599,7 @@ export const SPECIES = {
     id: 'dewmellow', name: 'Dewmellow', types: ['Water'], isStarter: false, stage: 1,
     abilityId: 'dew-veil', evolvesTo: null, evolveLevel: null, habitatWeek: 0,
     baseStats: { hp: 66, atk: 54, def: 62, spa: 66, spdDef: 72, spe: 60 },
-    sprite: './wild/dewmellow.png',
+    sprite: LIFTLINGS.dewmellow.portrait.src,
     learnset: [
       { level: 1, moveId: 'splash-pop' },
       { level: 1, moveId: 'ripple-guard' },
@@ -613,7 +614,7 @@ export const SPECIES = {
     id: 'thornip', name: 'Thornip', types: ['Leaf'], isStarter: false, stage: 0,
     abilityId: 'briar-guard', evolvesTo: 'bramblet', evolveLevel: 5, habitatWeek: 1,
     baseStats: { hp: 50, atk: 52, def: 54, spa: 38, spdDef: 44, spe: 42 },
-    sprite: './wild/thornip.png',
+    sprite: LIFTLINGS.thornip.portrait.src,
     learnset: [
       { level: 1, moveId: 'clover-tap' },
       { level: 1, moveId: 'canopy-tuck' },
@@ -626,7 +627,7 @@ export const SPECIES = {
     id: 'bramblet', name: 'Bramblet', types: ['Leaf'], isStarter: false, stage: 1,
     abilityId: 'briar-guard', evolvesTo: null, evolveLevel: null, habitatWeek: 1,
     baseStats: { hp: 68, atk: 68, def: 72, spa: 52, spdDef: 60, spe: 52 },
-    sprite: './wild/bramblet.png',
+    sprite: LIFTLINGS.bramblet.portrait.src,
     learnset: [
       { level: 1, moveId: 'clover-tap' },
       { level: 1, moveId: 'canopy-tuck' },
@@ -641,7 +642,7 @@ export const SPECIES = {
     id: 'baskit', name: 'Baskit', types: ['Fire'], isStarter: false, stage: 0,
     abilityId: 'sun-bask', evolvesTo: 'sunscutt', evolveLevel: 5, habitatWeek: 2,
     baseStats: { hp: 44, atk: 46, def: 40, spa: 56, spdDef: 44, spe: 54 },
-    sprite: './wild/baskit.png',
+    sprite: LIFTLINGS.baskit.portrait.src,
     learnset: [
       { level: 1, moveId: 'ember-hop' },
       { level: 1, moveId: 'warm-huddle' },
@@ -654,7 +655,7 @@ export const SPECIES = {
     id: 'sunscutt', name: 'Sunscutt', types: ['Fire'], isStarter: false, stage: 1,
     abilityId: 'sun-bask', evolvesTo: null, evolveLevel: null, habitatWeek: 2,
     baseStats: { hp: 60, atk: 62, def: 54, spa: 76, spdDef: 58, spe: 68 },
-    sprite: './wild/sunscutt.png',
+    sprite: LIFTLINGS.sunscutt.portrait.src,
     learnset: [
       { level: 1, moveId: 'ember-hop' },
       { level: 1, moveId: 'warm-huddle' },
@@ -669,7 +670,7 @@ export const SPECIES = {
     id: 'plumbit', name: 'Plumbit', types: ['Stone'], isStarter: false, stage: 0,
     abilityId: 'pebble-shell', evolvesTo: 'pebblord', evolveLevel: 5, habitatWeek: 3,
     baseStats: { hp: 54, atk: 54, def: 60, spa: 36, spdDef: 48, spe: 32 },
-    sprite: './wild/plumbit.png',
+    sprite: LIFTLINGS.plumbit.portrait.src,
     learnset: [
       { level: 1, moveId: 'pebble-shot' },
       { level: 1, moveId: 'cairn-brace' },
@@ -682,7 +683,7 @@ export const SPECIES = {
     id: 'pebblord', name: 'Pebblord', types: ['Stone'], isStarter: false, stage: 1,
     abilityId: 'pebble-shell', evolvesTo: null, evolveLevel: null, habitatWeek: 3,
     baseStats: { hp: 72, atk: 72, def: 80, spa: 50, spdDef: 64, spe: 42 },
-    sprite: './wild/pebblord.png',
+    sprite: LIFTLINGS.pebblord.portrait.src,
     learnset: [
       { level: 1, moveId: 'pebble-shot' },
       { level: 1, moveId: 'cairn-brace' },
@@ -697,7 +698,7 @@ export const SPECIES = {
     id: 'breezow', name: 'Breezow', types: ['Gale'], isStarter: false, stage: 0,
     abilityId: 'tailwind-glide', evolvesTo: 'galewing', evolveLevel: 5, habitatWeek: 4,
     baseStats: { hp: 46, atk: 46, def: 42, spa: 52, spdDef: 46, spe: 60 },
-    sprite: './wild/breezow.png',
+    sprite: LIFTLINGS.breezow.portrait.src,
     learnset: [
       { level: 1, moveId: 'breeze-nip' },
       { level: 1, moveId: 'tailwind' },
@@ -710,7 +711,7 @@ export const SPECIES = {
     id: 'galewing', name: 'Galewing', types: ['Gale'], isStarter: false, stage: 1,
     abilityId: 'tailwind-glide', evolvesTo: null, evolveLevel: null, habitatWeek: 4,
     baseStats: { hp: 62, atk: 62, def: 56, spa: 68, spdDef: 62, spe: 80 },
-    sprite: './wild/galewing.png',
+    sprite: LIFTLINGS.galewing.portrait.src,
     learnset: [
       { level: 1, moveId: 'breeze-nip' },
       { level: 1, moveId: 'tailwind' },
@@ -725,7 +726,7 @@ export const SPECIES = {
     id: 'lumashell', name: 'Lumashell', types: ['Glow'], isStarter: false, stage: 0,
     abilityId: 'lantern-glow', evolvesTo: 'lumaspire', evolveLevel: 5, habitatWeek: 5,
     baseStats: { hp: 50, atk: 38, def: 52, spa: 56, spdDef: 58, spe: 42 },
-    sprite: './wild/lumashell.png',
+    sprite: LIFTLINGS.lumashell.portrait.src,
     learnset: [
       { level: 1, moveId: 'sparkle-wink' },
       { level: 1, moveId: 'lantern-hum' },
@@ -738,7 +739,7 @@ export const SPECIES = {
     id: 'lumaspire', name: 'Lumaspire', types: ['Glow'], isStarter: false, stage: 1,
     abilityId: 'lantern-glow', evolvesTo: null, evolveLevel: null, habitatWeek: 5,
     baseStats: { hp: 70, atk: 52, def: 70, spa: 74, spdDef: 78, spe: 54 },
-    sprite: './wild/lumaspire.png',
+    sprite: LIFTLINGS.lumaspire.portrait.src,
     learnset: [
       { level: 1, moveId: 'sparkle-wink' },
       { level: 1, moveId: 'lantern-hum' },
@@ -749,11 +750,7 @@ export const SPECIES = {
   }
 };
 
-export const STARTER_IDS = [
-  ['mossby', 'mossbell', 'grovecrest'],
-  ['cinder', 'flintuff', 'solram'],
-  ['ripplet', 'tideroll', 'oceara']
-];
+export const STARTER_IDS = STARTER_LINES;
 
 export const WILD_FAMILY_IDS = ['dewkit', 'thornip', 'baskit', 'plumbit', 'breezow', 'lumashell'];
 
@@ -863,7 +860,7 @@ export function isManualCompatible(speciesId, manualId) {
 export function getSpeciesSpriteSrc(speciesId, variant = 'default') {
   const sp = getSpecies(speciesId);
   void variant;
-  return sp.sprite || './00.png';
+  return sp.sprite || LIFTLINGS.mossby.portrait.src;
 }
 
 export function getLiftlingDisplayName(inst) {

@@ -1,8 +1,8 @@
+import { wardrobe } from '../state/wardrobe.js';
 import { GUILD_TITLES } from '../data/campaign.js';
-import { renderTrainerAvatar } from './campaign.js';
 import { getAllRegions } from '../data/plans/index.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
-import { STICKERS, getLiftlingDisplayName, getSpeciesSpriteSrc } from '../data/creatures.js';
+import { STICKERS, getLiftlingDisplayName } from '../data/creatures.js';
 import { getPlazaTitleMeta } from '../data/raids.js';
 import {
   getBadgeRecord,
@@ -14,7 +14,7 @@ import {
   getTotalBadges,
   getTrainerRank
 } from '../state/selectors.js';
-import { beast, button, esc, nameAt } from './kit.js';
+import { beast, button, esc, partnerImage, nameAt, renderTrainerAvatar } from './kit.js';
 
 const TIER_META = {
   bronze: { label: 'Bronze', border: '#a36535', bg: '#f7e6d4', glow: '#e0a06b', ink: '#572f13' },
@@ -79,11 +79,12 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
   const rank = getTrainerRank(db);
   const lead = getLeadLiftling(db);
   const leadImg = lead
-    ? `<img src="${esc(getSpeciesSpriteSrc(lead.speciesId))}" alt="${esc(getLiftlingDisplayName(lead))}" draggable="false">`
+    ? partnerImage(lead, getLiftlingDisplayName(lead))
     : beast(db.pet ?? 0, stage);
   const leadName = lead ? getLiftlingDisplayName(lead) : nameAt(db.pet ?? 0, stage);
   const earnedStickers = new Set(db.stickers || []);
   const totalBadges = getTotalBadges(db);
+  const { balance } = wardrobe(db);
   const stampCount = (db.frontierStamps || []).length;
   const cycles = getRegionCycleCount(db, activeRegion?.id);
   const regionBadges = activeRegion?.badges || [];
@@ -125,10 +126,11 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
         <div class="tc-stat"><b>${visits}</b><span>Visits</span></div>
         <div class="tc-stat"><b>${visits * 100}</b><span>XP</span></div>
         <div class="tc-stat"><b>${totalBadges}</b><span>Badges</span></div>
-        <div class="tc-stat"><b>${stampCount}</b><span>Stamps</span></div>
+        <div class="tc-stat"><b>${stampCount}</b><span>Frontier Stamps</span></div>
       </div>
     </section>
 
+    ${button('wardrobe', 'Wardrobe &amp; Gear · ' + balance + ' Guild Stamp' + (balance === 1 ? '' : 's'), 'btn wide sm tc-gear')}
     ${stampCount > 0 ? `
       <section class="card">
         <h3>Frontier Stamps (${stampCount})</h3>
@@ -217,7 +219,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
       ${button('shop', 'Camp Shop', 'btn')}
       ${button('playhub', 'Rest-Day Play', 'btn')}
       ${button('guide', 'Field Guide', 'btn')}
-      ${button('customize', 'Style &amp; Rival', 'btn')}
+      ${button('customize', 'Appearance &amp; Rival', 'btn')}
     </div>
     ${button('home', 'Back to camp', 'btn wide')}
   `;

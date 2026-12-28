@@ -1,5 +1,5 @@
 import { getTrainerRank } from '../state/selectors.js';
-import { button, esc, tool } from './kit.js';
+import { beast, button, esc, tool } from './kit.js';
 
 const TITLES = {
   signup: 'Create Guild Account', signin: 'Sign In', forgot: 'Reset Password',
@@ -94,7 +94,7 @@ export function renderWelcome(state, options) {
     <section class="panel guild-welcome-panel" aria-labelledby="guild-welcome-title">
       ${!home && state.view !== 'reset-password' ? `<div class="guild-welcome-back">${tool('guildback', 'Back', 'back')}</div>` : ''}
       <div class="guild-welcome-intro">
-        <div class="guild-starters" aria-hidden="true"><img src="./00.png" alt=""><img src="./01.png" alt=""><img src="./02.png" alt=""></div>
+        <div class="guild-starters" aria-hidden="true">${[0, 1, 2].map(i => beast(i)).join('')}</div>
         <h1 id="guild-welcome-title" tabindex="-1">Liftlings Guild</h1>
         ${home ? '<p>Welcome, Trainer! A Guild Account keeps your adventure in sync across devices.</p>' : ''}
       </div>

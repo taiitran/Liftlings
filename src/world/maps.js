@@ -1,6 +1,6 @@
 import { CAMP_DECOR } from '../data/creatures.js';
 
-export const TILE_SIZE = 16;
+export const TILE_SIZE = 48;
 export const MAP_COLS = 16;
 export const MAP_ROWS = 10;
 
@@ -22,64 +22,49 @@ export const SOLID_TILES = new Set([T.WATER, T.TREE, T.WALL]);
 
 export const MAP_PALETTES = {
   verdant: {
-    grass: '#68b458',
-    grassAlt: '#5ea84f',
-    grassHighlight: '#83d06d',
-    path: '#e4c98e',
+    crown: '#e7f366', particle: '#fffdcb',
+    grass: '#91cc60',
+    grassAlt: '#80bd55',
+    grassHighlight: '#b7e775',
+    path: '#f2d595',
     pathEdge: '#c8a666',
-    water: '#3689c7',
-    waterLight: '#60b8eb',
+    water: '#319dda',
+    waterLight: '#69dcf0',
     waterDeep: '#24669c',
-    treeLeaf: '#2b7a44',
-    treeLight: '#49a85a',
-    treeDark: '#1c4f31',
-    trunk: '#6e472b',
+    treeLeaf: '#13624b',
+    treeLight: '#62b53c',
+    treeDark: '#10283b',
     pier: '#a67449',
     pierDark: '#754d2b',
     stone: '#b8bec2',
     stoneDark: '#8b939b',
-    sand: '#eedb9e',
+    sand: '#ffe6ac',
     flowerA: '#ffdf5e',
-    flowerB: '#ff7fa0',
-    roof: '#c84b3e',
-    roofLight: '#ea6c56',
-    roofDark: '#8e2d25',
-    wall: '#f5ecd2',
-    wallShadow: '#d9caa2',
-    dojoRoof: '#256b60',
-    dojoRoofLight: '#3fa08f',
-    dojoRoofDark: '#15443e'
+    flowerB: '#ff7fa0'
   },
   cinder: {
-    grass: '#9b7b57',
-    grassAlt: '#8c6d4b',
-    grassHighlight: '#b3946e',
+    crown: '#ffcd45', particle: '#ffd869',
+    grass: '#cd8856',
+    grassAlt: '#bf7847',
+    grassHighlight: '#ecaa5b',
     path: '#d7bfa0',
     pathEdge: '#ad906c',
     water: '#d45a2d',
     waterLight: '#f59842',
     waterDeep: '#913318',
     treeLeaf: '#6d3f2e',
-    treeLight: '#a65e3b',
+    treeLight: '#da5430',
     treeDark: '#47261c',
-    trunk: '#3c2924',
     pier: '#8f694b',
     pierDark: '#5e422c',
     stone: '#8f8884',
     stoneDark: '#635c59',
     sand: '#e3c093',
     flowerA: '#ffaa44',
-    flowerB: '#ff5d38',
-    roof: '#7d2f24',
-    roofLight: '#b34834',
-    roofDark: '#4d1a14',
-    wall: '#eee2d1',
-    wallShadow: '#ccbaa1',
-    dojoRoof: '#4d3a36',
-    dojoRoofLight: '#75564d',
-    dojoRoofDark: '#2c201e'
+    flowerB: '#ff5d38'
   },
   gale: {
+    crown: '#acf8ca', particle: '#c2fffe',
     grass: '#59a68b',
     grassAlt: '#4f997f',
     grassHighlight: '#79c4a8',
@@ -91,24 +76,16 @@ export const MAP_PALETTES = {
     treeLeaf: '#266d78',
     treeLight: '#419ba3',
     treeDark: '#194752',
-    trunk: '#69503d',
     pier: '#a88966',
     pierDark: '#755b40',
     stone: '#c2ced6',
     stoneDark: '#92a1ad',
     sand: '#f2e8bf',
     flowerA: '#ffffff',
-    flowerB: '#7ad7ff',
-    roof: '#2d6ea3',
-    roofLight: '#4e9bd4',
-    roofDark: '#1c466b',
-    wall: '#f5f5ee',
-    wallShadow: '#d3d7d1',
-    dojoRoof: '#1f5682',
-    dojoRoofLight: '#3d86bd',
-    dojoRoofDark: '#123352'
+    flowerB: '#7ad7ff'
   },
   timber: {
+    crown: '#ffcc48', particle: '#ffe091',
     grass: '#7ba34c',
     grassAlt: '#6f9543',
     grassHighlight: '#97bf62',
@@ -118,26 +95,18 @@ export const MAP_PALETTES = {
     waterLight: '#72bfd1',
     waterDeep: '#245e70',
     treeLeaf: '#4a6b31',
-    treeLight: '#74964c',
+    treeLight: '#a58134',
     treeDark: '#2f451f',
-    trunk: '#694025',
     pier: '#96653d',
     pierDark: '#694324',
     stone: '#b0a695',
     stoneDark: '#827868',
     sand: '#e8d0a0',
     flowerA: '#ffcf5c',
-    flowerB: '#e69a5c',
-    roof: '#8c4c2e',
-    roofLight: '#b86c44',
-    roofDark: '#592e1b',
-    wall: '#f2e4c9',
-    wallShadow: '#cfbc99',
-    dojoRoof: '#5c422a',
-    dojoRoofLight: '#876442',
-    dojoRoofDark: '#3b2818'
+    flowerB: '#e69a5c'
   },
   starlit: {
+    crown: '#f5b1fa', particle: '#fff696',
     grass: '#4c756c',
     grassAlt: '#436961',
     grassHighlight: '#67998d',
@@ -147,24 +116,15 @@ export const MAP_PALETTES = {
     waterLight: '#5a78bd',
     waterDeep: '#1a264d',
     treeLeaf: '#3b4a7a',
-    treeLight: '#6174ad',
+    treeLight: '#8760b4',
     treeDark: '#252f52',
-    trunk: '#4e3f5c',
     pier: '#8b7396',
     pierDark: '#5c4966',
     stone: '#c7c2d6',
     stoneDark: '#928ca6',
     sand: '#dcd2e8',
     flowerA: '#ffe885',
-    flowerB: '#b99cff',
-    roof: '#5a438a',
-    roofLight: '#8066b8',
-    roofDark: '#38275c',
-    wall: '#f0eaf7',
-    wallShadow: '#ccc1db',
-    dojoRoof: '#3c2e6b',
-    dojoRoofLight: '#6452a3',
-    dojoRoofDark: '#231942'
+    flowerB: '#b99cff'
   }
 };
 
@@ -180,7 +140,7 @@ function paintRect(grid, x, y, w, h, tile) {
   }
 }
 
-export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
+export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme = 'verdant') {
   const tiles = createGrid(T.GRASS);
 
   // Border trees
@@ -221,6 +181,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
   for (const [fx, fy] of flowers) tiles[fy][fx] = T.FLOWER;
 
   const props = [
+    { id: 'tansy', type: 'professor', x: 4, y: 5, solid: true },
     { id: 'training-hall', type: 'hall', x: 2, y: 1, w: 4, h: 2 },
     { id: 'dojo-board', type: 'board', x: 8, y: 2, solid: true },
     { id: 'match-table', type: 'table', x: 11, y: 3, solid: true },
@@ -250,11 +211,12 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
 
   // Interactable tiles (walk up to & tap/interact, or tap directly to walk beside & interact)
   const interactables = [
+    { id: 'tansy', action: 'professor', label: 'Tansy', title: 'Professor Tansy', x: 4, y: 5 },
     {
       id: 'training-hall',
       action: 'train',
       label: 'Train',
-      title: 'Training Hall',
+      title: 'Training Lodge',
       x: 4,
       y: 2,
       triggerTiles: [{ x: 3, y: 3 }, { x: 4, y: 3 }]
@@ -263,7 +225,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
       id: 'dojo-board',
       action: 'board',
       label: 'Board',
-      title: 'Dojo Board',
+      title: 'Notice Board',
       x: 8,
       y: 2,
       triggerTiles: [{ x: 8, y: 3 }, { x: 7, y: 2 }, { x: 9, y: 2 }]
@@ -272,7 +234,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
       id: 'match-table',
       action: 'match',
       label: 'Match',
-      title: 'Meadow Match Table',
+      title: 'Match Board',
       x: 11,
       y: 3,
       triggerTiles: [{ x: 11, y: 4 }, { x: 10, y: 3 }, { x: 12, y: 3 }]
@@ -290,7 +252,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
       id: 'trophy-post',
       action: 'card',
       label: 'Badges',
-      title: 'Trophy Post',
+      title: 'Badge Post',
       x: 2,
       y: 5,
       triggerTiles: [{ x: 2, y: 6 }, { x: 3, y: 5 }, { x: 2, y: 4 }, { x: 1, y: 5 }]
@@ -318,7 +280,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
   return {
     id: 'grove-camp',
     name: 'Grove Camp',
-    theme: 'verdant',
+    theme: Object.hasOwn(MAP_PALETTES, theme) ? theme : 'verdant',
     cols: MAP_COLS,
     rows: MAP_ROWS,
     tiles,

@@ -1,3 +1,36 @@
+import { appearance, gearFor } from '../data/wardrobe.js';
+import { CHARACTERS, CHARACTER_ROWS, trainerSprite } from '../data/sprites.js';
+import { getSpeciesSpriteSrc, getStarterSpeciesId } from '../data/creatures.js';
+
+export function characterPortrait(sprite) {
+  return `<span aria-hidden="true" class="creator-avatar" data-sprite="${sprite.id}"
+    style="background-image:url('${sprite.portrait.src}');background-size:300% ${CHARACTER_ROWS * 100}%;background-position:0 ${100 * sprite.row / (CHARACTER_ROWS - 1)}%"></span>`;
+}
+
+function doll(sprite, look) {
+  return '<canvas class="creator-avatar" width="64" height="64" aria-hidden="true" data-sprite="' + sprite.id
+    + '" data-look="' + esc(JSON.stringify(look)) + '"></canvas>';
+}
+
+export function renderTrainerAvatar(trainer) {
+  const look = appearance(trainer.appearance, trainer);
+  return doll(trainerSprite(trainer.style || 'cap', trainer.accent || 'fern'), look);
+}
+
+export function npcAvatar(role, rival) {
+  if (role !== 'rival') return characterPortrait(CHARACTERS[role] || CHARACTERS.sprinter);
+  const archetype = typeof rival === 'string' ? rival : rival?.archetype;
+  return doll(CHARACTERS[archetype] || CHARACTERS.sprinter, appearance(rival?.appearance, { archetype: archetype || 'sprinter' }));
+}
+
+export function partnerImage(inst, label = '', cls = '', directional = false) {
+  const item = gearFor('partner', inst?.accessory);
+  const src = esc(getSpeciesSpriteSrc(inst?.speciesId));
+  if (!directional && item === 'none') return '<img class="' + cls + '" src="' + src + '" alt="' + esc(label) + '" draggable="false">';
+  return '<canvas width="96" height="96" role="img" aria-label="' + esc(label) + '" class="pet-art ' + cls
+    + '" data-pet-art="' + esc(inst.speciesId) + '" data-item="' + item + '"></canvas>';
+}
+
 export const esc = x => String(x ?? '')
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
@@ -45,7 +78,7 @@ export const em = [
 ];
 
 export const elem = i => '<span class="type">' + svg(em[i], '1.12em') + '</span>';
-export const beast = (i, f = 0) => '<img alt="' + esc(kin[i][0][f]) + '" src="./' + f + i + '.png" draggable="false">';
+export const beast = (i, f = 0) => '<img alt="' + esc(kin[i][0][f]) + '" src="' + getSpeciesSpriteSrc(getStarterSpeciesId(i, f)) + '" draggable="false">';
 export const marker = '<svg class="marker" width="42" height="37" viewBox="0 0 14 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#172738" d="M0 0H14V5H12V7H10V9H8V11H6V9H4V7H2V5H0Z"/><path fill="#ffcf32" d="M1 1H13V4H11V6H9V8H8V9H6V8H5V6H3V4H1Z"/><path fill="#fff19c" d="M1 1H13V2H1Z"/></svg>';
 
 export function nameAt(i, s) {

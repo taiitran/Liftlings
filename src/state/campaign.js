@@ -1,4 +1,5 @@
-import { CHAPTERS, GUILD_TITLES, RIVAL_TYPES, TRAINER_ACCENTS, TRAINER_STYLES } from '../data/campaign.js';
+import { appearance, legacyStyle } from '../data/wardrobe.js';
+import { CHAPTERS, GUILD_TITLES, RIVAL_TYPES, TRAINER_ACCENTS } from '../data/campaign.js';
 import { allEntries, getTotalBadges, totalSets } from './selectors.js';
 
 const DAY = 86400000;
@@ -12,7 +13,10 @@ const timestamp = value => count(value) <= 8.64e15 ? count(value) : 0;
 export function sanitizeTrainer(raw, legacyName) {
   return {
     name: cleanName(raw?.name, cleanName(legacyName, 'Trainer', 24), 24),
-    style: choice(TRAINER_STYLES, raw?.style, 'cap'),
+    appearance: appearance(raw?.appearance, { style: raw?.style, accent: raw?.accent }),
+    appearanceEditedAt: timestamp(raw?.appearanceEditedAt ?? raw?.editedAt),
+    identityEditedAt: timestamp(raw?.identityEditedAt ?? raw?.editedAt),
+    style: legacyStyle(raw?.style) || 'cap',
     accent: choice(TRAINER_ACCENTS, raw?.accent, 'fern'),
     title: choice(GUILD_TITLES, raw?.title, 'newcomer'),
     editedAt: timestamp(raw?.editedAt)
@@ -22,6 +26,9 @@ export function sanitizeTrainer(raw, legacyName) {
 export function sanitizeRival(raw) {
   return {
     name: cleanName(raw?.name, 'Koa', 24),
+    appearance: appearance(raw?.appearance, { archetype: choice(RIVAL_TYPES, raw?.archetype, 'lifter') }),
+    appearanceEditedAt: timestamp(raw?.appearanceEditedAt ?? raw?.editedAt),
+    identityEditedAt: timestamp(raw?.identityEditedAt ?? raw?.editedAt),
     archetype: choice(RIVAL_TYPES, raw?.archetype, 'lifter'),
     editedAt: timestamp(raw?.editedAt)
   };

@@ -1,3 +1,5 @@
+import { GEAR, SLOTS, legacyLook, rivalPreset, gearFor } from '../data/wardrobe.js';
+import { wardrobe } from './wardrobe.js';
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { normalizeCartridge, validateCartridge } from '../data/plans/cartridge.js';
 import { findFrontierById } from '../data/frontier.js';
@@ -233,14 +235,39 @@ export function createStore(storage = globalThis.localStorage) {
 
   function updateIdentity(trainer, rival, { finishIntro = false, petIdx, nickname } = {}) {
     if (finishIntro && (db.story.introComplete || (db.pet === null && ![0, 1, 2].includes(petIdx)))) return false;
-    const nextTrainer = sanitizeTrainer({ ...db.trainer, ...trainer, editedAt: db.trainer.editedAt });
-    const nextRival = sanitizeRival({ ...db.rival, ...rival, editedAt: db.rival.editedAt });
-    const clock = Date.now();
-    if (JSON.stringify(nextTrainer) !== JSON.stringify(db.trainer)) {
-      nextTrainer.editedAt = Math.max(clock, db.trainer.editedAt + 1);
+    const legacy = trainer?.style && trainer.style !== db.trainer.style ? legacyLook(trainer.style) : {};
+    const patch = trainer?.appearance;
+    const equipped = { ...db.trainer.appearance.equipped };
+    for (const slot of Object.keys(equipped)) {
+      equipped[slot] = patch?.equipped?.[slot] ?? patch?.[slot] ?? legacy[slot] ?? equipped[slot];
     }
-    if (JSON.stringify(nextRival) !== JSON.stringify(db.rival)) {
-      nextRival.editedAt = Math.max(clock, db.rival.editedAt + 1);
+    const trainerLook = {
+      ...db.trainer.appearance,
+      ...(legacy.hairStyle ? { hairStyle: legacy.hairStyle } : {}),
+      ...(trainer?.accent ? { accentColor: trainer.accent } : {}),
+      ...patch, equipped,
+      gender: patch?.gender ?? patch?.presentation ?? patch?.bodyType ?? db.trainer.appearance.gender
+    };
+    const rivalLook = {
+      ...db.rival.appearance,
+      ...(rival?.archetype && rival.archetype !== db.rival.archetype ? rivalPreset(rival.archetype) : {}),
+      ...rival?.appearance,
+      gender: rival?.appearance?.gender ?? rival?.appearance?.presentation ?? db.rival.appearance.gender
+    };
+    const nextTrainer = sanitizeTrainer({ ...db.trainer, ...trainer, appearance: trainerLook, editedAt: db.trainer.editedAt });
+    const nextRival = sanitizeRival({ ...db.rival, ...rival, appearance: rivalLook, editedAt: db.rival.editedAt });
+    const { locks } = wardrobe(db);
+    if (Object.keys(SLOTS).some(slot => locks[nextTrainer.appearance.equipped[slot]])) return false;
+    const clock = Date.now();
+    for (const [next, old] of [[nextTrainer, db.trainer], [nextRival, db.rival]]) {
+      // A gear change on one device must not roll back a name edited on another.
+      const changedLook = next.style !== old.style || next.archetype !== old.archetype
+        || next.accent !== old.accent || JSON.stringify(next.appearance) !== JSON.stringify(old.appearance);
+      const changedIdentity = next.name !== old.name || next.title !== old.title;
+      const time = Math.max(clock, old.editedAt + 1);
+      next.appearanceEditedAt = changedLook ? time : old.appearanceEditedAt;
+      next.identityEditedAt = changedIdentity ? time : old.identityEditedAt;
+      next.editedAt = changedLook || changedIdentity ? time : old.editedAt;
     }
     const starter = finishIntro && db.pet === null ? withStarter(petIdx, nickname || '') : {};
     if (!finishIntro && nickname !== undefined) {
@@ -249,6 +276,22 @@ export function createStore(storage = globalThis.localStorage) {
     }
     const story = finishIntro ? { ...db.story, introComplete: true } : db.story;
     return replaceDb({ ...db, ...starter, trainer: nextTrainer, trainerName: nextTrainer.name, rival: nextRival, story });
+  }
+
+  function buyGear(id) {
+    const { balance, locks } = wardrobe(db);
+    if (!Object.hasOwn(GEAR, id) || !GEAR[id].cost || !locks[id] || GEAR[id].cost > balance) return false;
+    return replaceDb({ ...db, purchases: { ...db.purchases, [id]: Date.now() } });
+  }
+
+  function equipGear(slot, id) {
+    if (typeof id !== 'string' || !Object.hasOwn(SLOTS, slot) || gearFor(slot, id, null) !== id || wardrobe(db).locks[id]) return false;
+    if (slot !== 'partner') return updateIdentity({ appearance: { [slot]: id } });
+    const lead = db.roster.find(inst => inst.uid === db.party[0]);
+    if (!lead) return false;
+    const roster = db.roster.map(inst => inst === lead ? { ...inst, accessory: id,
+      accessoryEditedAt: Math.max(Date.now(), (inst.accessoryEditedAt || 0) + 1) } : inst);
+    return replaceDb({ ...db, roster });
   }
 
   function claimChapter(chapterId) {
@@ -265,6 +308,8 @@ export function createStore(storage = globalThis.localStorage) {
     const inst = createLiftlingInstance({ uid, speciesId, level: lv, nickname, variant });
     db.roster ??= [];
     db.party ??= [];
+    inst.accessory = 'none';
+    inst.accessoryEditedAt = 0;
     db.roster.push(inst);
     let addedToParty = false;
     if (addToPartyIfSpace && db.party.length < 4) {
@@ -881,6 +926,8 @@ export function createStore(storage = globalThis.localStorage) {
     deleteCustomRegion,
     adoptStarter,
     updateIdentity,
+    buyGear,
+    equipGear,
     claimChapter,
     addLiftlingToRoster,
     setLeadPartner,

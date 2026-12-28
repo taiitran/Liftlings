@@ -116,6 +116,15 @@ function mergeStory(older, newer) {
   };
 }
 
+function mergeIdentity(a, b) {
+  const identity = a.identityEditedAt > b.identityEditedAt ? a : b;
+  const look = a.appearanceEditedAt === b.appearanceEditedAt ? identity
+    : a.appearanceEditedAt > b.appearanceEditedAt ? a : b;
+  const legacy = look.style ? { style: look.style, accent: look.accent } : { archetype: look.archetype };
+  return { ...identity, ...legacy, appearance: look.appearance, appearanceEditedAt: look.appearanceEditedAt,
+    editedAt: Math.max(a.editedAt, b.editedAt) };
+}
+
 /** Merge independent histories. Each region/session slot earns at most one visit per cycle. */
 export function mergeSaveProgress(older, newer) {
   const oldRegions = regionProgress(older);
@@ -137,8 +146,10 @@ export function mergeSaveProgress(older, newer) {
     ...older, ...newer,
     ...active,
     pet: newer.pet ?? older.pet,
-    trainer: older.trainer.editedAt > newer.trainer.editedAt ? older.trainer : newer.trainer,
-    rival: older.rival.editedAt > newer.rival.editedAt ? older.rival : newer.rival,
+    trainer: mergeIdentity(older.trainer, newer.trainer),
+    rival: mergeIdentity(older.rival, newer.rival),
+    purchases: Object.fromEntries(byId(Object.entries(older.purchases || {}), Object.entries(newer.purchases || {}),
+      ([id]) => id, (a, b) => a[1] < b[1] ? a : b)),
     story: mergeStory(older.story, newer.story),
     regionProgress: regions,
     past,
@@ -170,7 +181,12 @@ export function mergeSaveProgress(older, newer) {
     ? { ...entry, uid: `starter-${older.pet}` } : entry);
   const level = getLevel(merged);
   merged.roster = byId(olderRoster, newer.roster, entry => entry.uid,
-    (a, b) => ({ ...b, nickname: (a.nicknameEditedAt || 0) > (b.nicknameEditedAt || 0) ? a.nickname : b.nickname, nicknameEditedAt: Math.max(a.nicknameEditedAt || 0, b.nicknameEditedAt || 0), unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
+    (a, b) => ({ ...b,
+      accessory: (a.accessoryEditedAt || 0) > (b.accessoryEditedAt || 0) ? a.accessory : b.accessory,
+      accessoryEditedAt: Math.max(a.accessoryEditedAt || 0, b.accessoryEditedAt || 0),
+      nickname: (a.nicknameEditedAt || 0) > (b.nicknameEditedAt || 0) ? a.nickname : b.nickname,
+      nicknameEditedAt: Math.max(a.nicknameEditedAt || 0, b.nicknameEditedAt || 0),
+      unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
     const speciesId = getEvolvedSpeciesId(entry.speciesId, level);
     const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
     return { ...entry, speciesId, nickname };

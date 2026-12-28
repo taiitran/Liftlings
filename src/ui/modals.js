@@ -181,7 +181,7 @@ export function renderJournalModal(db, region, restoreState = null, pwaState = n
     </div>
     <div class="trainer-actions journal-story-actions">
       ${button('campaign', 'Story Campaign', 'btn gold')}
-      ${button('customize', 'Style &amp; Rival', 'btn')}
+      ${button('customize', 'Appearance &amp; Rival', 'btn')}
     </div>
     ${(db.stickers || []).length ? `
       <section class="card">

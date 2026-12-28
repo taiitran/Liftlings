@@ -8,6 +8,15 @@ export const CLOUD_SYNC_KEY = 'liftlings.cloudSync';
 
 function needsCampaignMerge(local, cloud) {
   return local.trainer.editedAt > cloud.trainer.editedAt || local.rival.editedAt > cloud.rival.editedAt
+    || local.trainer.identityEditedAt > cloud.trainer.identityEditedAt
+    || local.rival.identityEditedAt > cloud.rival.identityEditedAt
+    || local.trainer.appearanceEditedAt > cloud.trainer.appearanceEditedAt
+    || local.rival.appearanceEditedAt > cloud.rival.appearanceEditedAt
+    || Object.keys(local.purchases).some(id => !cloud.purchases[id])
+    || local.roster.some(inst => {
+      const other = cloud.roster.find(r => r.uid === inst.uid);
+      return inst.accessoryEditedAt > (other?.accessoryEditedAt || 0) || inst.nicknameEditedAt > (other?.nicknameEditedAt || 0);
+    })
     || (local.story.introComplete && !cloud.story.introComplete)
     || local.story.qualified.some(id => !cloud.story.qualified.includes(id))
     || Object.keys(local.story.claimed).some(id => !cloud.story.claimed[id]);

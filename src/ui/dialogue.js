@@ -1,8 +1,9 @@
-import { esc, beast, icon } from './kit.js';
+import { getStarterSpeciesId } from '../data/creatures.js';
+import { esc, partnerImage, npcAvatar, icon } from './kit.js';
 
-function portraitMarkup(portrait, petIdx, petStage) {
+function portraitMarkup(portrait, { pet, stage, lead, accessory, rival, archetype }) {
   if (portrait === 'pet') {
-    return `<div class="dlg-portrait">${beast(petIdx ?? 0, petStage ?? 0)}</div>`;
+    return `<div class="dlg-portrait">${partnerImage({ speciesId: lead || getStarterSpeciesId(pet, stage), accessory })}</div>`;
   }
   if (portrait === 'badge') {
     return `<div class="dlg-portrait dlg-badge-ico">
@@ -14,31 +15,8 @@ function portraitMarkup(portrait, petIdx, petStage) {
       </svg>
     </div>`;
   }
-  if (portrait === 'rival') {
-    return `<div class="dlg-portrait dlg-rival-ico">
-      <svg width="42" height="42" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <path fill="#172738" d="M3 1h2v1h2V0h2v2h2V1h2v4h1v5h-2v4H4v-4H2V5h1z"/>
-        <path fill="#1f2638" d="M4 2h8v3H4z"/>
-        <path fill="#c94338" d="M4 5h8v2H4z"/>
-        <path fill="#eec099" d="M4 7h8v4H4z"/>
-        <path fill="#172738" d="M5 8h2v2H5zm4 0h2v2H9z"/>
-        <path fill="#2a3c59" d="M4 11h8v3H4z"/>
-        <path fill="#ffcf48" d="M6 12h4v1H6z"/>
-      </svg>
-    </div>`;
-  }
-  if (portrait === 'master') {
-    return `<div class="dlg-portrait dlg-master-ico">
-      <svg width="42" height="42" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <path fill="#172738" d="M3 2h10v3h1v6h-2v3H4v-3H2V5h1z"/>
-        <path fill="#2b2436" d="M4 3h8v2H4z"/>
-        <path fill="#ffcf48" d="M3 5h10v2H3z"/>
-        <path fill="#f0c7a4" d="M4 7h8v4H4z"/>
-        <path fill="#172738" d="M5 8h2v2H5zm4 0h2v2H9z"/>
-        <path fill="#f5efe0" d="M4 11h8v3H4z"/>
-        <path fill="#2e9e68" d="M6 11h4v3H6z"/>
-      </svg>
-    </div>`;
+  if (['rival', 'master', 'professor', 'captain'].includes(portrait)) {
+    return `<div class="dlg-portrait">${npcAvatar(portrait, rival || archetype)}</div>`;
   }
   return `<div class="dlg-portrait dlg-sign-ico">${icon('map', 34, '#216456')}</div>`;
 }
@@ -90,7 +68,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     const visible = fullText.slice(0, shownChars);
     const doneTyping = shownChars >= fullText.length;
     const isLast = idx === queue.length - 1;
-    const { pet, stage } = getPet();
+
 
     rootEl.hidden = false;
     rootEl.innerHTML = `
@@ -106,7 +84,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
           </div>
         </div>
         <div class="dlg-body" data-dlg="advance">
-          ${portraitMarkup(line.portrait, pet, stage)}
+          ${portraitMarkup(line.portrait, getPet())}
           <div class="dlg-text-wrap">
             <p class="dlg-text">${esc(visible)}</p>
             <div class="dlg-foot">

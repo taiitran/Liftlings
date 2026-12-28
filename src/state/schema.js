@@ -1,3 +1,5 @@
+import { gearFor } from '../data/wardrobe.js';
+import { restoreWardrobe } from './wardrobe.js';
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { validateCartridge } from '../data/plans/cartridge.js';
 import { createStory, hydrateStory, sanitizeRival, sanitizeTrainer } from './campaign.js';
@@ -22,7 +24,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 7;
+export const SAVE_SCHEMA_VERSION = 9;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -342,6 +344,8 @@ function sanitizeRosterEntry(entry, level) {
     uid: String(entry.uid),
     speciesId: sp.id,
     nickname,
+    accessory: gearFor('partner', entry.accessory),
+    accessoryEditedAt: Number.isSafeInteger(entry.accessoryEditedAt) && entry.accessoryEditedAt > 0 ? entry.accessoryEditedAt : 0,
     nicknameEditedAt: Number.isSafeInteger(entry.nicknameEditedAt) && entry.nicknameEditedAt > 0 ? entry.nicknameEditedAt : 0,
     activeMoves,
     unlockedMoves: unlocked,
@@ -372,7 +376,7 @@ function sanitizeRosterAndParty(rawRoster, rawParty, pet, level) {
       speciesId: spId,
       level
     });
-    roster.push(starter);
+    roster.push(sanitizeRosterEntry(starter, level));
     seenUids.add(starter.uid);
   } else if ((pet === 0 || pet === 1 || pet === 2) && roster.some(r => r.uid === 'starter-0')) {
     // Keep starter-0 evolved up to current level cleanly on migration
@@ -421,6 +425,7 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     customRegions: [],
     customExercises: [],
     trainerName: 'Trainer',
+    purchases: {},
     trainer: sanitizeTrainer(),
     rival: sanitizeRival(),
     story: createStory(),
@@ -472,7 +477,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     frontierStamps: Array.isArray(raw.frontierStamps) ? raw.frontierStamps.slice() : [],
     customRegions: Array.isArray(raw.customRegions) ? raw.customRegions.slice() : [],
     customExercises: Array.isArray(raw.customExercises) ? raw.customExercises.filter(ex => ex && typeof ex.id === "string" && typeof ex.name === "string" && typeof ex.primaryMuscle === "string" && Array.isArray(ex.secondaryMuscles) && Array.isArray(ex.defaultRepRange) && Array.isArray(ex.swapTags)).map(ex => ({ ...ex })) : [],
-    trainer: sanitizeTrainer(raw.trainer, raw.trainerName),
+    trainer: sanitizeTrainer(raw.trainer ?? { style: raw.style }, raw.trainerName),
     rival: sanitizeRival(raw.rival),
     activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',
     seenStoryBeats: sanitizeSeenStoryBeats(raw.seenStoryBeats),
@@ -494,6 +499,8 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
   migrated.trainerName = migrated.trainer.name;
   migrated.story = hydrateStory(raw.story, migrated, hasSaveProgress(migrated));
+  migrated.purchases = raw.purchases;
+  restoreWardrobe(migrated);
   return migrated;
 }
 
@@ -558,6 +565,7 @@ export function summarizeSave(save) {
   return {
     schemaVersion: s.schemaVersion,
     pet: s.pet,
+    purchases: s.purchases,
     trainer: s.trainer,
     rival: s.rival,
     story: s.story,
@@ -588,6 +596,7 @@ function saveFingerprint(save) {
     .join(',');
   return JSON.stringify({
     pet: s.pet,
+    purchases: s.purchases,
     trainer: s.trainer,
     rival: s.rival,
     story: s.story,
@@ -606,7 +615,7 @@ function saveFingerprint(save) {
     badges: Object.entries(s.badges || {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([rid, m]) => `${rid}:${Object.entries(m || {}).sort(([a], [b]) => a.localeCompare(b)).map(([bid, b]) => `${bid}=${b.tier}`).join(',')}`),
-    roster: (s.roster || []).map(r => `${r.uid}:${r.speciesId}:${r.nickname}:${r.activeMoves.join('/')}:${r.unlockedMoves.length}`).sort(),
+    roster: (s.roster || []).map(r => `${r.uid}:${r.accessory}:${r.speciesId}:${r.nickname}:${r.activeMoves.join('/')}:${r.unlockedMoves.length}`).sort(),
     party: s.party || [],
     inventory: s.inventory,
     campDecor: s.campDecor,

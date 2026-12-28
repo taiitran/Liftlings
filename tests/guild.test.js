@@ -482,6 +482,23 @@ test('creator edits and milestone claims auto-sync and merge alongside simultane
   assert.equal(merged.customExercises.length, 2);
 });
 
+test('wardrobe edits and Partner gear auto-sync through the existing private save', async t => {
+  const { store, cloud, sync } = syncFixture(t, { local: save({ pet: 1, logs: { '0A': workout(1) } }) });
+  await sync.connect(user.id);
+  assert.ok(store.claimChapter(CHAPTERS[0].id));
+  assert.ok(store.buyGear('ribbon'));
+  assert.ok(store.equipGear('partner', 'ribbon'));
+  assert.ok(store.updateIdentity({ appearance: { hairColor: 'lagoon', hat: 'band' } },
+    { appearance: { presentation: 'girl', hairStyle: 'braids' } }));
+  await sync.run();
+  const result = cloud.row.save_json;
+  assert.equal(result.trainer.appearance.hairColor, 'lagoon');
+  assert.equal(result.rival.appearance.hairStyle, 'braids');
+  assert.equal(result.roster[0].accessory, 'ribbon');
+  assert.ok(result.purchases.ribbon);
+  assert.equal(sync.getState().status, 'synced');
+});
+
 test('unreadable cloud data preserves local progress, and a different account requires explicit linking', async t => {
   const local = save({ logs: { '0A': workout(1) } });
   const fixture = syncFixture(t, { local, remote: row({ broken: true }) });

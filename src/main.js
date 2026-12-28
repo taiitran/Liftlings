@@ -1,3 +1,4 @@
+import { startPortraits, readLook, updatePreview, fittingClick, renderWardrobe } from './ui/wardrobe.js';
 import { createModalHistory } from './ui/modalHistory.js';
 import { renderModalHeader } from './ui/modalHeader.js';
 import './styles/main.css';
@@ -33,7 +34,8 @@ import {
   hasStoryBeat
 } from './state/selectors.js';
 import { createStore } from './state/store.js';
-import { CHAPTERS, GUILD_TITLES, INTRO_LINES, RIVAL_NAMES, TRAINER_ACCENTS } from './data/campaign.js';
+import { CHAPTERS, GUILD_TITLES, INTRO_LINES, RIVAL_NAMES, PROFESSOR, TRAINER_ACCENTS } from './data/campaign.js';
+import { trainerSprite } from './data/sprites.js';
 import { getCampaign } from './state/campaign.js';
 import { renderCampaign, renderCustomization, renderEncounter, renderIntro, renderQuest } from './ui/campaign.js';
 import { getStoryBeat, storyBeatKey } from './data/story.js';
@@ -44,7 +46,7 @@ import {
   WILD_FAMILY_IDS,
   getLiftlingDisplayName,
   getSpecies,
-  getSpeciesSpriteSrc
+  getStarterSpeciesId
 } from './data/creatures.js';
 import {
   buildArenaTeam,
@@ -79,7 +81,7 @@ import { createAuthService } from './net/auth.js';
 import { createCloudSync } from './net/cloudSync.js';
 import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
-import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime } from './ui/kit.js';
+import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar } from './ui/kit.js';
 import {
   createBuilderDraft,
   buildCartridgeFromDraft,
@@ -158,8 +160,15 @@ const petName = () => getLiftlingDisplayName(getLeadLiftling(db())) || nameAt(db
 
 const dialogue = createDialogueController({
   rootEl: dialogueRoot,
-  getPet: () => ({ pet: db().pet ?? 0, stage: stage() })
+  getPet: () => ({ pet: db().pet ?? 0, stage: stage(), lead: getLeadLiftling(db())?.speciesId, accessory: getLeadLiftling(db())?.accessory, rival: db().rival })
 });
+
+function partnerPortrait() {
+  const lead = getLeadLiftling(db());
+  return lead
+    ? partnerImage(lead, petName())
+    : beast(db().pet, stage());
+}
 
 function notice(t) {
   let n = pop.open ? $('#status') : $('#toast');
@@ -255,10 +264,12 @@ function showIntro({ focusAdvance = false } = {}) {
 
 function readCreatorFields(form) {
   const fields = Object.fromEntries(new FormData(form));
-  const { trainerName, style, accent, title, rivalName, archetype } = fields;
+  const { trainerName, title, rivalName, archetype } = fields;
+  const look = readLook(fields, 'trainer');
+  const accent = TRAINER_ACCENTS[look.accentColor] ? look.accentColor : db().trainer.accent;
   return {
-    trainer: style === undefined ? intro?.trainer : { ...(trainerName === undefined ? {} : { name: trainerName }), style, accent, title },
-    rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype },
+    trainer: title === undefined ? intro?.trainer : { ...(trainerName === undefined ? {} : { name: trainerName }), accent, title, appearance: look },
+    rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype, appearance: readLook(fields, 'rival') },
     pet: fields.pet == null ? intro?.pet : Number(fields.pet),
     nickname: fields.nickname ?? intro?.nickname
   };
@@ -268,10 +279,10 @@ function saveCreator(form) {
   const { trainer, rival, pet, nickname } = readCreatorFields(form);
   const step = form.dataset.creatorForm;
   if (step === 'customize') {
-    if (store.updateIdentity(trainer, rival, { nickname })) {
+    if (store.updateIdentity(trainer, rival)) {
       perform('modalback');
       camp();
-      notice('Style and Rival saved.');
+      notice('Appearance and Rival saved.');
       return;
     }
   } else {
@@ -636,7 +647,9 @@ function buildSelfPlazaProfile() {
     leadVariant: lead?.variant || 'default',
     badgeCount: getTotalBadges(s),
     totalVisits: count(),
-    palette: 'peer0'
+    appearance: s.trainer.appearance,
+    partnerAccessory: lead?.accessory,
+    palette: trainerSprite(s.trainer.style, s.trainer.accent).id
   };
 }
 
@@ -711,6 +724,11 @@ function handleWorldInteract(interactable) {
     case 'emotes':
       dialog('Plaza Emotes', renderEmotePickerModal());
       break;
+    case 'professor':
+      dialogue.play([{ portrait: 'professor', speaker: PROFESSOR, role: 'Guild field journals',
+        text: 'Let’s check your field journal. A short visit counts just as much as a full one, and your partner is happy to rest with you.' }],
+      { action: { label: 'Story Campaign', onClick: showCampaign } });
+      break;
     case 'rival':
       playStoryBeat('rival', info.w, {
         force: true,
@@ -742,15 +760,8 @@ function handleWorldInteract(interactable) {
 function updateInteractBtnLabel() {
   const btn = $('#dpad-interact');
   if (!btn) return;
-  if (currentNearby) {
-    btn.textContent = currentNearby.label || 'Talk';
-    btn.classList.add('gold');
-    btn.disabled = false;
-  } else {
-    btn.textContent = 'Act';
-    btn.classList.remove('gold');
-    btn.disabled = true;
-  }
+  btn.textContent = currentNearby ? currentNearby.label || 'Talk' : 'Act';
+  btn.classList.toggle('gold', !!currentNearby);
 }
 
 function camp() {
@@ -770,7 +781,7 @@ function camp() {
   const progressWidth = stage() === 2 ? 100 : Math.min(100, (level() - (stage() === 0 ? 1 : 5)) / (stage() === 0 ? 4 : 6) * 100);
   const lead = getLeadLiftling(s);
   const leadName = lead ? getLiftlingDisplayName(lead) : petName();
-  const leadSprite = lead ? getSpeciesSpriteSrc(lead.speciesId) : `./${stage()}${i}.png`;
+
   const isIsland = s.activeMap === 'island';
   const isPlaza = s.activeMap === 'grove-plaza';
   const placedDecor = getPlacedDecorIds(s);
@@ -781,7 +792,7 @@ function camp() {
     ? createGrovePlazaMap(weeklyTitan)
     : isIsland
       ? createIslandMap(r, w, s.rival.name)
-      : createGroveCampMap(placedDecor, s.rival.name);
+      : createGroveCampMap(placedDecor, s.rival.name, r.theme);
   const mapLabel = isPlaza
     ? 'Grove Plaza'
     : isIsland
@@ -792,7 +803,7 @@ function camp() {
     '<main class="camp rpg-camp' + (showTouchPad ? ' pad-open' : '') + '">'
     + '<section class="panel hud-strip">'
     + '<button type="button" class="hud-pet-btn" data-act="card" aria-label="Open Trainer Card for ' + esc(leadName) + '">'
-    + '<img class="hud-pet-img" alt="' + esc(leadName) + '" src="' + esc(leadSprite) + '" draggable="false">'
+    + partnerImage(lead || { speciesId: getStarterSpeciesId(i, stage()) }, leadName, 'hud-pet-img')
     + '<div class="hud-pet-meta"><div class="line"><strong>' + esc(leadName) + '</strong><span class="bit">Lv.' + level() + '</span></div>'
     + '<div class="bar hud-bar"><i style="width:' + progressWidth + '%"></i></div>'
     + '<div class="hud-sub">' + xp + ' XP · ♥ ' + (s.hearts || 0) + ' · ' + esc(s.trainerName || 'Trainer') + '</div></div></button>'
@@ -821,14 +832,14 @@ function camp() {
         + '</div>'
       : '')
     + '<div class="world-frame">'
-    + '<canvas id="world-canvas" width="256" height="160" aria-label="' + esc(mapObj.name) + ' overworld map. Tap a tile or landmark to walk, or use WASD and Arrow keys."></canvas>'
+    + '<canvas id="world-canvas" width="768" height="480" aria-label="' + esc(mapObj.name) + ' overworld map. Tap a tile or landmark to walk, or use WASD and Arrow keys."></canvas>'
     + '</div>'
     + (isPlaza
       ? '<div class="plaza-emote-bar" aria-label="Quick emotes">'
         + PLAZA_EMOTES.map(em => '<button type="button" class="emote-pill" data-act="emote:' + esc(em.id) + '" aria-label="' + esc(em.label) + '">' + em.symbol + ' ' + esc(em.label) + '</button>').join('')
         + '</div>'
-      : '<div class="world-hint">Tap map or landmark to walk · WASD / Arrows + Space'
-        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit the Plaza Gate, Ferry, Hall, or your rival')
+      : '<div class="world-hint">Tap a destination or partner · Arrows + Space'
+        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : '')
         + '</div>')
     + (showTouchPad
       ? '<div class="dpad-bar" aria-label="Touch movement controls">'
@@ -903,8 +914,12 @@ function camp() {
       petIdx: s.pet ?? 0,
       petStage: stage(),
       leadSpeciesId: lead?.speciesId || null,
+      trainerAppearance: s.trainer.appearance,
+      rivalAppearance: s.rival.appearance,
+      partnerAccessory: lead?.accessory,
       trainerStyle: s.trainer.style,
-      trainerAccent: TRAINER_ACCENTS[s.trainer.accent].color,
+      trainerAccent: s.trainer.accent,
+      rivalArchetype: s.rival.archetype,
       clearedCount: clears(),
       isBlocked: () => pop.open || dialogue.isOpen(),
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
@@ -1160,6 +1175,9 @@ function completeWorkout(id) {
   camp();
   chime([440, 555, 660, 880]);
 
+  const celebration = '<div class="finish-team"><div>' + renderTrainerAvatar(db().trainer)
+    + '<canvas width="48" height="40" data-emote="sweat" aria-hidden="true"></canvas></div>'
+    + '<div>' + partnerPortrait() + '<canvas width="48" height="40" data-emote="sparkle" aria-hidden="true"></canvas></div></div>';
   const autoMoveHtml = (result.autoEquipped || []).length
     ? `<div class="card ok-card"><h3>New Moves Equipped!</h3>${result.autoEquipped.map(a =>
         `<p><strong>${esc(a.name)}</strong> learned <strong>${esc(MOVES[a.moveId]?.name || a.moveId)}</strong>!</p>`
@@ -1183,7 +1201,7 @@ function completeWorkout(id) {
     const nSets = totalSets(result.record);
     dialog(
       stage() > oldStage ? 'Evolution!' : 'Stamp Earned!',
-      '<div class="celebrate">' + beast(db().pet, stage())
+      '<div class="celebrate">' + celebration
       + '<h2>' + esc(petName()) + ' • Lv. ' + level() + '</h2>'
       + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
       + '<div class="card ok-card"><h3>' + esc(result.frontier.stamp) + ' stamped!</h3>'
@@ -1214,7 +1232,7 @@ function completeWorkout(id) {
 
   dialog(
     stage() > oldStage ? 'Evolution!' : (gained ? 'Badge Earned!' : 'Level up!'),
-    '<div class="celebrate">' + beast(db().pet, stage())
+    '<div class="celebrate">' + celebration
     + '<h2>' + esc(petName()) + ' • Lv. ' + level() + '</h2>'
     + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
     + (gained
@@ -1474,7 +1492,21 @@ function perform(a) {
       pop.querySelector('[data-card-rename] input')?.select();
       break;
     case 'cardcancel': tcEditing = null; showTrainerCard(); break;
-    case 'customize': tcEditing = null; dialog('Style & Rival', renderCustomization(s)); break;
+    case 'wardrobe':
+      dialog('Wardrobe & Gear', renderWardrobe(s, id));
+      break;
+    case 'equipgear':
+    case 'buygear': {
+      const ok = cmd === 'buygear' ? store.buyGear(arg) : store.equipGear(id, arg);
+      if (!ok) { notice('Could not save gear. Check your unlocks and storage.'); break; }
+      const offset = pop.scrollTop;
+      camp();
+      dialog('Wardrobe & Gear', renderWardrobe(db(), id));
+      pop.scrollTop = offset;
+      if (cmd === 'buygear') notice('Added to your wardrobe. Select Equip to wear it.');
+      break;
+    }
+    case 'customize': tcEditing = null; dialog('Appearance & Rival', renderCustomization(s)); break;
     case 'modalback': {
       const previous = modalStack.back();
       if (previous) {
@@ -1482,6 +1514,7 @@ function perform(a) {
         pop.className = previous.className;
         if (previous.key === 'Story Campaign' && previous.story !== s.story) showCampaign();
         if (previous.key === 'Trainer Card') showTrainerCard();
+        if (previous.key === 'Party & Roster') showParty();
         pop.scrollTop = previous.scroll;
         const heading = $('#dt');
         heading.tabIndex = -1;
@@ -1874,7 +1907,7 @@ function perform(a) {
     case 'end':
       dialog(
         'Region cleared!',
-        '<div class="celebrate">' + beast(s.pet, stage()) + '</div>'
+        '<div class="celebrate">' + partnerPortrait() + '</div>'
         + '<h3>' + count() + ' visits with ' + esc(petName()) + '</h3>'
         + '<p>Keep all your visits and start another cycle of ' + esc(r.regionName) + ', or switch to a new Region. Your partner keeps every level.</p>'
         + button('new', 'Start another cycle', 'btn gold wide')
@@ -2267,14 +2300,18 @@ document.addEventListener('submit', event => {
 
 document.addEventListener('input', event => {
   const creator = event.target.closest('[data-creator-form]');
-  if (creator && event.target.name === 'accent') {
-    const accent = TRAINER_ACCENTS[event.target.value]?.color;
-    if (accent) creator.querySelectorAll('.creator-avatar').forEach(avatar => avatar.style.setProperty('--avatar-accent', accent));
-  }
+  if (creator) updatePreview(creator, event.target);
   if (!event.target.matches('[data-guild-form] [name=code]')) return;
   const code = normalizeCode(event.target.value);
   if (event.target.value !== code) event.target.value = code;
 });
+
+document.addEventListener('click', event => fittingClick(event.target));
+document.addEventListener('invalid', event => {
+  const pane = event.target.closest('[data-creator-form] > [data-pane][hidden]');
+  if (pane) pane.parentElement.querySelector('[data-panel="' + pane.dataset.pane + '"]').click();
+}, true);
+startPortraits();
 
 const viewport = window.visualViewport;
 function syncGuildViewport() {

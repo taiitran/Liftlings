@@ -1,3 +1,4 @@
+import { publicAppearance, gearFor } from '../data/wardrobe.js';
 import { GUILD_TITLES } from '../data/campaign.js';
 import { getPlazaTitleMeta, getWeeklyTitan, RAID_BOSS_MAX_HP, RAID_STRIKE_DAMAGE } from '../data/raids.js';
 import { SAVE_SCHEMA_VERSION } from '../state/schema.js';
@@ -19,6 +20,8 @@ export function buildProfilePayload(db, userId) {
     plaza_title: String(title).slice(0, 32),
     lead_species_id: lead?.speciesId || 'mossby',
     lead_stage: getStage(db),
+    appearance: publicAppearance(db.trainer?.appearance, db.trainer),
+    partner_accessory: gearFor('partner', lead?.accessory),
     lead_variant: lead?.variant || 'default',
     badge_count: getTotalBadges(db),
     total_visits: getCount(db),
@@ -67,9 +70,14 @@ export async function uploadCloudSave(userId, db, expectedRevision, client = get
 export async function upsertPublicProfile(userId, db, client = getSupabaseClient()) {
   if (!client || !userId || !isOnlineNow()) return { ok: false };
   try {
-    const { error } = await client
-      .from('profiles')
-      .upsert(buildProfilePayload(db, userId), { onConflict: 'user_id' });
+    const payload = buildProfilePayload(db, userId);
+    const write = fields => client.from('profiles').upsert(fields, { onConflict: 'user_id' });
+    let { error } = await write(payload);
+    if (['PGRST204', '42703'].includes(error?.code) && /appearance|partner_accessory/i.test(error.message)) {
+      // Presence still carries the look while a project awaits the additive SQL.
+      const { appearance, partner_accessory, ...legacy } = payload;
+      ({ error } = await write(legacy));
+    }
     return error ? { ok: false, error: error.message } : { ok: true };
   } catch {
     return { ok: false };

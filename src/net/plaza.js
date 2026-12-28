@@ -1,3 +1,5 @@
+import { publicAppearance, gearFor, legacyStyle } from '../data/wardrobe.js';
+import { LIFTLINGS, plazaTrainer } from '../data/sprites.js';
 import { directionBetween } from '../world/maps.js';
 import { getEmoteMeta } from '../data/raids.js';
 import { getSupabaseClient, isOnlineNow } from './supabase.js';
@@ -6,6 +8,14 @@ export const PLAZA_CHANNEL = 'grove-plaza-v1';
 export const MOVE_THROTTLE_MS = 100; // <= 10 Hz max broadcast rate
 export const CHEER_COOLDOWN_MS = 8000;
 export const EMOTE_DISPLAY_MS = 3200;
+
+export function plazaLook(profile) {
+  const [style, accent] = plazaTrainer(profile?.palette).id.split('-');
+  return {
+    appearance: publicAppearance(profile?.appearance, { style: legacyStyle(profile?.style || profile?.palette) || style, accent }),
+    partnerAccessory: gearFor('partner', profile?.partnerAccessory ?? profile?.partner_accessory)
+  };
+}
 
 /**
  * Pure, testable Plaza state reducer managing online peers, positions, emotes,
@@ -25,12 +35,13 @@ export function createPlazaStateReducer(selfId = 'local-self') {
     const id = String(raw.id || raw.user_id || raw.presenceKey || fallbackId).trim();
     if (!id || id === selfId) return null;
     const prev = peers.get(id);
+    const lead = raw.leadSpeciesId || raw.lead_species_id || prev?.leadSpeciesId;
     return {
       id,
       trainerName: String(raw.trainerName || raw.trainer_name || prev?.trainerName || 'Trainer').slice(0, 24),
       trainerRank: String(raw.trainerRank || raw.trainer_rank || prev?.trainerRank || 'Rookie').slice(0, 32),
       plazaTitle: String(raw.plazaTitle || raw.plaza_title || prev?.plazaTitle || 'Grove Newcomer').slice(0, 32),
-      leadSpeciesId: String(raw.leadSpeciesId || raw.lead_species_id || prev?.leadSpeciesId || 'mossby'),
+      leadSpeciesId: typeof lead === 'string' && Object.hasOwn(LIFTLINGS, lead) ? lead : 'mossby',
       leadStage: Number.isInteger(raw.leadStage ?? raw.lead_stage) ? (raw.leadStage ?? raw.lead_stage) : (prev?.leadStage ?? 0),
       leadVariant: String(raw.leadVariant || raw.lead_variant || prev?.leadVariant || 'default'),
       badgeCount: Number.isFinite(Number(raw.badgeCount ?? raw.badge_count)) ? Number(raw.badgeCount ?? raw.badge_count) : (prev?.badgeCount ?? 0),
@@ -40,6 +51,7 @@ export function createPlazaStateReducer(selfId = 'local-self') {
       dir: ['up', 'down', 'left', 'right'].includes(raw.dir) ? raw.dir : (prev?.dir || 'down'),
       emote: raw.emote !== undefined ? raw.emote : (prev?.emote || null),
       emoteUntil: raw.emoteUntil !== undefined ? raw.emoteUntil : (prev?.emoteUntil || 0),
+      ...plazaLook(raw),
       palette: raw.palette || prev?.palette || 'peer0',
       updatedAt: Date.now()
     };
@@ -53,7 +65,12 @@ export function createPlazaStateReducer(selfId = 'local-self') {
         const meta = Array.isArray(metas) ? metas[0] : metas;
         if (!meta) continue;
         const p = normalizePeer({ ...meta, presenceKey: key }, key);
-        if (p) next.set(p.id, p);
+        if (p) {
+          // Presence snapshots contain the join point, moves arrive separately.
+          const previous = peers.get(p.id);
+          if (previous) Object.assign(p, { x: previous.x, y: previous.y, dir: previous.dir });
+          next.set(p.id, p);
+        }
       }
       peers = next;
       if (selectedPeerId && !peers.has(selectedPeerId)) selectedPeerId = null;
@@ -254,6 +271,7 @@ export function createPlazaSession({
               x: initialPos.x,
               y: initialPos.y,
               dir: initialPos.dir || 'up',
+              ...plazaLook(selfProfile),
               palette: selfProfile?.palette || 'peer0'
             });
             emitChange();

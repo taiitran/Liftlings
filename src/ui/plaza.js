@@ -1,17 +1,16 @@
-import { getSpeciesSpriteSrc } from '../data/creatures.js';
 import { PLAZA_EMOTES } from '../data/raids.js';
-import { button, esc } from './kit.js';
+import { button, esc, partnerImage, renderTrainerAvatar } from './kit.js';
 
 export function renderInspectTrainerModal(peer, { cheerCooldownSec = 0 } = {}) {
   if (!peer) {
     return `<p>Trainer stepped out of the plaza.</p>${button('close', 'Close', 'btn wide')}`;
   }
-  const sprite = getSpeciesSpriteSrc(peer.leadSpeciesId || 'mossby');
+  const lead = { speciesId: peer.leadSpeciesId || 'mossby', accessory: peer.partnerAccessory };
   const cooling = cheerCooldownSec > 0;
   return `
     <section class="card tc-hero">
       <div class="tc-identity">
-        <div class="tc-pet"><img src="${esc(sprite)}" alt="Lead Liftling" draggable="false"></div>
+        <div class="tc-partner">${renderTrainerAvatar(peer)}<div class="tc-pet">${partnerImage(lead, 'Lead Liftling')}</div></div>
         <div class="tc-meta">
           <div class="line wrap">
             <h3>${esc(peer.trainerName || 'Trainer')}</h3>

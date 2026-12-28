@@ -118,6 +118,7 @@ export function renderShopModal(db, activeTab = 'decor') {
       <span>Spend Hearts earned from Meadow Match & Battle Arena (never affects XP).</span>
       <span class="pill accent">♥ ${hearts}</span>
     </div>
+    ${button('wardrobe', 'Wardrobe · Spend Guild Stamps', 'btn wide')}
     <div class="tabs" role="tablist" aria-label="Camp Shop tabs">
       <button type="button" role="tab" aria-selected="${activeTab === 'decor'}" class="chip sm ${activeTab === 'decor' ? 'selected' : ''}" data-act="shoptab:decor">Camp Decor</button>
       <button type="button" role="tab" aria-selected="${activeTab === 'items'}" class="chip sm ${activeTab === 'items' ? 'selected' : ''}" data-act="shoptab:items">Battle Pack</button>

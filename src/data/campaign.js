@@ -6,12 +6,6 @@ export const INTRO_LINES = [
   'The Guild keeps a badge trail from the camp gate to Champion’s Lantern. Another rookie is setting out with you. Let’s get both your cards ready.'
 ];
 
-export const TRAINER_STYLES = {
-  cap: { label: 'Trail Cap' },
-  band: { label: 'Field Band' },
-  tuft: { label: 'Wind Tuft' }
-};
-
 export const TRAINER_ACCENTS = {
   fern: { label: 'Fern', color: '#277a53' },
   ember: { label: 'Ember', color: '#a83e2e' },

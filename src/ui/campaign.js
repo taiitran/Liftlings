@@ -1,73 +1,36 @@
+import { wardrobe } from '../state/wardrobe.js';
+import { editor, tabs } from './wardrobe.js';
 import {
-  CHAPTERS, GUILD_TITLES, INTRO_LINES, PROFESSOR, RIVAL_NAMES, RIVAL_TYPES, STARTERS, TRAINER_ACCENTS, TRAINER_STYLES
+  CHAPTERS, GUILD_TITLES, INTRO_LINES, PROFESSOR, RIVAL_NAMES, RIVAL_TYPES, STARTERS
 } from '../data/campaign.js';
 import { SPECIES, TYPE_META } from '../data/creatures.js';
 import { getCampaign, getEncounterStats } from '../state/campaign.js';
-import { button, esc, tool } from './kit.js';
-
-const HEADWEAR = {
-  cap: 'M4 2h8v2h2v2H3V4h1z',
-  band: 'M3 5h10v2H3z',
-  tuft: 'M4 4V2h2V1h2v2h2V2h2v4H4z'
-};
-
-export function renderTrainerAvatar(trainer, style = trainer.style) {
-  return `<svg class="creator-avatar" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"
-      style="--avatar-accent:${TRAINER_ACCENTS[trainer.accent].color}">
-    <path fill="#172738" d="M4 2h8v2h2v6h-2v1h2v5H2v-5h2v-1H3V4h1z"/>
-    <path fill="#e8b88e" d="M4 5h8v4h-1v1H5V9H4z"/>
-    <path fill="#172738" d="M5 7h1v2H5zm5 0h1v2h-1z"/>
-    <path fill="#fff0cb" d="M4 11h8v2h1v2H3v-2h1z"/>
-    <path fill="var(--avatar-accent)" d="${HEADWEAR[style]} M7 11h2v4H7z"/>
-  </svg>`;
-}
+import { button, esc, npcAvatar, tool } from './kit.js';
 
 function renderOptions(options, selected) {
   return Object.entries(options).map(([id, label]) =>
     `<option value="${id}"${id === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
 }
 
-function trainerFields(trainer, { includeName = true } = {}) {
-  return `
+function trainerFields(trainer, { includeName = true, locks } = {}) {
+  return editor(trainer, `
     ${includeName ? `<label for="creator-trainer-name">Trainer name</label>
     <input id="creator-trainer-name" name="trainerName" maxlength="24" value="${esc(trainer.name)}" autocomplete="off" required>` : ''}
-    <fieldset class="creator-fieldset">
-      <legend>Trainer style</legend>
-      <div class="creator-style-grid">
-        ${Object.entries(TRAINER_STYLES).map(([id, item]) => `
-          <label class="creator-choice">
-            <input type="radio" name="style" value="${id}" ${trainer.style === id ? 'checked' : ''}>
-            <span class="creator-style-sprite">${renderTrainerAvatar(trainer, id)}</span><span>${item.label}</span>
-          </label>`).join('')}
-      </div>
-    </fieldset>
-    <div class="creator-selects">
-      <div><label for="creator-accent">Accent color</label>
-      <select id="creator-accent" name="accent">${renderOptions(Object.fromEntries(
-        Object.entries(TRAINER_ACCENTS).map(([id, item]) => [id, item.label])
-      ), trainer.accent)}</select></div>
-      <div><label for="creator-title">Guild title</label>
-      <select id="creator-title" name="title">${renderOptions(GUILD_TITLES, trainer.title)}</select></div>
-    </div>`;
+    <div><label for="creator-title">Guild title</label>
+    <div class="identity-choice"><select id="creator-title" name="title">${renderOptions(GUILD_TITLES, trainer.title)}</select>
+      <span aria-hidden="true">${esc(GUILD_TITLES[trainer.title])}</span></div></div>`, locks);
 }
 
 function rivalFields(rival) {
-  return `
+  return editor(rival, `
     <label for="creator-rival-name">Rival name</label>
     <input id="creator-rival-name" name="rivalName" maxlength="24" value="${esc(rival.name)}" autocomplete="off" required>
     <div class="creator-name-chips" role="group" aria-label="Suggested rival names">
       ${RIVAL_NAMES.map(name => button(`rivalname:${name}`, name, 'chip')).join('')}
     </div>
-    <fieldset class="creator-fieldset">
-      <legend>Rival archetype</legend>
-      <div class="creator-rival-options">
-        ${Object.entries(RIVAL_TYPES).map(([id, item]) => `
-          <label class="creator-choice">
-            <input type="radio" name="archetype" value="${id}" ${rival.archetype === id ? 'checked' : ''}>
-            <span><strong>${item.label}</strong><small>${item.description}</small></span>
-          </label>`).join('')}
-      </div>
-    </fieldset>`;
+    <label for="rival-archetype">Archetype</label>
+    <div class="identity-choice"><select name="archetype" id="rival-archetype">${renderOptions(Object.fromEntries(
+      Object.entries(RIVAL_TYPES).map(([id, type]) => [id, type.label])), rival.archetype)}</select><span aria-hidden="true">${esc(RIVAL_TYPES[rival.archetype].label)}</span></div>`);
 }
 
 function starterFields(selected, nickname = '') {
@@ -107,7 +70,7 @@ export function renderIntro({ step, line, trainer, rival, pet, nickname, existin
       </div>
       ${step === 'welcome' ? `
         <div class="creator-dialogue">
-          ${renderTrainerAvatar({ style: 'band', accent: 'plum' })}
+          ${npcAvatar('professor')}
           <div><span class="dlg-nameplate">${PROFESSOR}</span>
           <p id="intro-dialogue-line" data-intro-line>${esc(INTRO_LINES[line])}</p></div>
         </div>
@@ -129,10 +92,11 @@ export function renderIntro({ step, line, trainer, rival, pet, nickname, existin
 
 export function renderCustomization(db) {
   return `<form class="creator-form" data-creator-form="customize">
-    <section class="card"><h3>Trainer</h3>${trainerFields(db.trainer, { includeName: false })}</section>
-    <section class="card"><h3>Rival</h3>${rivalFields(db.rival)}</section>
+    ${tabs({ trainer: 'Trainer', rival: 'Rival' }, 'trainer')}
+    <button type="submit" class="btn gold" aria-label="Save Appearance and Rival">Save</button>
+    <section data-pane="trainer">${trainerFields(db.trainer, { includeName: false, locks: wardrobe(db).locks })}</section>
+    <section data-pane="rival" hidden>${rivalFields(db.rival)}</section>
     <p class="warn" data-creator-error role="alert" hidden></p>
-    <button type="submit" class="btn gold wide">Save Style &amp; Rival</button>
   </form>`;
 }
 
@@ -140,8 +104,9 @@ function speaker(key, rival) {
   return key === 'rival' ? rival.name : key === 'captain' ? 'Captain Ilex' : PROFESSOR;
 }
 
-function scene(name, text) {
-  return `<blockquote class="story-dialogue"><strong>${esc(name)}</strong><p>${esc(text)}</p></blockquote>`;
+function scene(role, rival, text) {
+  return `<blockquote class="story-dialogue">${npcAvatar(role, rival)}
+    <div><strong>${esc(speaker(role, rival))}</strong><p>${esc(text)}</p></div></blockquote>`;
 }
 
 export function renderQuest(db, campaign = getCampaign(db)) {
@@ -157,7 +122,7 @@ export function renderCampaign(db) {
       ${chapter ? `
         <div class="creator-kicker">Chapter ${number} of ${CHAPTERS.length}</div>
         <h3>${esc(chapter.title)}</h3>
-        ${scene(speaker(chapter.openingSpeaker, db.rival), chapter.opening)}
+        ${scene(chapter.openingSpeaker, db.rival, chapter.opening)}
         <div class="story-objectives">
           ${paths.map((path, idx) => `
             ${idx ? '<span class="small-note">or</span>' : ''}
@@ -180,13 +145,13 @@ export function renderCampaign(db) {
       <h3>Story Badges <span class="pill">${earned.length}/${CHAPTERS.length}</span></h3>
       ${earned.length ? `<ul>${earned.map(item => `<li class="pill match">◆ ${esc(item.badge)}</li>`).join('')}</ul>`
     : '<p class="small-note">Earn a badge at each chapter milestone.</p>'}
-      <p class="small-note">${xp} Guild XP · ${stamps} Guild ${stamps === 1 ? 'Stamp' : 'Stamps'}</p>
+      <p class="small-note">${xp} Guild XP · ${stamps} Guild ${stamps === 1 ? 'Stamp' : 'Stamps'} earned</p>
     </section>
     <details class="card story-log">
       <summary>Story Log</summary>
       ${[...earned, ...(chapter ? [chapter] : [])].map(item => `<details>
         <summary>${esc(item.title)}</summary>
-        ${scene(speaker(item.openingSpeaker, db.rival), item.opening)}
+        ${scene(item.openingSpeaker, db.rival, item.opening)}
         ${db.story.claimed[item.id] || item === chapter && ready
     ? button(`encounter:${item.id}`, 'Re-read milestone', 'btn sm wide') : ''}
       </details>`).join('')}
@@ -201,8 +166,8 @@ export function renderEncounter(db, chapter, received = false) {
     <section class="card story-chapter">
       ${received ? '<span class="creator-kicker" role="status">Chapter complete</span>' : ''}
       <h3>${esc(chapter.milestone)}</h3>
-      ${scene(speaker(chapter.encounterSpeaker, db.rival), chapter.encounter)}
-      ${chapter.id === 'steady-trail' ? scene(db.rival.name, rival.lesson) : ''}
+      ${scene(chapter.encounterSpeaker, db.rival, chapter.encounter)}
+      ${chapter.id === 'steady-trail' ? scene('rival', db.rival, rival.lesson) : ''}
     </section>
     <section class="card story-comparison">
       <h3>Training journals</h3>

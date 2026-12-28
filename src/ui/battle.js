@@ -7,7 +7,7 @@ import {
   getTypeMultiplier
 } from '../data/creatures.js';
 import { getActiveUnit, getBefriendChance } from '../battle/engine.js';
-import { button, esc } from './kit.js';
+import { button, esc, partnerImage } from './kit.js';
 
 export function renderTypePill(type) {
   const m = TYPE_META[type] || TYPE_META.Leaf;
@@ -63,6 +63,7 @@ function renderTeamDots(team, activeIdx) {
 export function renderBattleModal(state, db, { subMenu = 'root', lastRewards = null } = {}) {
   const playerUnit = getActiveUnit(state, 'player');
   const enemyUnit = getActiveUnit(state, 'enemy');
+  const portrait = unit => partnerImage(db.roster?.find(inst => inst.uid === unit?.uid) || unit, unit?.name || 'Partner');
   const inv = db.inventory || { cloverDew: 0, warmTea: 0, groveTreat: 0 };
   const capText = Number.isFinite(state.healItemCap)
     ? `${state.healItemsUsed}/${state.healItemCap} heals`
@@ -90,7 +91,7 @@ export function renderBattleModal(state, db, { subMenu = 'root', lastRewards = n
 
       <div class="btl-row player-row">
         <div class="btl-sprite player-sprite ${playerUnit?.fainted ? 'fainted' : ''}">
-          <img src="${esc(getSpeciesSpriteSrc(playerUnit?.speciesId))}" alt="${esc(playerUnit?.name || 'Partner')}" draggable="false">
+          ${portrait(playerUnit)}
         </div>
         ${renderCombatantHud(playerUnit, false)}
       </div>
@@ -189,7 +190,7 @@ export function renderBattleModal(state, db, { subMenu = 'root', lastRewards = n
           const disabled = u.fainted || isCur;
           return `
             <button type="button" class="btl-switch-btn ${isCur ? 'current' : ''} ${u.fainted ? 'ko' : ''}" data-act="btlswitch:${idx}" ${disabled ? 'disabled' : ''}>
-              <img src="${esc(getSpeciesSpriteSrc(u.speciesId))}" alt="${esc(u.name)}" draggable="false">
+              ${portrait(u)}
               <div style="flex:1;min-width:0;text-align:left">
                 <div class="line"><strong>${esc(u.name)}</strong><span class="bit">Lv.${u.level}</span></div>
                 <div class="btl-pills">${u.types.map(renderTypePill).join('')}${renderStatusPill(u.status)}</div>

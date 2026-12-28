@@ -7,12 +7,11 @@ import {
   getEffectiveStats,
   getLiftlingDisplayName,
   getSpecies,
-  getSpeciesSpriteSrc,
   isManualCompatible
 } from '../data/creatures.js';
 import { getLevel, getPartyLiftlings } from '../state/selectors.js';
 import { renderTypePill } from './battle.js';
-import { button, esc } from './kit.js';
+import { button, esc, partnerImage } from './kit.js';
 
 export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = null } = {}) {
   const level = getLevel(db);
@@ -38,7 +37,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
         return `
           <section class="card party-card ${isLead ? 'active-card' : ''}">
             <div class="party-head">
-              <img class="party-sprite" src="${esc(getSpeciesSpriteSrc(inst.speciesId))}" alt="${esc(getLiftlingDisplayName(inst))}" draggable="false">
+              ${partnerImage(inst, getLiftlingDisplayName(inst), 'party-sprite')}
               <div style="flex:1;min-width:0">
                 <div class="line wrap">
                   <strong>${esc(getLiftlingDisplayName(inst))}</strong>
@@ -49,6 +48,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
               </div>
             </div>
             <div class="party-btns">
+              ${isLead ? button('wardrobe:partner', 'Partner gear', 'btn sm') : ''}
               ${button(`psummary:${inst.uid}`, isLead ? 'Rename / Summary & Moves' : 'Summary & Moves', 'btn gold sm')}
               ${!isLead ? button(`plead:${inst.uid}`, 'Set Lead', 'btn sm') : ''}
               ${party.length > 1 ? button(`ppartyrem:${inst.uid}`, 'Bench', 'btn sm') : ''}
@@ -65,7 +65,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
           const sp = getSpecies(inst.speciesId);
           return `
             <div class="card roster-row">
-              <img class="party-sprite sm" src="${esc(getSpeciesSpriteSrc(inst.speciesId))}" alt="${esc(getLiftlingDisplayName(inst))}" draggable="false">
+              ${partnerImage(inst, getLiftlingDisplayName(inst), 'party-sprite sm')}
               <div style="flex:1;min-width:0">
                 <strong>${esc(getLiftlingDisplayName(inst))}</strong>
                 <div class="meta-row">${sp.types.map(renderTypePill).join('')}<span class="small-note">${inst.unlockedMoves.length} moves</span></div>
@@ -118,7 +118,7 @@ function renderSummaryScreen(db, inst, level, { swapBenchMoveId = null } = {}) {
     </div>
 
     <section class="card summary-hero">
-      <img class="summary-sprite" src="${esc(getSpeciesSpriteSrc(inst.speciesId))}" alt="${esc(getLiftlingDisplayName(inst))}" draggable="false">
+      ${partnerImage(inst, getLiftlingDisplayName(inst), 'summary-sprite')}
       <div style="flex:1;min-width:0">
         <div class="tc-name-row">
           <label class="sr-only" for="liftling-nick-input">Nickname</label>
