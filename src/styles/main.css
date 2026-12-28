@@ -592,3 +592,171 @@ dialog.guild-sheet {
 @media (max-width: 420px) {
   dialog.guild-sheet { padding-inline: 13px; }
 }
+
+/* Guild enrollment and campaign */
+.creator-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: max(20px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(26px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.creator-panel {
+  width: min(100%, 640px);
+  padding: clamp(15px, 4vw, 30px);
+}
+.creator-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.creator-heading h1 {
+  color: var(--ink);
+  font-size: clamp(23px, 5vw, 37px);
+  letter-spacing: -.03em;
+  -webkit-text-stroke: 0;
+  filter: none;
+  overflow-wrap: anywhere;
+}
+.creator-heading h1:focus { outline: none; }
+.creator-kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: #754a22;
+  font-size: .77rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.creator-dialogue, .story-dialogue {
+  border: 2px solid #c6a971;
+  border-radius: 8px;
+  background: #fff5d8;
+  padding: 12px;
+}
+.creator-dialogue { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; }
+.creator-dialogue p, .story-dialogue p { margin-top: 6px; line-height: 1.45; }
+.creator-dialogue .creator-avatar { width: 56px; height: 56px; background: #dfedca; border-radius: 4px; }
+.creator-controls { justify-content: flex-end; margin-top: 15px; }
+.creator-controls .small-note { margin-right: auto; }
+.creator-form { display: grid; gap: 10px; }
+.creator-form label:not(.creator-choice) { display: block; font-weight: 800; }
+.creator-form input:not([type=radio]), .creator-form select {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  background: #fffdf4;
+  border: 2px solid #87734f;
+  border-radius: 7px;
+}
+
+.creator-form .card { margin: 0; }
+.creator-form .card .creator-fieldset { margin-top: 10px; }
+.creator-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.creator-fieldset legend { padding: 0; margin-bottom: 6px; font-weight: 800; }
+.creator-choice {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 2px solid #baaa82;
+  border-radius: 8px;
+  background: #fffdf0;
+  cursor: pointer;
+}
+.creator-choice:has(:checked) { border-color: #26764e; background: #eaf3d2; box-shadow: inset 0 0 0 1px #26764e; }
+.creator-choice:has(:focus-visible) { outline: 3px solid #1670b6; outline-offset: 2px; }
+.creator-choice input { margin: 0; accent-color: #26764e; }
+.creator-choice small { color: var(--dim); display: block; line-height: 1.3; }
+.creator-style-grid, .creator-selects { display: grid; gap: 8px; }
+.creator-style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.creator-style-grid .creator-choice { flex-wrap: wrap; justify-content: center; text-align: center; gap: 4px; font-size: .85rem; }
+.creator-style-grid .creator-choice span { flex-basis: 100%; }
+.creator-avatar { height: 38px; width: 38px; flex: none; }
+.creator-selects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.creator-selects label { margin-bottom: 4px; }
+.creator-name-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.creator-name-chips .chip { min-height: 44px; min-width: 52px; }
+.creator-rival-options, .creator-starters { display: grid; gap: 7px; }
+.creator-rival-options .creator-choice { margin: 0; }
+.starter-choice { background: var(--starter-tint); }
+.starter-choice img { width: clamp(52px, 12vw, 84px); height: clamp(52px, 12vw, 84px); image-rendering: pixelated; }
+.starter-profile { display: grid; gap: 2px; font-size: .9rem; }
+.starter-profile strong { font: 1rem bit, monospace; }
+.starter-profile .starter-stats { font-size: .78rem; color: #354755; }
+.tc-name-row h3 { overflow-wrap: anywhere; }
+.tc-name-row .creator-avatar { background: #f4e3b9; padding: 2px; border-radius: 4px; }
+.quest-banner {
+  width: min(100%, 740px);
+  min-height: 48px;
+  padding: 7px 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  color: #26382c;
+  background: #fff1c6;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 2px var(--ink);
+  line-height: 1.2;
+}
+.quest-banner small { display: block; margin-top: 2px; }
+.story-chapter > h3, .story-badges > h3 { margin-bottom: 8px; }
+.story-dialogue { margin: 8px 0; overflow-wrap: anywhere; }
+.story-dialogue strong { color: #574022; }
+.story-objectives { display: grid; gap: 6px; margin: 12px 0; }
+.story-objective { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; }
+.story-objective label { margin: 0; font-weight: 800; }
+.story-objective progress { grid-column: 1 / -1; width: 100%; height: 12px; accent-color: #26764e; }
+.story-milestone { border-top: 1px solid #d7bf8b; padding-top: 9px; }
+.story-milestone .btn { margin-top: 8px; }
+.story-badges ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 7px; padding: 0; list-style: none; }
+.story-log summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 800; }
+.story-log details { margin-left: 12px; }
+.story-comparison table { width: 100%; margin-top: 8px; table-layout: fixed; border-collapse: collapse; }
+.story-comparison :is(th, td) { padding: 6px; border-bottom: 1px solid #d7bf8b; text-align: left; overflow-wrap: anywhere; }
+.story-comparison th:first-child { width: 43%; }
+.story-rewards p { margin-top: 6px; }
+.journal-story-actions { margin-bottom: 12px; }
+
+@media (max-width: 410px) {
+  .creator-selects { grid-template-columns: 1fr; }
+  .creator-dialogue { grid-template-columns: 42px 1fr; gap: 8px; }
+  .creator-dialogue .creator-avatar { width: 42px; height: 42px; }
+  .journal-story-actions { grid-template-columns: 1fr; }
+}
+
+.creator-rival-options .creator-choice, .starter-choice { justify-content: flex-start; gap: 14px; }
+.creator-form .creator-choice input[type=radio] { width: 22px; height: 22px; min-width: 22px; flex: 0 0 22px; margin: 0; }
+.creator-rival-options .creator-choice > span, .starter-profile { flex: 1; min-width: 0; text-align: left; }
+
+.tc-identity { flex-direction: row; align-items: flex-start; }
+.tc-partner { width: 100px; flex: 0 0 100px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.tc-edit-name { min-height: 44px; max-width: 100%; text-align: center; overflow-wrap: anywhere; font-weight: 800; }
+.tc-edit-name:hover { background: #f3eacb; border-radius: 6px; }
+.tc-edit-name span { color: #6b705b; }
+.tc-trainer-edit { text-align: left; font-family: bit, monospace; font-size: 1.1rem; }
+.tc-trainer-name { flex: 1; min-width: 0; }
+.tc-rename { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+.tc-rename input { width: 100%; min-width: 0; min-height: 44px; margin: 0; }
+.tc-rename div { display: flex; gap: 4px; }
+.tc-rename button { min-width: 44px; min-height: 44px; border: 2px solid var(--ink); border-radius: 6px; background: #fff4d4; font-weight: bold; }
+.trainer-actions + .btn { margin-top: 14px; }
+@media(max-width: 380px) { .tc-partner { width: 85px; flex-basis: 85px; } }
+
+.creator-style-grid { grid-auto-rows: 1fr; align-items: stretch; gap: 10px; }
+.creator-style-grid .creator-choice { margin: 0; height: 100%; min-height: 92px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
+.creator-style-grid .creator-choice .creator-style-sprite { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; flex: none; }
+.tc-name-row { gap: 10px; align-items: flex-start; }
+.tc-name-row .creator-avatar { flex-shrink: 0; align-self: flex-start; }
+.tc-rename { align-items: center; gap: 6px; min-width: 0; }
+.tc-rename input:focus-visible { outline: none; border-color: #327052; box-shadow: 0 0 0 2px rgba(50,112,82,.35); box-sizing: border-box; }
+.tc-rename div { gap: 6px; justify-content: center; }
+.tc-rename button { height: 36px; min-height: 36px; }
+.tc-partner .tc-rename { flex-direction: column; margin-top: 8px; }
+.tc-partner .tc-rename div { width: 100%; }
+.tc-trainer-name .tc-rename input { flex: 1 1 120px; width: auto; }
+.tc-trainer-name .tc-rename div { flex: 0 0 auto; }
+@media (max-width: 380px) { .tc-trainer-name .tc-rename { gap: 8px; } }

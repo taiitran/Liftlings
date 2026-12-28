@@ -137,35 +137,6 @@ export function makeVisitFingerprint(kind, sessionKey, uniqueToken = '') {
   return cleanTok ? `${cleanKind}:${cleanKey}:${cleanTok}` : `${cleanKind}:${cleanKey}`;
 }
 
-export function createSimulatedGuildFeed(titan, weekKey) {
-  const baseTs = Date.now();
-  const seed = Math.abs(Number(String(weekKey).slice(-2)) || 1);
-  const names = ['Lin', 'Rowan', 'Koa', 'Sol', 'Fern', 'Mira'];
-  const count = 3 + (seed % 3);
-  const strikes = [];
-  for (let i = 0; i < count; i++) {
-    strikes.push({
-      id: `preview-${weekKey}-${i}`,
-      trainerName: names[(seed + i) % names.length],
-      damage: RAID_STRIKE_DAMAGE,
-      createdAt: baseTs - (i + 1) * 42 * 60 * 1000,
-      simulated: true
-    });
-  }
-  const usedHp = count * RAID_STRIKE_DAMAGE;
-  return {
-    weekKey,
-    bossId: titan.id,
-    bossName: titan.name,
-    bossType: titan.type,
-    maxHp: RAID_BOSS_MAX_HP,
-    currentHp: Math.max(RAID_STRIKE_DAMAGE, RAID_BOSS_MAX_HP - usedHp),
-    defeats: 0,
-    strikes,
-    simulated: true
-  };
-}
-
 export function ensureLocalBossForWeek(localBoss, dateOrWeekKey = new Date()) {
   const titan = getWeeklyTitan(dateOrWeekKey);
   if (localBoss && localBoss.weekKey === titan.weekKey && Number.isFinite(localBoss.maxHp) && Number.isFinite(localBoss.currentHp)) {
@@ -177,7 +148,17 @@ export function ensureLocalBossForWeek(localBoss, dateOrWeekKey = new Date()) {
       strikes: Array.isArray(localBoss.strikes) ? localBoss.strikes : []
     };
   }
-  return createSimulatedGuildFeed(titan, titan.weekKey);
+  return {
+    weekKey: titan.weekKey,
+    bossId: titan.id,
+    bossName: titan.name,
+    bossType: titan.type,
+    maxHp: titan.maxHp,
+    currentHp: titan.maxHp,
+    defeats: 0,
+    strikes: [],
+    source: 'local'
+  };
 }
 
 /**
@@ -207,7 +188,6 @@ export function applyRaidStrikeToBoss(bossState, strike, { maxHp = RAID_BOSS_MAX
         trainerName: String(strike?.trainerName || 'Trainer').slice(0, 24),
         damage,
         createdAt: Number(strike?.createdAt) || Date.now(),
-        simulated: false,
         pending: Boolean(strike?.pending)
       },
       ...(current.strikes || [])

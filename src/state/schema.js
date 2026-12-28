@@ -1,5 +1,7 @@
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { validateCartridge } from '../data/plans/cartridge.js';
+import { createStory, hydrateStory, sanitizeRival, sanitizeTrainer } from './campaign.js';
+import { hasSaveProgress } from './guild.js';
 import {
   CAMP_DECOR,
   MANUALS,
@@ -20,7 +22,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -31,10 +33,7 @@ export function tierForCycleCount(cycles = 0) {
   return BADGE_TIERS[idx];
 }
 
-export function sanitizeTrainerName(name) {
-  const cleaned = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  return cleaned || 'Trainer';
-}
+export const sanitizeTrainerName = name => sanitizeTrainer(null, name).name;
 
 export function createDefaultOverworldPos() {
   return {
@@ -99,18 +98,24 @@ function sanitizeRaidState(rawRaid) {
   }
   let localBoss = null;
   if (rawRaid.localBoss && typeof rawRaid.localBoss === 'object' && !Array.isArray(rawRaid.localBoss) && /^\d{4}-W\d{2}$/.test(String(rawRaid.localBoss.weekKey || ''))) {
-    const base = ensureLocalBossForWeek(null, rawRaid.localBoss.weekKey);
+    const oldBoss = rawRaid.localBoss;
+    const base = ensureLocalBossForWeek(null, oldBoss.weekKey);
+    const maxHp = sanitizeNonNegInt(oldBoss.maxHp, RAID_BOSS_MAX_HP) || RAID_BOSS_MAX_HP;
+    const strikes = Array.isArray(oldBoss.strikes) ? oldBoss.strikes
+      .filter(strike => strike && strike.simulated !== true)
+      .slice(0, 30)
+      .map(({ simulated, ...strike }) => strike) : [];
+    // Legacy local bosses started partly damaged by invented strikes. Rebuild from real visits.
+    const legacyLocal = oldBoss.simulated === true;
+    const realDamage = Math.max(strikes.length, strikesByWeek[base.weekKey] || 0) * RAID_STRIKE_DAMAGE;
     localBoss = {
       ...base,
-      weekKey: String(rawRaid.localBoss.weekKey),
-      maxHp: sanitizeNonNegInt(rawRaid.localBoss.maxHp, RAID_BOSS_MAX_HP) || RAID_BOSS_MAX_HP,
-      currentHp: Math.min(
-        sanitizeNonNegInt(rawRaid.localBoss.maxHp, RAID_BOSS_MAX_HP) || RAID_BOSS_MAX_HP,
-        sanitizeNonNegInt(rawRaid.localBoss.currentHp, RAID_BOSS_MAX_HP)
-      ),
-      defeats: sanitizeNonNegInt(rawRaid.localBoss.defeats, 0),
-      strikes: Array.isArray(rawRaid.localBoss.strikes) ? rawRaid.localBoss.strikes.slice(0, 30) : base.strikes,
-      simulated: rawRaid.localBoss.simulated !== false
+      maxHp,
+      currentHp: legacyLocal ? maxHp - realDamage % maxHp
+        : Math.min(maxHp, sanitizeNonNegInt(oldBoss.currentHp, maxHp)),
+      defeats: legacyLocal ? Math.floor(realDamage / maxHp) : sanitizeNonNegInt(oldBoss.defeats, 0),
+      strikes,
+      source: oldBoss.source === 'guild' || oldBoss.simulated === false ? 'guild' : 'local'
     };
   }
   return {
@@ -337,6 +342,7 @@ function sanitizeRosterEntry(entry, level) {
     uid: String(entry.uid),
     speciesId: sp.id,
     nickname,
+    nicknameEditedAt: Number.isSafeInteger(entry.nicknameEditedAt) && entry.nicknameEditedAt > 0 ? entry.nicknameEditedAt : 0,
     activeMoves,
     unlockedMoves: unlocked,
     abilityId: entry.abilityId && entry.abilityId === sp.abilityId ? entry.abilityId : (sp.abilityId || entry.abilityId),
@@ -415,6 +421,9 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     customRegions: [],
     customExercises: [],
     trainerName: 'Trainer',
+    trainer: sanitizeTrainer(),
+    rival: sanitizeRival(),
+    story: createStory(),
     activeMap: 'grove-camp',
     seenStoryBeats: {},
     badges: {},
@@ -437,7 +446,9 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
   }
   const base = createDefaultSave(defaultStart);
   const isPreV4 = (raw.schemaVersion || 1) < 4;
-  const pet = raw.pet === 0 || raw.pet === 1 || raw.pet === 2 ? raw.pet : null;
+  const savedStarter = Array.isArray(raw.roster) && raw.roster.find(entry =>
+    entry?.uid === 'starter-0' && SPECIES[entry.speciesId]?.isStarter);
+  const pet = [0, 1, 2].includes(raw.pet) ? raw.pet : SPECIES[savedStarter?.speciesId]?.petIdx ?? null;
   const migrated = {
     ...base,
     ...raw,
@@ -461,7 +472,8 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     frontierStamps: Array.isArray(raw.frontierStamps) ? raw.frontierStamps.slice() : [],
     customRegions: Array.isArray(raw.customRegions) ? raw.customRegions.slice() : [],
     customExercises: Array.isArray(raw.customExercises) ? raw.customExercises.filter(ex => ex && typeof ex.id === "string" && typeof ex.name === "string" && typeof ex.primaryMuscle === "string" && Array.isArray(ex.secondaryMuscles) && Array.isArray(ex.defaultRepRange) && Array.isArray(ex.swapTags)).map(ex => ({ ...ex })) : [],
-    trainerName: sanitizeTrainerName(raw.trainerName),
+    trainer: sanitizeTrainer(raw.trainer, raw.trainerName),
+    rival: sanitizeRival(raw.rival),
     activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',
     seenStoryBeats: sanitizeSeenStoryBeats(raw.seenStoryBeats),
     badges: {},
@@ -480,6 +492,8 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
   migrated.roster = rp.roster;
   migrated.party = rp.party;
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
+  migrated.trainerName = migrated.trainer.name;
+  migrated.story = hydrateStory(raw.story, migrated, hasSaveProgress(migrated));
   return migrated;
 }
 
@@ -544,7 +558,9 @@ export function summarizeSave(save) {
   return {
     schemaVersion: s.schemaVersion,
     pet: s.pet,
-    trainerName: s.trainerName,
+    trainer: s.trainer,
+    rival: s.rival,
+    story: s.story,
     level: visits + 1,
     visits,
     regionVisits,
@@ -572,7 +588,9 @@ function saveFingerprint(save) {
     .join(',');
   return JSON.stringify({
     pet: s.pet,
-    trainerName: s.trainerName,
+    trainer: s.trainer,
+    rival: s.rival,
+    story: s.story,
     hearts: s.hearts,
     week: s.week,
     start: s.start,
@@ -610,7 +628,7 @@ export function validateSaveBackup(raw, currentDb = null) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, errors: ['Backup must be a JSON object.'], duplicate: false, save: null, summary: null };
   }
-  if (raw.schemaVersion != null && ![1, 2, 3, 4, 5, 6].includes(raw.schemaVersion)) {
+  if (raw.schemaVersion != null && (!Number.isInteger(raw.schemaVersion) || raw.schemaVersion < 1 || raw.schemaVersion > SAVE_SCHEMA_VERSION)) {
     errors.push(`Unsupported schemaVersion: ${raw.schemaVersion}.`);
   }
   if (raw.raidState != null && (typeof raw.raidState !== 'object' || Array.isArray(raw.raidState))) {

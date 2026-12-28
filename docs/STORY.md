@@ -88,3 +88,22 @@ Clearing all 6 Badges in any Region unlocks its **Master Circuit** replay option
 - Players can run a Frontier expedition **anytime** without interrupting or resetting their active Region.
 - Every Frontier session (Full or Short) awards **`+100 XP` / `+1 Level`**, a **Frontier Stamp** for the Trainer Card, and equal **Co-op Raid Strike** power.
 - Narrative hook: Frontier Scouts collect stamps to map new islands for future premade and custom Regions.
+
+---
+
+## 6. Grove Guild Campaign
+
+Professor Tansy introduces the Guild after sign-in or Guest selection on a new save. The Trainer chooses a name, look, accent, Guild title, and a rival with a distinct training personality before picking one of the original starters. Returning Trainers can use **Customize Trainer & Rival** in their Trainer Card or Journal.
+
+| Chapter | Objective | Story Badge |
+| --- | --- | --- |
+| A Rookie’s First Step | First logged workout | Trail Seed |
+| The Steady Trail | Two training days in any seven-day span or four total workouts | Twin Tracks |
+| Lantern Watch | Five total workouts | Hearth Lantern |
+| The Ferry Circuit | Two Region Badges or eight total workouts | Waypoint Crest |
+| The Open Gate | Ten total workouts | Gatekeeper Seal |
+| Champion’s Lantern | Four Region Badges or twelve total workouts | Champion Flame |
+
+The Camp quest points to the active objective or milestone. At each milestone, a short scene compares the latest training block with the rival’s chapter benchmark. Visits and working sets appear in the comparison. Working set totals and loads never affect eligibility or rewards. Each chapter awards a Story Badge, Guild XP, and Guild Stamps once. Partner XP and leveling keep their existing workout rules. The Story Log lets Trainers revisit unlocked scenes.
+
+The save remains under `liftlings.v1`. Schema 7 adds Trainer and Rival profiles, an intro completion flag, qualified objectives, and a ledger of chapter claims. Older local and cloud saves keep their logs and Region progress. The migration evaluates objectives against active and archived Region and Frontier workouts plus earned Region Badges. Guild sync reconciles Trainer and Rival edits independently and merges chapter claims by chapter ID.

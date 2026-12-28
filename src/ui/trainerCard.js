@@ -1,3 +1,5 @@
+import { GUILD_TITLES } from '../data/campaign.js';
+import { renderTrainerAvatar } from './campaign.js';
 import { getAllRegions } from '../data/plans/index.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
 import { STICKERS, getLiftlingDisplayName, getSpeciesSpriteSrc } from '../data/creatures.js';
@@ -63,7 +65,7 @@ function badgeEmblemSvg(badgeId, tier, earned, accent = '#2f8a57') {
   `;
 }
 
-export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBadgeId = null, polishKey = null } = {}) {
+export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBadgeId = null, polishKey = null, editing = null } = {}) {
   const regions = getAllRegions(db.customRegions);
   const tabId = activeRegionTab && regions.some(r => r.id === activeRegionTab)
     ? activeRegionTab
@@ -96,17 +98,22 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
   return `
     <section class="tc-hero card">
       <div class="tc-identity">
-        <div class="tc-pet">${leadImg}</div>
+        <div class="tc-partner">
+          <div class="tc-pet">${leadImg}</div>
+          ${editing === 'partner' ? `<form data-card-rename="partner" class="tc-rename"><label class="sr-only" for="card-partner-name">Partner nickname</label><input id="card-partner-name" name="name" maxlength="18" value="${esc(leadName)}"><div><button type="submit" aria-label="Save partner nickname">✓</button><button type="button" data-act="cardcancel" aria-label="Cancel partner nickname">×</button></div></form>` : `<button type="button" class="tc-edit-name" data-act="cardedit:partner" aria-label="Edit partner nickname">${esc(leadName)} <span aria-hidden="true">✎</span></button>`}
+          <span class="pill">Lv. ${level}</span>
+        </div>
         <div class="tc-meta">
           <div class="tc-name-row">
-            <label class="sr-only" for="trainer-name-input">Trainer Name</label>
-            <input id="trainer-name-input" maxlength="24" value="${esc(db.trainerName || 'Trainer')}" placeholder="Trainer">
-            ${button('tcsave', 'Save', 'btn gold sm')}
+            ${renderTrainerAvatar(db.trainer)}
+            <div class="tc-trainer-name">
+              ${editing === 'trainer' ? `<form data-card-rename="trainer" class="tc-rename"><label class="sr-only" for="card-trainer-name">Trainer name</label><input id="card-trainer-name" name="name" maxlength="24" required value="${esc(db.trainer.name)}"><div><button type="submit" aria-label="Save trainer name">✓</button><button type="button" data-act="cardcancel" aria-label="Cancel trainer name">×</button></div></form>` : `<button type="button" class="tc-edit-name tc-trainer-edit" data-act="cardedit:trainer" aria-label="Edit trainer name">${esc(db.trainer.name)} <span aria-hidden="true">✎</span></button>`}
+              <span class="small-note">${esc(GUILD_TITLES[db.trainer.title])}</span>
+            </div>
           </div>
           <div class="meta-row">
             <span class="pill accent">Rank: ${esc(rank.name)}</span>
             <span class="pill">${esc(getPlazaTitleMeta(db.plazaTitle).label)}</span>
-            <span class="pill">${esc(leadName)} · Lv. ${level}</span>
           </div>
           <div class="tc-rank-bar-wrap">
             <div class="bar"><i style="width:${rank.progress}%"></i></div>
@@ -203,12 +210,14 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
     </section>
 
     <div class="trainer-actions">
+      ${button('campaign', 'Story Campaign', 'btn')}
       ${button('party', 'Party & Moves', 'btn gold')}
       ${button('sail:grove-plaza', 'Grove Plaza', 'btn')}
       ${button('account', 'Guild Account', 'btn')}
       ${button('shop', 'Camp Shop', 'btn')}
       ${button('playhub', 'Rest-Day Play', 'btn')}
       ${button('guide', 'Field Guide', 'btn')}
+      ${button('customize', 'Style &amp; Rival', 'btn')}
     </div>
     ${button('home', 'Back to camp', 'btn wide')}
   `;

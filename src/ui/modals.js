@@ -179,6 +179,10 @@ export function renderJournalModal(db, region, restoreState = null, pwaState = n
       <span>${fStamps.length} stamps</span>
       <span>${(db.stickers || []).length}/${STICKERS.length} stickers</span>
     </div>
+    <div class="trainer-actions journal-story-actions">
+      ${button('campaign', 'Story Campaign', 'btn gold')}
+      ${button('customize', 'Style &amp; Rival', 'btn')}
+    </div>
     ${(db.stickers || []).length ? `
       <section class="card">
         <h3>Journal Stickers</h3>

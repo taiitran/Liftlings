@@ -30,9 +30,9 @@ import {
   VALID_MAPS,
   createDefaultSave,
   migrateSave,
-  sanitizeTrainerName,
   tierForCycleCount
 } from './schema.js';
+import { getCampaign, getEncounterStats, qualifyStory, sanitizeRival, sanitizeTrainer } from './campaign.js';
 import {
   isFrontierKey,
   frontierIdFromKey,
@@ -68,14 +68,16 @@ export function createStore(storage = globalThis.localStorage) {
 
   function persist({ fromCloud = false } = {}) {
     let serialized;
+    const story = qualifyStory(db);
     try {
-      serialized = JSON.stringify(db);
+      serialized = JSON.stringify({ ...db, story });
       storage?.setItem?.(SAVE_KEY, serialized);
       writeError = false;
     } catch {
       writeError = true;
       return false;
     }
+    db.story = story;
     const changed = serialized !== lastSaved;
     lastSaved = serialized;
     if (changed && !fromCloud) saveListeners.forEach(listener => listener());
@@ -216,15 +218,44 @@ export function createStore(storage = globalThis.localStorage) {
     return { evolutions, movePrompts, autoEquipped };
   }
 
-  function adoptStarter(petIdx) {
-    if (db.pet !== null || ![0, 1, 2].includes(petIdx)) return false;
-    db.pet = petIdx;
+  function withStarter(petIdx, nickname = '') {
     const lv = getLevel(db);
-    const spId = getStarterSpeciesId(petIdx, +(lv >= 5) + +(lv >= 11));
-    const starter = createLiftlingInstance({ uid: 'starter-0', speciesId: spId, level: lv });
-    db.roster = [starter];
-    db.party = [starter.uid];
-    return persist();
+    const speciesId = getStarterSpeciesId(petIdx, +(lv >= 5) + +(lv >= 11));
+    const starter = createLiftlingInstance({ uid: 'starter-0', speciesId, level: lv, nickname });
+    if (nickname.trim()) starter.nicknameEditedAt = Date.now();
+    return { pet: petIdx, roster: [...db.roster, starter], party: db.party.length ? db.party : [starter.uid] };
+  }
+
+  function adoptStarter(petIdx, nickname = '') {
+    if (db.pet !== null || ![0, 1, 2].includes(petIdx)) return false;
+    return replaceDb({ ...db, ...withStarter(petIdx, nickname), story: { ...db.story, introComplete: true } });
+  }
+
+  function updateIdentity(trainer, rival, { finishIntro = false, petIdx, nickname } = {}) {
+    if (finishIntro && (db.story.introComplete || (db.pet === null && ![0, 1, 2].includes(petIdx)))) return false;
+    const nextTrainer = sanitizeTrainer({ ...db.trainer, ...trainer, editedAt: db.trainer.editedAt });
+    const nextRival = sanitizeRival({ ...db.rival, ...rival, editedAt: db.rival.editedAt });
+    const clock = Date.now();
+    if (JSON.stringify(nextTrainer) !== JSON.stringify(db.trainer)) {
+      nextTrainer.editedAt = Math.max(clock, db.trainer.editedAt + 1);
+    }
+    if (JSON.stringify(nextRival) !== JSON.stringify(db.rival)) {
+      nextRival.editedAt = Math.max(clock, db.rival.editedAt + 1);
+    }
+    const starter = finishIntro && db.pet === null ? withStarter(petIdx, nickname || '') : {};
+    if (!finishIntro && nickname !== undefined) {
+      const lead = db.roster.find(item => item.uid === db.party[0]);
+      if (lead) starter.roster = db.roster.map(item => item.uid === lead.uid ? { ...item, nickname: String(nickname).replace(/\s+/g, ' ').trim().slice(0, 18) || SPECIES[item.speciesId].name, nicknameEditedAt: Math.max(Date.now(), (item.nicknameEditedAt || 0) + 1) } : item);
+    }
+    const story = finishIntro ? { ...db.story, introComplete: true } : db.story;
+    return replaceDb({ ...db, ...starter, trainer: nextTrainer, trainerName: nextTrainer.name, rival: nextRival, story });
+  }
+
+  function claimChapter(chapterId) {
+    const { chapter, ready } = getCampaign(db);
+    if (!ready || chapter.id !== chapterId) return false;
+    const claimed = { ...db.story.claimed, [chapterId]: { at: Date.now(), ...getEncounterStats(db, chapter) } };
+    return replaceDb({ ...db, story: { ...db.story, claimed } });
   }
 
   function addLiftlingToRoster(speciesId, { nickname = null, variant = 'default', addToPartyIfSpace = true } = {}) {
@@ -282,9 +313,9 @@ export function createStore(storage = globalThis.localStorage) {
     const inst = (db.roster || []).find(r => r.uid === uid);
     if (!inst) return null;
     const cleaned = String(nickname ?? '').replace(/\s+/g, ' ').trim().slice(0, 18);
-    inst.nickname = cleaned || SPECIES[inst.speciesId]?.name || inst.nickname;
-    persist();
-    return inst.nickname;
+    const name = cleaned || SPECIES[inst.speciesId]?.name || inst.nickname;
+    const roster = db.roster.map(item => item.uid === uid ? { ...item, nickname: name, nicknameEditedAt: Math.max(Date.now(), (item.nicknameEditedAt || 0) + 1) } : item);
+    return replaceDb({ ...db, roster }) ? name : null;
   }
 
   function equipMove(uid, moveId, replaceSlotIdx = null) {
@@ -771,10 +802,8 @@ export function createStore(storage = globalThis.localStorage) {
   }
 
   function setTrainerName(name) {
-    const next = sanitizeTrainerName(name);
-    db.trainerName = next;
-    persist();
-    return next;
+    updateIdentity({ name });
+    return db.trainer.name;
   }
 
   function setActiveMap(mapId, pos = null) {
@@ -851,6 +880,8 @@ export function createStore(storage = globalThis.localStorage) {
     saveCustomRegion,
     deleteCustomRegion,
     adoptStarter,
+    updateIdentity,
+    claimChapter,
     addLiftlingToRoster,
     setLeadPartner,
     addToParty,

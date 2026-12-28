@@ -15,7 +15,7 @@ function formatAgo(ts) {
   return `${Math.round(hrs / 24)}d ago`;
 }
 
-export function renderRaidModal(db, { mode = 'preview', online = true } = {}) {
+export function renderRaidModal(db, { connected = false } = {}) {
   const titan = getWeeklyTitan();
   const boss = ensureLocalBossForWeek(db?.raidState?.localBoss, titan.weekKey);
   const hpRatio = Math.max(0, Math.min(1, boss.currentHp / Math.max(1, boss.maxHp)));
@@ -25,7 +25,7 @@ export function renderRaidModal(db, { mode = 'preview', online = true } = {}) {
   const unlockedTitles = new Set(db?.unlockedTitles || ['newcomer']);
   const activeTitle = db?.plazaTitle || 'newcomer';
   const typeMeta = TYPE_META[titan.type] || TYPE_META.Leaf;
-  const isPreview = boss.simulated !== false || mode !== 'live' || !online;
+  const live = connected && boss.source === 'guild';
 
   return `
     <section class="card raid-hero">
@@ -41,7 +41,7 @@ export function renderRaidModal(db, { mode = 'preview', online = true } = {}) {
           <p class="small-note">${esc(titan.title)} · Week ${esc(titan.weekKey)}</p>
           <p class="small-note">${esc(titan.lore)}</p>
           <div class="meta-row" style="margin-top:6px">
-            <span class="pill ${isPreview ? '' : 'match'}">${isPreview ? 'Local Preview Mode' : 'Live Guild Raid'}</span>
+            <span class="pill ${live ? 'match' : ''}">${live ? 'Live Guild Raid' : boss.source === 'guild' ? 'Saved Guild Raid' : 'Local Raid'}</span>
             <span class="pill accent">Defeats: ${boss.defeats || 0}</span>
           </div>
         </div>
@@ -49,7 +49,7 @@ export function renderRaidModal(db, { mode = 'preview', online = true } = {}) {
 
       <div class="raid-hp-box">
         <div class="line">
-          <strong>Shared Guild HP</strong>
+          <strong>${live ? 'Shared Guild HP' : 'Raid HP on this device'}</strong>
           <span class="bit">${boss.currentHp}/${boss.maxHp} (${hpPct}%)</span>
         </div>
         <div class="raid-hp-track"><i style="width:${hpPct}%"></i></div>
@@ -92,8 +92,7 @@ export function renderRaidModal(db, { mode = 'preview', online = true } = {}) {
 
     <section class="card">
       <div class="line wrap">
-        <h3>Recent Guild Strikes</h3>
-        ${isPreview ? '<span class="pill">Preview Feed</span>' : '<span class="pill match">Live Feed</span>'}
+        <h3>Recent Raid Strikes</h3>
       </div>
       <div class="strike-feed">
         ${(boss.strikes || []).slice(0, 8).map(st => `

@@ -6,6 +6,13 @@ import { buildProfilePayload, fetchCloudSave, uploadCloudSave, upsertPublicProfi
 
 export const CLOUD_SYNC_KEY = 'liftlings.cloudSync';
 
+function needsCampaignMerge(local, cloud) {
+  return local.trainer.editedAt > cloud.trainer.editedAt || local.rival.editedAt > cloud.rival.editedAt
+    || (local.story.introComplete && !cloud.story.introComplete)
+    || local.story.qualified.some(id => !cloud.story.qualified.includes(id))
+    || Object.keys(local.story.claimed).some(id => !cloud.story.claimed[id]);
+}
+
 export function createCloudSync({
   store, storage = globalThis.localStorage, getClient = getSupabaseClient, online = isOnlineNow,
   now = Date.now, debounceMs = 1800, canApply = () => true, onApply = () => {}, onStatus = () => {}
@@ -71,7 +78,7 @@ export function createCloudSync({
     if (!hasSaveProgress(cloud)) return local;
     if (!hasSaveProgress(local)) return cloud;
     if (revision === meta.revision) return local;
-    if (meta.revision && !meta.dirty) return cloud;
+    if (meta.revision && !meta.dirty && !needsCampaignMerge(local, cloud)) return cloud;
     return (meta.changedAt || 0) > Date.parse(revision)
       ? mergeSaveProgress(cloud, local)
       : mergeSaveProgress(local, cloud);
@@ -112,7 +119,7 @@ export function createCloudSync({
         savingGeneration = generation;
         const snapshot = migrateSave(JSON.parse(JSON.stringify(store.getDb())));
         let revision = row?.updated_at ?? null;
-        if (!cloud || !sameSave(snapshot, cloud)) {
+        if (!cloud || row.schema_version < snapshot.schemaVersion || !sameSave(snapshot, cloud)) {
           const saved = await uploadCloudSave(id, snapshot, revision, client);
           if (!stillActive()) return;
           if (saved.stale) continue;

@@ -33,6 +33,9 @@ import {
   hasStoryBeat
 } from './state/selectors.js';
 import { createStore } from './state/store.js';
+import { CHAPTERS, GUILD_TITLES, INTRO_LINES, RIVAL_NAMES, TRAINER_ACCENTS } from './data/campaign.js';
+import { getCampaign } from './state/campaign.js';
+import { renderCampaign, renderCustomization, renderEncounter, renderIntro, renderQuest } from './ui/campaign.js';
 import { getStoryBeat, storyBeatKey } from './data/story.js';
 import {
   MANUALS,
@@ -61,7 +64,7 @@ import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
 import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
 import { renderAccountModal, renderSyncStatus, renderWelcome, togglePasswordVisibility } from './ui/account.js';
 import { createAuthFlow, normalizeCode } from './ui/authFlow.js';
-import { GUEST_MODE_KEY, shouldShowWelcome } from './state/guild.js';
+import { GUEST_MODE_KEY, hasSaveProgress, shouldShowWelcome } from './state/guild.js';
 import { renderRaidModal } from './ui/raid.js';
 import { renderEmotePickerModal, renderInspectTrainerModal } from './ui/plaza.js';
 import {
@@ -76,7 +79,7 @@ import { createAuthService } from './net/auth.js';
 import { createCloudSync } from './net/cloudSync.js';
 import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
-import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
+import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime } from './ui/kit.js';
 import {
   createBuilderDraft,
   buildCartridgeFromDraft,
@@ -104,7 +107,8 @@ const pwa = createPwaController({
   isBusy: () => cur != null || battleState != null,
   onChange: () => syncPwaUi()
 });
-let pick = 1;
+let intro = null;
+let loadingGuildSave = false;
 let tm = null;
 let ac = null;
 let game = null;
@@ -119,6 +123,7 @@ let currentNearby = null;
 let showTouchPad = false;
 let pendingBeat = null;
 let tcTab = null;
+let tcEditing = null;
 let tcBadgeId = null;
 let tcPolishKey = null;
 let battleState = null;
@@ -138,7 +143,7 @@ try { guestMode = localStorage.getItem(GUEST_MODE_KEY) === 'true'; } catch {}
 let started = false;
 let welcomeActive = false;
 let plazaSession = null;
-let plazaMode = 'preview';
+let plazaMode = 'local';
 let plazaOnlineCount = 1;
 let inspectingPeerId = null;
 
@@ -149,7 +154,7 @@ const level = () => getLevel(db());
 const stage = () => getStage(db());
 const cleared = w => isWeekCleared(db(), w, region());
 const clears = () => getClears(db(), region());
-const petName = (i = db().pet, s = stage()) => nameAt(i, s);
+const petName = () => getLiftlingDisplayName(getLeadLiftling(db())) || nameAt(db().pet ?? 0, stage());
 
 const dialogue = createDialogueController({
   rootEl: dialogueRoot,
@@ -219,7 +224,7 @@ pop.addEventListener('cancel', event => {
 function dialog(title, content, { backAction } = {}) {
   const normalizedTitle = title === 'Build Region' ? 'New Region' : title;
   if (!pop.open) modalStack.reset();
-  const snapshot = { nodes: [...pop.childNodes], scroll: pop.scrollTop, className: pop.className };
+  const snapshot = { nodes: [...pop.childNodes], scroll: pop.scrollTop, className: pop.className, story: db().story };
   modalStack.navigate(normalizedTitle, snapshot);
   pop.classList.remove('exercise-sheet', 'guild-sheet');
   const isBuilder = builderDraft && (normalizedTitle === 'New Region' || normalizedTitle === 'Edit Region');
@@ -232,27 +237,73 @@ function dialog(title, content, { backAction } = {}) {
   pop.scrollTop = 0;
 }
 
-function choose() {
+function showIntro({ focusAdvance = false } = {}) {
   overworld?.destroy();
   overworld = null;
   plazaSession?.destroy();
   plazaSession = null;
   dialogue.close(true);
-  show(
-    '<main class="landing">'
-    + '<div class="hero"><h1><span class="spark"></span>Choose your starter<span class="spark"></span></h1><p>Every workout helps your partner grow.</p></div>'
-    + '<div class="choices" aria-label="Starter creatures">'
-    + kin.map(([names], i) =>
-      '<button type="button" class="choice ' + (pick === i ? 'active' : '') + '" data-act="pick:' + i + '" aria-pressed="' + (pick === i) + '">'
-      + marker + '<span class="beast">' + beast(i) + '</span><span class="nametag">' + elem(i) + names[0] + '</span></button>'
-    ).join('')
-    + '</div>'
-    + '<section class="speech panel line" aria-live="polite"><div><div class="row"><h2>' + kin[pick][0][0]
-    + '</h2><span class="typebadge" style="color:' + kin[pick][3] + ';border-color:currentColor;background:' + kin[pick][4] + '">'
-    + elem(pick) + kin[pick][1] + '</span></div><p>' + kin[pick][2] + '</p></div>'
-    + button('adopt', icon('paw') + 'Choose ' + kin[pick][0][0], 'btn gold')
-    + '</section></main>'
-  );
+  const s = db();
+  const starterOnly = s.story.introComplete;
+  intro ??= { step: 'welcome', line: 0, trainer: s.trainer, rival: s.rival, pet: null };
+  if (starterOnly) intro.step = 'starter';
+  app.innerHTML = renderIntro({ ...intro, existingStarter: s.pet, starterOnly });
+  window.scrollTo(0, 0);
+  const focus = focusAdvance && intro.step === 'welcome' ? '[data-act="intronext"]' : '#creator-heading';
+  $(focus).focus({ preventScroll: true });
+}
+
+function readCreatorFields(form) {
+  const fields = Object.fromEntries(new FormData(form));
+  const { trainerName, style, accent, title, rivalName, archetype } = fields;
+  return {
+    trainer: style === undefined ? intro?.trainer : { ...(trainerName === undefined ? {} : { name: trainerName }), style, accent, title },
+    rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype },
+    pet: fields.pet == null ? intro?.pet : Number(fields.pet),
+    nickname: fields.nickname ?? intro?.nickname
+  };
+}
+
+function saveCreator(form) {
+  const { trainer, rival, pet, nickname } = readCreatorFields(form);
+  const step = form.dataset.creatorForm;
+  if (step === 'customize') {
+    if (store.updateIdentity(trainer, rival, { nickname })) {
+      perform('modalback');
+      camp();
+      notice('Style and Rival saved.');
+      return;
+    }
+  } else {
+    Object.assign(intro, { trainer, rival, pet, nickname });
+    if (step === 'trainer' || (step === 'rival' && db().pet === null)) {
+      intro.step = step === 'trainer' ? 'rival' : 'starter';
+      showIntro();
+      return;
+    }
+    const saved = db().story.introComplete
+      ? store.adoptStarter(pet, nickname)
+      : store.updateIdentity(trainer, rival, { finishIntro: true, petIdx: pet, nickname });
+    if (saved) {
+      chime([392, 494, 587, 784]);
+      render();
+      return;
+    }
+  }
+  const error = form.querySelector('[data-creator-error]');
+  error.textContent = 'Couldn’t save your choices on this device. Please try again.';
+  error.hidden = false;
+}
+
+function showCampaign() {
+  dialog('Story Campaign', renderCampaign(db()));
+}
+
+function showEncounter(id, received = false) {
+  const chapter = CHAPTERS.find(item => item.id === id);
+  const campaign = getCampaign(db());
+  if (!chapter || !(db().story.claimed[id] || campaign.ready && campaign.chapter.id === id)) return;
+  dialog(chapter.title, renderEncounter(db(), chapter, received));
 }
 
 function getNextSessionInfo() {
@@ -286,7 +337,8 @@ function playStoryBeat(kind, weekIdx = db().week, { force = false, cycle = null,
   const effCycle = cycle ?? getRegionCycleCount(s, r.id);
   const key = storyBeatKey(r.id, kind, weekIdx, effCycle);
   if (!force && hasStoryBeat(s, key)) return false;
-  const lines = getStoryBeat(r, kind, weekIdx, { cycle: effCycle, badgeTier });
+  const lines = getStoryBeat(r, kind, weekIdx, { cycle: effCycle, badgeTier }).map(line =>
+    line.portrait === 'rival' ? { ...line, speaker: 'Rival ' + s.rival.name } : line);
   dialogue.play(lines, {
     action,
     onDone: () => {
@@ -331,7 +383,8 @@ function showTrainerCard({ preserveTab = true } = {}) {
   dialog('Trainer Card', renderTrainerCardModal(s, {
     activeRegionTab: tcTab,
     selectedBadgeId: tcBadgeId,
-    polishKey: tcPolishKey
+    polishKey: tcPolishKey,
+    editing: tcEditing
   }));
 }
 
@@ -418,6 +471,7 @@ const cloudSync = createCloudSync({
   store,
   canApply: () => !battleState && (!pop.open || (accountIsOpen() && !cur)),
   onApply: () => {
+    if (loadingGuildSave && hasSaveProgress(db())) loadingGuildSave = false;
     if (!welcomeActive) render();
     if (accountIsOpen() && guild.getState().view === 'account') showAccount();
   },
@@ -446,18 +500,26 @@ function rememberRecovery(user) {
 function activateGuildUser(user) {
   const changed = currentUser?.id !== user?.id;
   currentUser = user || null;
-  if (changed && user && welcomeActive) {
-    welcomeActive = false;
+  if (!changed) return;
+  const wasWelcome = welcomeActive;
+  if (user) welcomeActive = false;
+  loadingGuildSave = Boolean(user && !hasSaveProgress(db()));
+  const connection = cloudSync.connect(user?.id || null);
+  if (loadingGuildSave) {
     render();
-  }
-  if (changed && !welcomeActive && db().pet != null && db().activeMap === 'grove-plaza' && !cur && !battleState) {
-    // Connect before creating presence so the local save's ownership check already applies.
-    cloudSync.connect(user?.id || null);
+    connection.then(() => {
+      if (currentUser?.id !== user.id || !loadingGuildSave) return;
+      loadingGuildSave = false;
+      render();
+    });
+  } else if (wasWelcome && user) {
+    render();
+  } else if (!welcomeActive && db().pet != null && db().activeMap === 'grove-plaza' && !cur && !battleState) {
     camp();
-  } else if (changed) {
-    cloudSync.connect(user?.id || null);
   }
-  if (changed && user) flushOfflineRaidStrikes({ quiet: true });
+  if (user) connection.then(() => {
+    if (currentUser?.id === user.id) flushOfflineRaidStrikes({ quiet: true });
+  });
 }
 
 async function submitGuildForm(fields, { resend = false } = {}) {
@@ -496,8 +558,7 @@ async function submitGuildForm(fields, { resend = false } = {}) {
 function showRaidShrine() {
   const titan = getWeeklyTitan();
   dialog(`${titan.name}`, renderRaidModal(db(), {
-    mode: currentUser && auth.configured() ? 'live' : plazaMode,
-    online: isOnlineNow()
+    connected: Boolean(currentUser && auth.configured() && !cloudSync.getState().needsLink && isOnlineNow())
   }));
 }
 
@@ -509,10 +570,16 @@ function showInspectPeer(peer) {
   dialog(`${peer.trainerName}`, renderInspectTrainerModal(peer, { cheerCooldownSec: sec }));
 }
 
+function plazaStatus() {
+  if (plazaMode === 'live') return 'Live Plaza · ' + plazaOnlineCount + (plazaOnlineCount === 1 ? ' Trainer' : ' Trainers');
+  if (plazaMode === 'connecting') return 'Connecting to Guild';
+  return 'Local Plaza';
+}
+
 function syncPlazaHudOnly() {
   const badge = $('#plaza-status-pill');
   if (badge) {
-    badge.textContent = (plazaMode === 'live' ? 'Live Plaza' : 'Preview Mode') + ' · ' + plazaOnlineCount + ' Trainers';
+    badge.textContent = plazaStatus();
     badge.classList.toggle('match', plazaMode === 'live');
   }
   const bossPill = $('#plaza-boss-hp');
@@ -563,7 +630,7 @@ function buildSelfPlazaProfile() {
     id: currentUser?.id || `local-${(s.trainerName || 'trainer').toLowerCase().replace(/[^a-z0-9]/g, '') || 'self'}`,
     trainerName: s.trainerName || 'Trainer',
     trainerRank: rank.name,
-    plazaTitle: getPlazaTitleMeta(s.plazaTitle).label,
+    plazaTitle: s.plazaTitle === 'newcomer' ? GUILD_TITLES[s.trainer.title] : getPlazaTitleMeta(s.plazaTitle).label,
     leadSpeciesId: lead?.speciesId || 'mossby',
     leadStage: stage(),
     leadVariant: lead?.variant || 'default',
@@ -593,7 +660,7 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
   let config;
   if (mode === 'wild') config = buildWildEncounter(r, weekIdx, lv);
   else if (mode === 'dojo') config = buildDojoTeam(r, weekIdx, lv, { practice });
-  else if (mode === 'rival') config = buildRivalTeam(r, weekIdx, lv);
+  else if (mode === 'rival') config = buildRivalTeam(r, weekIdx, lv, s.rival.name);
   else config = buildArenaTeam(lv);
 
   battleState = createBattle({
@@ -647,7 +714,7 @@ function handleWorldInteract(interactable) {
     case 'rival':
       playStoryBeat('rival', info.w, {
         force: true,
-        action: { label: 'Spar Koa', onClick: () => startBattle('rival', info.w) }
+        action: { label: 'Spar ' + s.rival.name, onClick: () => startBattle('rival', info.w) }
       });
       break;
     case 'master': {
@@ -713,8 +780,8 @@ function camp() {
   const mapObj = isPlaza
     ? createGrovePlazaMap(weeklyTitan)
     : isIsland
-      ? createIslandMap(r, w)
-      : createGroveCampMap(placedDecor);
+      ? createIslandMap(r, w, s.rival.name)
+      : createGroveCampMap(placedDecor, s.rival.name);
   const mapLabel = isPlaza
     ? 'Grove Plaza'
     : isIsland
@@ -734,6 +801,7 @@ function camp() {
     + '<span class="hud-tokens">' + required.map(l => '<span class="token sm ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</span>'
     + '</div></section>'
 
+    + (!isIsland && !isPlaza ? renderQuest(s) : '')
     + '<section class="panel world-shell" aria-label="Interactive pixel overworld">'
     + '<div class="world-top">'
     + '<span class="world-loc bit">' + esc(mapLabel) + '</span>'
@@ -745,7 +813,7 @@ function camp() {
     + '</div></div>'
     + (isPlaza
       ? '<div class="plaza-hud-bar">'
-        + '<span id="plaza-status-pill" class="pill">' + (plazaMode === 'live' ? 'Live Plaza' : 'Preview Mode') + ' · ' + plazaOnlineCount + ' Trainers</span>'
+        + '<span id="plaza-status-pill" class="pill">' + esc(plazaStatus()) + '</span>'
         + '<button type="button" class="raid-mini-btn" data-act="raid">'
         + '<span>' + esc(weeklyTitan.name) + '</span>'
         + '<span class="raid-mini-track"><i id="plaza-boss-hp" style="width:' + bossPct + '%"></i></span>'
@@ -760,7 +828,7 @@ function camp() {
         + PLAZA_EMOTES.map(em => '<button type="button" class="emote-pill" data-act="emote:' + esc(em.id) + '" aria-label="' + esc(em.label) + '">' + em.symbol + ' ' + esc(em.label) + '</button>').join('')
         + '</div>'
       : '<div class="world-hint">Tap map or landmark to walk · WASD / Arrows + Space'
-        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit Plaza Gate, Ferry, Hall, or Koa')
+        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : ' · Visit the Plaza Gate, Ferry, Hall, or your rival')
         + '</div>')
     + (showTouchPad
       ? '<div class="dpad-bar" aria-label="Touch movement controls">'
@@ -806,7 +874,6 @@ function camp() {
       const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
       plazaSession = createPlazaSession({
         client: currentUser && !cloudSync.getState().needsLink ? getSupabaseClient() : null,
-        map: mapObj,
         selfProfile: buildSelfPlazaProfile(),
         initialPos: startPos,
         onChange: info => {
@@ -836,6 +903,8 @@ function camp() {
       petIdx: s.pet ?? 0,
       petStage: stage(),
       leadSpeciesId: lead?.speciesId || null,
+      trainerStyle: s.trainer.style,
+      trainerAccent: TRAINER_ACCENTS[s.trainer.accent].color,
       clearedCount: clears(),
       isBlocked: () => pop.open || dialogue.isOpen(),
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
@@ -854,16 +923,16 @@ function camp() {
     updateInteractBtnLabel();
   }
 
-  // Trigger first arrival at Grove Camp welcome beat once
-  if (!isPlaza && !pop.open && !dialogue.isOpen() && !hasStoryBeat(db(), storyBeatKey(r.id, 'welcome'))) {
-    playStoryBeat('welcome', 0);
-  }
 }
 
 function render() {
-  if (welcomeActive) app.innerHTML = renderWelcome(guild.getState(), guildOptions());
-  else if (db().pet === null) choose();
-  else camp();
+  if (loadingGuildSave) app.innerHTML = '<main class="guild-welcome"><div class="panel guild-welcome-panel" role="status">Checking your Guild save…</div></main>';
+  else if (welcomeActive) app.innerHTML = renderWelcome(guild.getState(), guildOptions());
+  else if (!db().story.introComplete || db().pet === null) showIntro();
+  else {
+    intro = null;
+    camp();
+  }
 }
 
 function guide() {
@@ -951,7 +1020,7 @@ function explain() {
   const s = db();
   dialog(
     'How to play',
-    '<div class="trio">' + [0, 1, 2].map(j => '<div class="tile">' + beast(s.pet ?? pick, j) + '<span>Lv. ' + [1, 5, 11][j] + '</span></div>').join('') + '</div>'
+    '<div class="trio">' + [0, 1, 2].map(j => '<div class="tile">' + beast(s.pet ?? 1, j) + '<span>Lv. ' + [1, 5, 11][j] + '</span></div>').join('') + '</div>'
     + '<h3>Train together</h3><p>Choose a partner. Finish a workout for 100 XP and a level. Pick Short for one set of the first three core lifts. Both versions count equally.</p>'
     + '<h3>Regions & Wild Frontier</h3><p>Each workout program is a playable Region. Switch Regions anytime or run a quick Wild Frontier expedition without losing progress or XP. You can even build your own Region!</p>'
     + '<h3>Rest and play</h3><p>Take a full rest day between gym visits. Play Meadow match for hearts anytime. Time away never takes away levels.</p>'
@@ -1097,6 +1166,10 @@ function completeWorkout(id) {
       ).join('')}</div>`
     : '';
   const movePromptHtml = renderLevelUpMovePrompts(db(), levelUpPrompts);
+  const campaign = getCampaign(db());
+  const questHtml = campaign.ready
+    ? button('campaign', 'Story milestone ready · ' + esc(campaign.chapter.title), 'btn wide')
+    : '';
   const strike = result.raidStrike;
   const raidStrikeHtml = strike?.applied
     ? `<div class="card raid-banner"><h3>⚔ Raid Strike Landed! -${strike.damage} HP</h3>
@@ -1115,7 +1188,7 @@ function completeWorkout(id) {
       + '<p>+100 XP · ' + nSets + ' ' + (nSets === 1 ? 'set' : 'sets') + ' logged</p></div>'
       + '<div class="card ok-card"><h3>' + esc(result.frontier.stamp) + ' stamped!</h3>'
       + '<p>' + esc(result.frontier.title) + ' expedition complete. Your active Region week stayed untouched.</p></div>'
-      + raidStrikeHtml + autoMoveHtml + movePromptHtml
+      + raidStrikeHtml + autoMoveHtml + movePromptHtml + questHtml
       + button('home', 'Back to camp', 'btn wide gold')
     );
     return;
@@ -1149,7 +1222,7 @@ function completeWorkout(id) {
         + '<div><h3>' + esc(badge?.name || badge?.island || 'Badge earned!') + '</h3>'
         + '<p>' + (result.badgeAward.upgraded ? 'Upgraded to ' + esc(badgeRec.tier.toUpperCase()) + ' tier!' : esc(badgeRec.tier.toUpperCase()) + ' Badge added to your Trainer Card!') + '</p></div></div>'
       : '')
-    + raidStrikeHtml + autoMoveHtml + movePromptHtml
+    + raidStrikeHtml + autoMoveHtml + movePromptHtml + questHtml
     + '<p>Enjoy the rest day. Your partner will be here when you get back.</p>'
     + (pendingBeat ? button('storybeat', 'Watch story scene', 'btn gold wide') : '')
     + button('home', 'Back to camp', pendingBeat ? 'btn wide' : 'btn wide gold')
@@ -1363,11 +1436,59 @@ function perform(a) {
   const d = cur ? s.drafts[cur] : null;
 
   switch (cmd) {
-    case 'pick': pick = i; choose(); chime([523, 659, 784].slice(0, 1 + i)); break;
     case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
     case 'help': explain(); break;
-    case 'adopt': if (s.pet !== null) break; store.adoptStarter(pick); chime([392, 494, 587, 784]); camp(); break;
-    case 'modalback': { const previous = modalStack.back(); if (previous) { pop.replaceChildren(...previous.nodes); pop.className = previous.className; pop.scrollTop = previous.scroll; } break; }
+    case 'intronext':
+      if (++intro.line >= INTRO_LINES.length) intro.step = 'trainer';
+      showIntro({ focusAdvance: true });
+      break;
+    case 'introskip':
+      intro.step = 'trainer';
+      showIntro();
+      break;
+    case 'introback': {
+      Object.assign(intro, readCreatorFields(app.querySelector('[data-creator-form]')));
+      intro.step = { starter: 'rival', rival: 'trainer', trainer: 'welcome' }[intro.step];
+      if (intro.step === 'welcome') intro.line = INTRO_LINES.length - 1;
+      showIntro();
+      break;
+    }
+    case 'rivalname': {
+      const input = $('#creator-rival-name');
+      if (input && RIVAL_NAMES.includes(id)) input.value = id;
+      break;
+    }
+    case 'campaign': showCampaign(); break;
+    case 'encounter': showEncounter(id); break;
+    case 'claimchapter':
+      if (store.claimChapter(id)) {
+        chime([520, 660, 880]);
+        camp();
+        showEncounter(id, true);
+      } else notice('Couldn’t claim this chapter. Check your save and try again.');
+      break;
+    case 'cardedit':
+      tcEditing = id;
+      showTrainerCard();
+      pop.querySelector('[data-card-rename] input')?.focus();
+      pop.querySelector('[data-card-rename] input')?.select();
+      break;
+    case 'cardcancel': tcEditing = null; showTrainerCard(); break;
+    case 'customize': tcEditing = null; dialog('Style & Rival', renderCustomization(s)); break;
+    case 'modalback': {
+      const previous = modalStack.back();
+      if (previous) {
+        pop.replaceChildren(...previous.nodes);
+        pop.className = previous.className;
+        if (previous.key === 'Story Campaign' && previous.story !== s.story) showCampaign();
+        if (previous.key === 'Trainer Card') showTrainerCard();
+        pop.scrollTop = previous.scroll;
+        const heading = $('#dt');
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+      break;
+    }
     case 'close': if (accountIsOpen() && guild.getState().busy) break; modalStack.reset(); pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
     case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); syncPwaUi(); flushPendingBeat(); break;
     case 'pwaupdate': {
@@ -1589,12 +1710,14 @@ function perform(a) {
     }
     case 'emote': {
       const emMeta = PLAZA_EMOTES.find(x => x.id === id) || PLAZA_EMOTES[0];
-      store.awardSticker('plaza-friend');
-      store.unlockTitle('plaza-friend');
-      if (plazaSession) plazaSession.sendEmote(emMeta.id);
+      if (plazaMode === 'live') {
+        store.awardSticker('plaza-friend');
+        store.unlockTitle('plaza-friend');
+      }
+      plazaSession?.sendEmote(emMeta.id);
       if (pop.open && $('#dt')?.textContent === 'Plaza Emotes') pop.close();
       chime([580, 720]);
-      notice(`${emMeta.symbol} You sent ${emMeta.label}!`);
+      notice(`${emMeta.symbol} ${emMeta.label}`);
       break;
     }
     case 'cheerpeer': {
@@ -1602,7 +1725,7 @@ function perform(a) {
       if (plazaSession) {
         const res = plazaSession.sendCheer(id);
         if (!res.ok) {
-          notice(`Wait ${Math.ceil(res.remainingMs / 1000)}s before cheering again.`);
+          notice(res.remainingMs ? `Wait ${Math.ceil(res.remainingMs / 1000)}s before cheering again.` : 'This Trainer has left the Plaza.');
           showInspectPeer(peer);
           break;
         }
@@ -1642,13 +1765,6 @@ function perform(a) {
     case 'syncnow': cloudSync.run(); break;
     case 'card': tcPolishKey = null; showTrainerCard({ preserveTab: false }); break;
     case 'tctab': tcTab = id; tcBadgeId = null; tcPolishKey = null; showTrainerCard(); break;
-    case 'tcsave': {
-      const val = $('#trainer-name-input')?.value || '';
-      const savedName = store.setTrainerName(val);
-      notice(`Saved trainer name: ${savedName}`);
-      showTrainerCard();
-      break;
-    }
     case 'tcbadge': {
       const rid = id;
       const bid = arg;
@@ -2119,12 +2235,42 @@ window.addEventListener('offline', () => {
 });
 
 document.addEventListener('submit', event => {
+  if (event.target.matches('[data-card-rename]')) {
+    event.preventDefault();
+    const form = event.target;
+    const name = form.elements.name.value.trim();
+    if (form.dataset.cardRename === 'trainer' && !name) {
+      form.elements.name.setCustomValidity('Enter a trainer name.');
+      form.elements.name.reportValidity();
+      form.elements.name.setCustomValidity('');
+      return;
+    }
+    const saved = form.dataset.cardRename === 'trainer'
+      ? store.updateIdentity({ name })
+      : store.renameLiftling(db().party[0], name) !== null;
+    if (saved) {
+      tcEditing = null;
+      camp();
+      showTrainerCard();
+    } else notice('Couldn’t save your name on this device.');
+    return;
+  }
+  if (event.target.matches('[data-creator-form]')) {
+    event.preventDefault();
+    saveCreator(event.target);
+    return;
+  }
   if (!event.target.matches('[data-guild-form]')) return;
   event.preventDefault();
   submitGuildForm(Object.fromEntries(new FormData(event.target)));
 });
 
 document.addEventListener('input', event => {
+  const creator = event.target.closest('[data-creator-form]');
+  if (creator && event.target.name === 'accent') {
+    const accent = TRAINER_ACCENTS[event.target.value]?.color;
+    if (accent) creator.querySelectorAll('.creator-avatar').forEach(avatar => avatar.style.setProperty('--avatar-accent', accent));
+  }
   if (!event.target.matches('[data-guild-form] [name=code]')) return;
   const code = normalizeCode(event.target.value);
   if (event.target.value !== code) event.target.value = code;
@@ -2184,3 +2330,12 @@ if (auth.configured()) {
   startLiftlings();
 }
 pwa.init();
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && event.target.closest('[data-card-rename]')) {
+    event.preventDefault();
+    event.stopPropagation();
+    tcEditing = null;
+    showTrainerCard();
+  }
+});

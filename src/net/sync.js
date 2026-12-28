@@ -1,3 +1,4 @@
+import { GUILD_TITLES } from '../data/campaign.js';
 import { getPlazaTitleMeta, getWeeklyTitan, RAID_BOSS_MAX_HP, RAID_STRIKE_DAMAGE } from '../data/raids.js';
 import { SAVE_SCHEMA_VERSION } from '../state/schema.js';
 import { getCount, getLeadLiftling, getStage, getTotalBadges, getTrainerRank } from '../state/selectors.js';
@@ -9,12 +10,13 @@ import { getSupabaseClient, isOnlineNow } from './supabase.js';
 export function buildProfilePayload(db, userId) {
   const lead = getLeadLiftling(db);
   const rank = getTrainerRank(db);
-  const titleMeta = getPlazaTitleMeta(db?.plazaTitle);
+  const title = db?.plazaTitle === 'newcomer' && GUILD_TITLES[db?.trainer?.title]
+    || getPlazaTitleMeta(db?.plazaTitle).label;
   return {
     user_id: userId,
     trainer_name: String(db?.trainerName || 'Trainer').slice(0, 24),
     trainer_rank: String(rank?.name || 'Rookie').slice(0, 32),
-    plaza_title: String(titleMeta?.label || 'Grove Newcomer').slice(0, 32),
+    plaza_title: String(title).slice(0, 32),
     lead_species_id: lead?.speciesId || 'mossby',
     lead_stage: getStage(db),
     lead_variant: lead?.variant || 'default',
@@ -98,8 +100,7 @@ export async function fetchWeeklyBoss(dateOrWeekKey = new Date(), client = getSu
       trainerName: s.trainer_name,
       damage: s.damage || RAID_STRIKE_DAMAGE,
       createdAt: s.created_at ? new Date(s.created_at).getTime() : Date.now(),
-      visitFingerprint: s.visit_fingerprint,
-      simulated: false
+      visitFingerprint: s.visit_fingerprint
     }));
     return {
       ok: true,
@@ -112,7 +113,7 @@ export async function fetchWeeklyBoss(dateOrWeekKey = new Date(), client = getSu
         currentHp: row.current_hp ?? RAID_BOSS_MAX_HP,
         defeats: row.defeats || 0,
         strikes,
-        simulated: false
+        source: 'guild'
       } : {
         weekKey: titan.weekKey,
         bossId: titan.id,
@@ -122,7 +123,7 @@ export async function fetchWeeklyBoss(dateOrWeekKey = new Date(), client = getSu
         currentHp: RAID_BOSS_MAX_HP,
         defeats: 0,
         strikes,
-        simulated: false
+        source: 'guild'
       }
     };
   } catch (err) {
@@ -167,7 +168,7 @@ export async function submitPendingRaidStrikes(pendingStrikes, trainerName, clie
           maxHp: data.boss.max_hp || RAID_BOSS_MAX_HP,
           currentHp: data.boss.current_hp ?? RAID_BOSS_MAX_HP,
           defeats: data.boss.defeats || 0,
-          simulated: false
+          source: 'guild'
         };
       }
     } catch (err) {

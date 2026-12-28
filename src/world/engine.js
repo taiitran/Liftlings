@@ -28,6 +28,8 @@ export function createOverworldEngine({
   petIdx = 0,
   petStage = 0,
   leadSpeciesId = null,
+  trainerStyle = 'cap',
+  trainerAccent = '#277a53',
   clearedCount = 0,
   isBlocked = () => false,
   onMove = () => {},
@@ -183,7 +185,7 @@ export function createOverworldEngine({
     const gy = Math.floor(((ev.clientY - rect.top) / rect.height) * map.rows);
     if (gx < 0 || gy < 0 || gx >= map.cols || gy >= map.rows) return;
 
-    // Check if user tapped a live/preview peer Trainer in Grove Plaza
+    // Check if user tapped a peer Trainer in Grove Plaza
     const peers = getPeers() || [];
     const hitPeer = peers.find(p => Math.round(p.x) === gx && Math.round(p.y) === gy);
     if (hitPeer) {
@@ -381,7 +383,7 @@ export function createOverworldEngine({
       }
     }
 
-    // Remote / simulated Grove Plaza Trainers & their Lead Liftlings
+    // Remote Grove Plaza Trainers & their Lead Liftlings
     const peers = getPeers() || [];
     for (const peer of peers) {
       const pxTile = Math.round(peer.x) * TILE_SIZE;
@@ -414,7 +416,9 @@ export function createOverworldEngine({
       draw: () => drawCharacter(ctx, player.renderX, player.renderY, {
         dir: player.dir,
         frame: player.moving ? player.frame : 0,
-        variant: 'trainer'
+        variant: 'trainer',
+        headwear: trainerStyle,
+        accent: trainerAccent
       })
     });
 

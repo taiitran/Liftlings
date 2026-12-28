@@ -180,7 +180,7 @@ function paintRect(grid, x, y, w, h, tile) {
   }
 }
 
-export function createGroveCampMap(placedDecorIds = []) {
+export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa') {
   const tiles = createGrid(T.GRASS);
 
   // Border trees
@@ -230,7 +230,7 @@ export function createGroveCampMap(placedDecorIds = []) {
     { id: 'lantern-l', type: 'lantern', x: 6, y: 7 },
     { id: 'lantern-r', type: 'lantern', x: 8, y: 7 },
     { id: 'plaza-gate', type: 'plaza-gate', x: 7, y: 0 },
-    { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: 'Koa' }
+    { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: rivalName }
   ];
 
   // Append placed Camp Decorations purchased with Hearts
@@ -280,8 +280,8 @@ export function createGroveCampMap(placedDecorIds = []) {
     {
       id: 'rival-koa',
       action: 'rival',
-      label: 'Koa',
-      title: 'Rival Koa',
+      label: rivalName,
+      title: 'Rival ' + rivalName,
       x: 11,
       y: 5,
       triggerTiles: [{ x: 10, y: 5 }, { x: 11, y: 4 }, { x: 11, y: 6 }]
@@ -328,7 +328,7 @@ export function createGroveCampMap(placedDecorIds = []) {
   };
 }
 
-export function createIslandMap(region, weekIdx = 0) {
+export function createIslandMap(region, weekIdx = 0, rivalName = 'Koa') {
   const safeW = Math.max(0, Math.min((region?.weeks?.length || 1) - 1, weekIdx));
   const badge = region?.badges?.[safeW] || { island: `Stage ${safeW + 1}`, master: 'Guide', name: 'Badge' };
   const theme = MAP_PALETTES[region?.theme] ? region.theme : 'verdant';
@@ -391,7 +391,7 @@ export function createIslandMap(region, weekIdx = 0) {
     { id: 'dojo-hall', type: 'dojo', x: 6, y: 1, w: 4, h: 2 },
     { id: 'dojo-master', type: 'master', x: 7, y: 3, solid: true, label: masterLabel, masterName: badge.master || 'Master', theme },
     { id: 'wild-sign', type: 'wild-sign', x: 12, y: 4, solid: true },
-    { id: 'island-rival', type: 'rival', x: 3, y: 6, solid: true, label: 'Koa' },
+    { id: 'island-rival', type: 'rival', x: 3, y: 6, solid: true, label: rivalName },
     { id: 'ferry-boat', type: 'boat', x: 7, y: 9 },
     { id: 'lantern-l', type: 'lantern', x: 6, y: 8 },
     { id: 'lantern-r', type: 'lantern', x: 8, y: 8 }
@@ -428,8 +428,8 @@ export function createIslandMap(region, weekIdx = 0) {
     {
       id: 'island-rival',
       action: 'rival',
-      label: 'Koa',
-      title: 'Rival Koa',
+      label: rivalName,
+      title: 'Rival ' + rivalName,
       x: 3,
       y: 6,
       triggerTiles: [{ x: 3, y: 5 }, { x: 4, y: 6 }, { x: 3, y: 7 }]

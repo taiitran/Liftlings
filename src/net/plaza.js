@@ -1,4 +1,4 @@
-import { canMoveTo, directionBetween } from '../world/maps.js';
+import { directionBetween } from '../world/maps.js';
 import { getEmoteMeta } from '../data/raids.js';
 import { getSupabaseClient, isOnlineNow } from './supabase.js';
 
@@ -41,7 +41,6 @@ export function createPlazaStateReducer(selfId = 'local-self') {
       emote: raw.emote !== undefined ? raw.emote : (prev?.emote || null),
       emoteUntil: raw.emoteUntil !== undefined ? raw.emoteUntil : (prev?.emoteUntil || 0),
       palette: raw.palette || prev?.palette || 'peer0',
-      simulated: Boolean(raw.simulated ?? prev?.simulated ?? false),
       updatedAt: Date.now()
     };
   }
@@ -153,78 +152,9 @@ export function createPlazaStateReducer(selfId = 'local-self') {
   };
 }
 
-export function createSimulatedPeers() {
-  return [
-    {
-      id: 'sim-lin',
-      trainerName: 'Master Lin',
-      trainerRank: 'Circuit Ace',
-      plazaTitle: 'Guild Defender',
-      leadSpeciesId: 'dewkit',
-      leadStage: 0,
-      badgeCount: 6,
-      totalVisits: 14,
-      x: 4,
-      y: 6,
-      dir: 'right',
-      palette: 'peer0',
-      simulated: true
-    },
-    {
-      id: 'sim-rowan',
-      trainerName: 'Rowan',
-      trainerRank: 'Trailblazer',
-      plazaTitle: 'Titan Striker',
-      leadSpeciesId: 'thornip',
-      leadStage: 0,
-      badgeCount: 4,
-      totalVisits: 9,
-      x: 11,
-      y: 5,
-      dir: 'left',
-      palette: 'peer1',
-      simulated: true
-    },
-    {
-      id: 'sim-sol',
-      trainerName: 'Sol',
-      trainerRank: 'Regional Champion',
-      plazaTitle: 'Plaza Friend',
-      leadSpeciesId: 'baskit',
-      leadStage: 0,
-      badgeCount: 9,
-      totalVisits: 18,
-      x: 10,
-      y: 7,
-      dir: 'up',
-      palette: 'peer2',
-      simulated: true
-    },
-    {
-      id: 'sim-mira',
-      trainerName: 'Mira',
-      trainerRank: 'Grand Warden',
-      plazaTitle: 'Guild Defender',
-      leadSpeciesId: 'lumashell',
-      leadStage: 0,
-      badgeCount: 12,
-      totalVisits: 27,
-      x: 5,
-      y: 7,
-      dir: 'right',
-      palette: 'peer3',
-      simulated: true
-    }
-  ];
-}
-
-/**
- * Connects to Supabase Realtime Grove Plaza (Presence + throttled Broadcast),
- * or gracefully runs Local Plaza Preview Mode when unconfigured or offline.
- */
+/** Connects to Grove Plaza through Supabase Realtime Presence and Broadcast. */
 export function createPlazaSession({
   client = getSupabaseClient(),
-  map,
   selfProfile,
   initialPos = { x: 7, y: 8, dir: 'up' },
   onChange = () => {},
@@ -236,9 +166,8 @@ export function createPlazaSession({
   const reducer = createPlazaStateReducer(selfId);
   const useLive = Boolean(client && isOnlineNow() && typeof client.channel === 'function');
 
-  let mode = useLive ? 'connecting' : 'preview';
+  let mode = useLive ? 'connecting' : 'local';
   let channel = null;
-  let simTimer = null;
   let lastMoveSent = 0;
   let pendingMoveTimer = null;
   let queuedMove = null;
@@ -258,39 +187,13 @@ export function createPlazaSession({
     });
   }
 
-  function startPreviewMode() {
-    mode = 'preview';
+  function disconnectLive() {
+    const previous = channel;
+    channel = null;
+    mode = 'local';
     reducer.clear();
-    for (const p of createSimulatedPeers()) reducer.join(p);
     emitChange();
-
-    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if (reduced) return;
-
-    simTimer = setInterval(() => {
-      if (destroyed) return;
-      const peers = reducer.listPeers();
-      if (!peers.length) return;
-      const pick = peers[Math.floor(Math.random() * peers.length)];
-      if (!pick) return;
-
-      // 35% chance to fire a cozy emote; 65% chance to take one gentle step
-      if (Math.random() < 0.35) {
-        const emotes = ['wave', 'cheer', 'flex', 'heart', 'rest'];
-        const chosen = emotes[Math.floor(Math.random() * emotes.length)];
-        reducer.emote({ id: pick.id, emoteId: chosen });
-      } else if (map) {
-        const dirs = [[0, -1, 'up'], [0, 1, 'down'], [-1, 0, 'left'], [1, 0, 'right']];
-        const [dx, dy, dir] = dirs[Math.floor(Math.random() * dirs.length)];
-        const nx = pick.x + dx;
-        const ny = pick.y + dy;
-        const blockedByLandmarkTag = (nx === 3 && ny === 4) || ((nx === 7 || nx === 8) && (ny === 3 || ny === 6));
-        if (!blockedByLandmarkTag && canMoveTo(map, nx, ny) && ny >= 4 && ny <= 8 && nx >= 2 && nx <= 13) {
-          reducer.move({ id: pick.id, x: nx, y: ny, dir });
-        }
-      }
-      emitChange();
-    }, 2600);
+    previous?.unsubscribe?.();
   }
 
   function connectLive() {
@@ -335,7 +238,7 @@ export function createPlazaSession({
           }
         })
         .subscribe(async status => {
-          if (destroyed) return;
+          if (destroyed || !channel) return;
           if (status === 'SUBSCRIBED') {
             mode = 'live';
             await channel.track({
@@ -354,15 +257,12 @@ export function createPlazaSession({
               palette: selfProfile?.palette || 'peer0'
             });
             emitChange();
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            // Graceful fallback so Grove Plaza never breaks when cloud is unreachable
-            channel?.unsubscribe?.();
-            channel = null;
-            startPreviewMode();
+          } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            disconnectLive();
           }
         });
     } catch {
-      startPreviewMode();
+      disconnectLive();
     }
   }
 
@@ -417,6 +317,7 @@ export function createPlazaSession({
   }
 
   function sendCheer(targetPeerId) {
+    if (mode !== 'live' || !reducer.getPeer(targetPeerId)) return { ok: false, remainingMs: 0 };
     const res = reducer.recordCheerSent(targetPeerId);
     if (!res.ok) return res;
     if (channel && mode === 'live') {
@@ -435,7 +336,7 @@ export function createPlazaSession({
   }
 
   if (useLive) connectLive();
-  else startPreviewMode();
+  else emitChange();
 
   return {
     getMode: () => mode,
@@ -448,9 +349,7 @@ export function createPlazaSession({
     sendCheer,
     destroy() {
       destroyed = true;
-      if (simTimer) clearInterval(simTimer);
       if (pendingMoveTimer) clearTimeout(pendingMoveTimer);
-      simTimer = null;
       pendingMoveTimer = null;
       if (channel) {
         try {

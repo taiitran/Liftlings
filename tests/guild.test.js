@@ -4,7 +4,9 @@ import { getRegionById } from '../src/data/plans/index.js';
 import { createAuthService } from '../src/net/auth.js';
 import { CLOUD_SYNC_KEY, createCloudSync } from '../src/net/cloudSync.js';
 import { GUEST_MODE_KEY, shouldShowWelcome } from '../src/state/guild.js';
-import { createDefaultSave, SAVE_KEY, migrateSave } from '../src/state/schema.js';
+import { CHAPTERS } from '../src/data/campaign.js';
+import { getCampaign } from '../src/state/campaign.js';
+import { createDefaultSave, SAVE_KEY, SAVE_SCHEMA_VERSION, migrateSave } from '../src/state/schema.js';
 import { getCount } from '../src/state/selectors.js';
 import { createStore } from '../src/state/store.js';
 import { renderAccountModal, renderWelcome, togglePasswordVisibility } from '../src/ui/account.js';
@@ -48,7 +50,7 @@ const exercise = id => ({
 const region = id => ({ ...getRegionById(), id, title: id, regionName: id });
 const save = fields => migrateSave({ ...createDefaultSave(), ...fields });
 const row = (saveJson, offset = 0) => ({
-  user_id: user.id, schema_version: 6, save_json: JSON.parse(JSON.stringify(saveJson)), updated_at: new Date(baseTime + offset).toISOString()
+  user_id: user.id, schema_version: saveJson.schemaVersion || 1, save_json: JSON.parse(JSON.stringify(saveJson)), updated_at: new Date(baseTime + offset).toISOString()
 });
 
 test('welcome appears only before a session, Guest selection, or local progress', () => {
@@ -423,6 +425,61 @@ test('ordinary saves debounce and a local deletion stays deleted when the cloud 
   assert.equal(cloud.updates, 2);
   assert.equal(cloud.row.save_json.trainerName, 'Sprout');
   assert.deepEqual(cloud.row.save_json.customRegions, []);
+});
+
+test('a Phase 6B cloud save hydrates Chapter 1 and upgrades its row without losing history', async t => {
+  const legacy = {
+    schemaVersion: 6, pet: 2, trainerName: 'Legacy Scout', logs: { '0A': workout(1) },
+    customRegions: [region('old-trail')], customExercises: [exercise('old-curl')]
+  };
+  const { cloud, store, sync } = syncFixture(t, { remote: row(legacy) });
+  await sync.connect(user.id);
+  const migrated = store.getDb();
+  assert.equal(migrated.pet, 2);
+  assert.equal(migrated.trainer.name, 'Legacy Scout');
+  assert.equal(migrated.rival.name, 'Koa');
+  assert.equal(migrated.story.introComplete, true);
+  assert.equal(getCampaign(migrated).ready, true);
+  assert.deepEqual(migrated.logs, legacy.logs);
+  assert.equal(migrated.customRegions[0].id, 'old-trail');
+  assert.equal(migrated.customExercises[0].id, 'old-curl');
+  assert.equal(cloud.row.schema_version, SAVE_SCHEMA_VERSION);
+  await sync.run();
+  assert.equal(cloud.updates, 1);
+});
+
+test('creator edits and milestone claims auto-sync and merge alongside simultaneous remote progress', async t => {
+  const first = CHAPTERS[0];
+  const local = save({
+    pet: 0, logs: { '0A': workout(1) },
+    customRegions: [region('local-trail')], customExercises: [exercise('local-curl')]
+  });
+  const { cloud, store, sync } = syncFixture(t, { local });
+  await sync.connect(user.id);
+  const other = createStore(memory({ [SAVE_KEY]: JSON.stringify(save({
+    pet: 0, logs: { '0B': workout(2) },
+    customRegions: [region('cloud-trail')], customExercises: [exercise('cloud-curl')]
+  })) }));
+  assert.equal(other.updateIdentity(undefined, { name: 'Sable', archetype: 'monk' }), true);
+  assert.equal(other.claimChapter(first.id), true);
+  cloud.replace(row(other.getDb(), 1500));
+  assert.equal(store.updateIdentity({ name: 'Arin', style: 'band', accent: 'ember', title: 'scout' }), true);
+  assert.equal(store.claimChapter(first.id), true);
+  assert.equal(cloud.updates, 1, 'save calls are debounced');
+  await new Promise(resolve => setTimeout(resolve, 65));
+  const merged = cloud.row.save_json;
+  assert.equal(sync.getState().status, 'synced');
+  assert.equal(cloud.updates, 2);
+  assert.equal(merged.trainer.name, 'Arin');
+  assert.equal(merged.trainer.style, 'band');
+  assert.equal(merged.rival.name, 'Sable');
+  assert.equal(merged.rival.archetype, 'monk');
+  assert.equal(merged.story.introComplete, true);
+  assert.deepEqual(Object.keys(merged.story.claimed), [first.id]);
+  assert.equal(getCampaign(merged).xp, first.xp);
+  assert.equal(getCount(merged), 2);
+  assert.equal(merged.customRegions.length, 2);
+  assert.equal(merged.customExercises.length, 2);
 });
 
 test('unreadable cloud data preserves local progress, and a different account requires explicit linking', async t => {

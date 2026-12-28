@@ -665,7 +665,7 @@ export function buildDojoTeam(region, weekIdx, playerLevel, { practice = false }
   };
 }
 
-export function buildRivalTeam(region, weekIdx, playerLevel) {
+export function buildRivalTeam(region, weekIdx, playerLevel, rivalName = 'Koa') {
   const lv = Math.max(1, playerLevel);
   const ids = weekIdx < 2 ? ['baskit', 'breezow'] : ['cinder', 'breezow', 'plumbit'];
   const enemyTeam = ids.map((baseId, idx) => {
@@ -674,9 +674,9 @@ export function buildRivalTeam(region, weekIdx, playerLevel) {
     return createBattleUnit(createLiftlingInstance({ uid: `koa-${idx}-${spId}`, speciesId: spId, level: uLv }), uLv, 'enemy');
   });
   return {
-    title: 'Rival Koa Spar',
+    title: `Rival ${rivalName} Spar`,
     subtitle: region?.badges?.[weekIdx]?.island || 'Grove Camp',
-    enemyTrainer: { name: 'Rival Koa', role: 'Fellow Trainer', portrait: 'rival' },
+    enemyTrainer: { name: `Rival ${rivalName}`, role: 'Fellow Trainer', portrait: 'rival' },
     enemyTeam,
     healItemCap: 3,
     allowBefriend: false,

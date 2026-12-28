@@ -104,6 +104,18 @@ function mergeBadges(older, newer) {
   }));
 }
 
+function mergeStory(older, newer) {
+  const claimed = { ...older.claimed };
+  for (const [id, record] of Object.entries(newer.claimed)) {
+    if (!claimed[id] || record.at < claimed[id].at) claimed[id] = record;
+  }
+  return {
+    introComplete: older.introComplete || newer.introComplete,
+    qualified: union(older.qualified, newer.qualified),
+    claimed
+  };
+}
+
 /** Merge independent histories. Each region/session slot earns at most one visit per cycle. */
 export function mergeSaveProgress(older, newer) {
   const oldRegions = regionProgress(older);
@@ -125,6 +137,9 @@ export function mergeSaveProgress(older, newer) {
     ...older, ...newer,
     ...active,
     pet: newer.pet ?? older.pet,
+    trainer: older.trainer.editedAt > newer.trainer.editedAt ? older.trainer : newer.trainer,
+    rival: older.rival.editedAt > newer.rival.editedAt ? older.rival : newer.rival,
+    story: mergeStory(older.story, newer.story),
     regionProgress: regions,
     past,
     drafts: { ...active.drafts, ...splitDrafts(older.drafts, true), ...splitDrafts(newer.drafts, true) },
@@ -155,7 +170,7 @@ export function mergeSaveProgress(older, newer) {
     ? { ...entry, uid: `starter-${older.pet}` } : entry);
   const level = getLevel(merged);
   merged.roster = byId(olderRoster, newer.roster, entry => entry.uid,
-    (a, b) => ({ ...b, unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
+    (a, b) => ({ ...b, nickname: (a.nicknameEditedAt || 0) > (b.nicknameEditedAt || 0) ? a.nickname : b.nickname, nicknameEditedAt: Math.max(a.nicknameEditedAt || 0, b.nicknameEditedAt || 0), unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
     const speciesId = getEvolvedSpeciesId(entry.speciesId, level);
     const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
     return { ...entry, speciesId, nickname };

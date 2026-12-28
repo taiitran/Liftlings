@@ -15,7 +15,7 @@ export function renderInspectTrainerModal(peer, { cheerCooldownSec = 0 } = {}) {
         <div class="tc-meta">
           <div class="line wrap">
             <h3>${esc(peer.trainerName || 'Trainer')}</h3>
-            ${peer.simulated ? '<span class="pill">Guild NPC</span>' : '<span class="pill match">Online</span>'}
+            <span class="pill match">Online</span>
           </div>
           <div class="meta-row" style="margin-top:4px">
             <span class="pill accent">Rank: ${esc(peer.trainerRank || 'Rookie')}</span>

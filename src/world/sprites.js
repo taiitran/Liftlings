@@ -409,19 +409,19 @@ export function drawProp(ctx, prop, pal, tick = 0, reduced = false, clearedCount
   }
 }
 
-export function drawCharacter(ctx, wx, wy, { dir = 'down', frame = 0, variant = 'trainer', accent = '#2e9e68' }) {
+export function drawCharacter(ctx, wx, wy, { dir = 'down', frame = 0, variant = 'trainer', accent = '#2e9e68', headwear = 'cap' }) {
   const x = Math.round(wx);
   const y = Math.round(wy);
   const step = frame === 1 ? -1 : frame === 2 ? 1 : 0;
 
   const styles = {
     trainer: {
-      cap: '#2e9e68',
-      capLight: '#6ad994',
+      cap: accent,
+      capLight: '#fff1c2',
       hair: '#3e2723',
       skin: '#f8d2ae',
       coat: '#fff4d4',
-      trim: '#e45b51',
+      trim: accent,
       pants: '#2c4c70',
       bag: '#c47b39'
     },
@@ -527,7 +527,12 @@ export function drawCharacter(ctx, wx, wy, { dir = 'down', frame = 0, variant = 
   }
 
   // Hat / headband / crown
-  if (variant === 'trainer') {
+  if (variant === 'trainer' && headwear === 'band') {
+    px(ctx, x + 4, y + 3, 8, 1, s.cap);
+  } else if (variant === 'trainer' && headwear === 'tuft') {
+    px(ctx, x + 5, y + 0, 2, 2, s.hair);
+    px(ctx, x + 8, y - 1, 2, 3, s.hair);
+  } else if (variant === 'trainer') {
     px(ctx, x + 3, y + 0, 10, 3, '#172738');
     px(ctx, x + 4, y + 1, 8, 2, s.cap);
     px(ctx, x + 5, y + 1, 4, 1, s.capLight);

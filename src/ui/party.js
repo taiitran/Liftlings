@@ -49,7 +49,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
               </div>
             </div>
             <div class="party-btns">
-              ${button(`psummary:${inst.uid}`, 'Summary & Moves', 'btn gold sm')}
+              ${button(`psummary:${inst.uid}`, isLead ? 'Rename / Summary & Moves' : 'Summary & Moves', 'btn gold sm')}
               ${!isLead ? button(`plead:${inst.uid}`, 'Set Lead', 'btn sm') : ''}
               ${party.length > 1 ? button(`ppartyrem:${inst.uid}`, 'Bench', 'btn sm') : ''}
             </div>
