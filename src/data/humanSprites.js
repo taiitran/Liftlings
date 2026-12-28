@@ -1,37 +1,41 @@
-import manifest from './lpcManifest.json' with { type: 'json' };
+import manifest from './manaSeedManifest.json' with { type: 'json' };
 import { ACCENTS, EYES, HAIR_COLORS, PANTS, SKIN, appearance } from './wardrobe.js';
 
-export const LPC_MANIFEST = manifest;
-export const CELL = manifest.cell; // 64
-export const LPC_COLS = manifest.cols; // 9 (col 0 = idle, cols 1-8 = walk)
-export const LPC_ROWS = manifest.rows; // 4 (up=0, left=1, down=2, right=3)
-export const LPC_DIRS = manifest.dirs; // { up: 0, left: 1, down: 2, right: 3 }
-export const NPC_DIRECTIONS = ['down', 'up', 'left', 'right'];
-export const HUMAN_SHEET = './sprites/lpc/body/boy/peach.png';
+export const MANA_SEED_MANIFEST = manifest;
+export const CELL = manifest.cell; // 36
+export const MANA_SEED_COLS = manifest.cols; // 7 (col 0 = stand, cols 1-6 = walk)
+export const MANA_SEED_ROWS = manifest.rows; // 4 (down=0, up=1, right=2, left=3)
+export const MANA_SEED_DIRS = manifest.dirs; // { down: 0, up: 1, right: 2, left: 3 }
+export const FEET_ANCHOR = manifest.feetAnchor; // { x: 18, y: 34 }
+export const NPC_DIRECTIONS = ['down', 'up', 'right', 'left'];
+export const HUMAN_SHEET = './sprites/mana-seed/body/peach.png';
 
 export const NPC_FILES = {
-  professor: './sprites/lpc/npc/tansy_coat.png',
-  master: './sprites/lpc/npc/master_gi.png',
-  captain: './sprites/lpc/npc/captain_coat.png'
+  professor: './sprites/mana-seed/npc/tansy_coat.png',
+  master: './sprites/mana-seed/npc/master_gi.png',
+  captain: './sprites/mana-seed/npc/captain_coat.png'
 };
 
-// Tie-break ordering when two LPC layers share the exact same zPos
-// (e.g., hair z=120 renders underneath hat/bandana z=120).
+// Tie-break ordering when two layers share the same zPos
 const KIND_ORDER = {
-  bg: 0,
+  aura: 2,
+  bg: 5,
   body: 10,
-  shoes: 15,
-  legs: 20,
-  under: 30,
-  top: 40,
-  sash: 50,
-  cape: 60,
-  back: 70,
-  head: 80,
-  eyes: 85,
-  eyewear: 90,
-  hair: 100,
-  hat: 110
+  eyes: 15,
+  legs: 18,
+  shoes: 19,
+  top: 20,
+  extra: 22,
+  sash: 24,
+  charm: 26,
+  back: 30,
+  cape: 31,
+  scarf: 32,
+  hair: 40,
+  hairTie: 42,
+  beard: 43,
+  eyewear: 45,
+  hat: 50
 };
 
 function safePick(dict, key, fallback) {
@@ -42,22 +46,22 @@ function safePick(dict, key, fallback) {
   return first ? dict[first] : undefined;
 }
 
-export function lpcRow(dir) {
-  return Object.hasOwn(LPC_DIRS, dir) ? LPC_DIRS[dir] : LPC_DIRS.down;
+export function manaSeedRow(dir) {
+  return Object.hasOwn(MANA_SEED_DIRS, dir) ? MANA_SEED_DIRS[dir] : MANA_SEED_DIRS.down;
 }
 
-export function lpcCol(step = 0) {
+export function manaSeedCol(step = 0) {
   const n = Math.floor(Number(step) || 0);
   if (n <= 0) return 0;
-  return 1 + ((n - 1) % (LPC_COLS - 1));
+  return 1 + ((n - 1) % (MANA_SEED_COLS - 1));
 }
 
 /**
- * Resolve and zPos-sort every active LPC layer sheet path for a human character.
+ * Resolve and zPos-sort every active Mana Seed layer strip path for a human character.
  * Handles Trainer, Rival (archetype), unified NPCs, and legacy v1/v9 saves safely.
  * Returns [{ path, zPos, kind }] sorted in exact draw order.
  */
-export function resolveLpcLayers(rawLook, role) {
+export function resolveManaSeedLayers(rawLook, role) {
   if (role && Object.hasOwn(manifest.npc, role)) {
     return manifest.npc[role].map((layer, index) => ({
       path: layer.path,
@@ -79,97 +83,74 @@ export function resolveLpcLayers(rawLook, role) {
 
   const layers = [];
   const push = (path, zPos, kind) => {
-    if (path) layers.push({ path, zPos, kind, _order: KIND_ORDER[kind] ?? 50 });
+    if (path) layers.push({ path, zPos, kind, _order: KIND_ORDER[kind] ?? 30 });
   };
 
-  // Body & Head & Eyes
-  const bodyEntry = safePick(manifest.body[gender], skinKey, 'peach');
+  // Base Body & Eye Irises
+  const bodyEntry = safePick(manifest.body, skinKey, 'peach');
   push(bodyEntry?.path, bodyEntry?.zPos ?? 10, 'body');
 
-  const headEntry = safePick(manifest.head[gender], skinKey, 'peach');
-  push(headEntry?.path, headEntry?.zPos ?? 100, 'head');
-
   const eyeEntry = safePick(manifest.eyes, eyeKey, 'hazel');
-  push(eyeEntry?.path, eyeEntry?.zPos ?? 101, 'eyes');
+  push(eyeEntry?.path, eyeEntry?.zPos ?? 15, 'eyes');
 
-  // Hair (may include bg + fg layers such as ponytail)
+  // Outfit: dedicated Rival styles (image_c38e35.jpg) vs Trainer outfits
+  if (isRival && manifest.rival && Object.hasOwn(manifest.rival, role)) {
+    const r = manifest.rival[role];
+    push(safePick(r.bottom, pantsKey, 'dusk'), 18, 'legs');
+    const shoePath = typeof r.shoes === 'string' ? r.shoes : safePick(r.shoes, accentKey, 'fern');
+    if (shoePath) push(shoePath, 19, 'shoes');
+    push(safePick(r.top, shirtKey, 'fern'), 20, 'top');
+    if (r.extra) push(r.extra, 22, 'extra');
+    if (r.acc) push(safePick(r.acc, accentKey, 'fern'), 24, 'sash');
+    if (r.hat) push(safePick(r.hat, accentKey, 'fern'), 48, 'hat');
+  } else {
+    const outfitId = look.equipped?.outfit || 'jacket';
+    const outfit = safePick(manifest.outfits, outfitId, 'jacket');
+    if (outfit) {
+      push(safePick(outfit.bottom, pantsKey, 'dusk'), outfit.bottomZ ?? 18, 'legs');
+      if (outfit.shoes) push(outfit.shoes, outfit.shoesZ ?? 19, 'shoes');
+      push(safePick(outfit.top, shirtKey, 'fern'), outfit.topZ ?? 20, 'top');
+      if (outfit.extra) push(outfit.extra, outfit.extraZ ?? 22, 'extra');
+      if (outfit.sash) push(safePick(outfit.sash, accentKey, 'fern'), outfit.sashZ ?? 24, 'sash');
+    }
+  }
+
+  // Hair (may include bg layer + fg crown) + optional Acc. Color hair tie (topknot, pony, bun)
   const hairStyleDict = safePick(manifest.hair[gender], look.hairStyle);
   const hairParts = safePick(hairStyleDict, hairKey, 'chestnut') || [];
   for (const part of hairParts) {
     push(part.path, part.zPos, part.zPos < 10 ? 'bg' : 'hair');
   }
+  const tiePath = safePick(manifest.hairTie?.[look.hairStyle], accentKey, 'fern');
+  if (tiePath) push(tiePath, 42, 'hairTie');
 
-  // Outfit (Trainer uniform or Rival archetype)
-  const outfitId = isRival ? role : (look.equipped?.outfit || 'jacket');
-  const outfit = safePick(manifest.outfits[gender], outfitId, 'jacket');
-  let wearsCape = false;
-  if (outfit) {
-    // Legs
-    if (outfit.legsStatic) {
-      push(outfit.legsStatic, 20, 'legs');
-    } else {
-      const legPool = manifest.pants[gender]?.[outfit.legs || 'long'] || manifest.pants[gender]?.long;
-      push(safePick(legPool, pantsKey, 'dusk'), 20, 'legs');
-    }
-    // Shoes
-    const shoePath = safePick(manifest.shoes[gender], outfit.shoes || 'basic', 'basic');
-    push(shoePath, outfit.shoesZ ?? 15, 'shoes');
-    // Optional undershirt (e.g. collared jacket / tabard)
-    if (outfit.baseUnder) push(outfit.baseUnder, 35, 'under');
-    // Top
-    if (outfit.topStatic) {
-      push(outfit.topStatic, outfit.topZ ?? 60, 'top');
-    } else if (outfit.top) {
-      push(safePick(outfit.top, shirtKey, 'fern'), outfit.topZ ?? 35, 'top');
-    }
-    // Optional sash (Dojo Gi / Dojo Monk)
-    if (outfit.sash) {
-      push(safePick(outfit.sash, accentKey, 'fern'), outfit.sashZ ?? 65, 'sash');
-    }
-    if (outfit.cape) wearsCape = true;
-  }
-
-  // Trainer gear (hat, eyewear, back)
+  // Trainer gear (Hat, Face eyewear ABOVE bangs at z=45, Back accessory)
   if (!isRival) {
     const eq = look.equipped || {};
-    if (eq.back === 'cape') wearsCape = true;
-    if (wearsCape) {
-      const c = manifest.back.cape;
-      push(safePick(c.bg, accentKey, 'fern'), c.bgZ ?? 5, 'bg');
-      push(safePick(c.fg, accentKey, 'fern'), c.fgZ ?? 85, 'cape');
-    }
-    if (eq.back && eq.back !== 'none' && eq.back !== 'cape') {
+    if (eq.back && eq.back !== 'none') {
       const b = manifest.back[eq.back];
       if (b) {
-        if (b.colors) push(safePick(b.colors, accentKey, 'fern'), b.zPos, 'back');
-        else if (b[gender]) {
-          const entry = b[gender];
-          push(typeof entry === 'string' ? entry : safePick(entry, accentKey, 'fern'), b.zPos, 'back');
+        if (b.bg && b.fg) {
+          push(safePick(b.bg, accentKey, 'fern'), b.bgZ ?? 5, 'bg');
+          push(safePick(b.fg, accentKey, 'fern'), b.fgZ ?? 30, eq.back === 'cape' ? 'cape' : 'back');
+        } else if (b.colors) {
+          const kind = eq.back === 'aura' ? 'aura' : eq.back === 'scarf' ? 'scarf' : eq.back === 'charm' ? 'charm' : 'back';
+          push(safePick(b.colors, accentKey, 'fern'), b.zPos ?? 30, kind);
         }
       }
     }
     if (eq.eyewear && eq.eyewear !== 'none') {
       const e = manifest.eyewear[eq.eyewear];
-      if (e?.path) push(e.path, e.zPos, 'eyewear');
+      if (e?.path) push(e.path, e.zPos ?? 45, 'eyewear');
     }
     if (eq.hat && eq.hat !== 'none') {
       const h = manifest.hat[eq.hat];
-      if (h) {
-        if (h.colors) push(safePick(h.colors, accentKey, 'fern'), h.zPos, 'hat');
-        else if (h.bg && h.fg) {
-          push(safePick(h.bg, accentKey, 'fern'), h.bgZ ?? 8, 'bg');
-          push(safePick(h.fg, accentKey, 'fern'), h.fgZ ?? 130, 'hat');
-        } else if (h[gender]) {
-          push(h[gender], h.zPos, 'hat');
-        } else if (h.path) {
-          push(h.path, h.zPos, 'hat');
-        }
+      if (h?.colors) {
+        push(safePick(h.colors, accentKey, 'fern'), h.zPos ?? 50, 'hat');
+      } else if (h?.path) {
+        push(h.path, h.zPos ?? 50, 'hat');
       }
     }
-  } else if (wearsCape) {
-    const c = manifest.back.cape;
-    push(safePick(c.bg, accentKey, 'fern'), c.bgZ ?? 5, 'bg');
-    push(safePick(c.fg, accentKey, 'fern'), c.fgZ ?? 85, 'cape');
   }
 
   return layers.sort((a, b) => a.zPos - b.zPos || a._order - b._order);

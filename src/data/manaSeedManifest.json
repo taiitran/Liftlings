@@ -1,0 +1,1464 @@
+{
+  "pack": "Mana Seed Character Base Free Demo 2.0",
+  "artist": "Seliel the Shaper (https://seliel-the-shaper.itch.io/character-base)",
+  "cell": 36,
+  "cols": 7,
+  "rows": 4,
+  "dirs": {
+    "down": 0,
+    "up": 1,
+    "right": 2,
+    "left": 3
+  },
+  "feetAnchor": {
+    "x": 18,
+    "y": 34
+  },
+  "sourceCrop": {
+    "srcCell": 64,
+    "x": 14,
+    "y": 9,
+    "w": 36,
+    "h": 36
+  },
+  "importedAssets": [
+    "char_a_p1_0bas_humn_v00.png",
+    "char_a_p1_0bas_humn_v01.png",
+    "char_a_p1_0bas_humn_v04.png",
+    "char_a_p1_0bas_humn_v08.png",
+    "char_a_p1_0bas_humn_v09.png",
+    "char_a_p1_0bas_humn_v10.png",
+    "char_a_p1_0bas_humn_v07.png",
+    "4har/char_a_p1_4har_dap1_v00.png",
+    "4har/char_a_p1_4har_bob1_v00.png",
+    "1out/char_a_p1_1out_fstr_v01.png",
+    "1out/char_a_p1_1out_pfpn_v01.png",
+    "5hat/char_a_p1_5hat_pfht_v01.png",
+    "5hat/char_a_p1_5hat_pnty_v01.png"
+  ],
+  "body": {
+    "porcelain": {
+      "path": "./sprites/mana-seed/body/porcelain.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v00.png"
+    },
+    "peach": {
+      "path": "./sprites/mana-seed/body/peach.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v01.png"
+    },
+    "honey": {
+      "path": "./sprites/mana-seed/body/honey.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v04.png"
+    },
+    "bronze": {
+      "path": "./sprites/mana-seed/body/bronze.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v08.png"
+    },
+    "umber": {
+      "path": "./sprites/mana-seed/body/umber.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v09.png"
+    },
+    "mahogany": {
+      "path": "./sprites/mana-seed/body/mahogany.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v10.png"
+    },
+    "espresso": {
+      "path": "./sprites/mana-seed/body/espresso.png",
+      "zPos": 10,
+      "source": "char_a_p1_0bas_humn_v07.png"
+    }
+  },
+  "eyes": {
+    "hazel": {
+      "path": "./sprites/mana-seed/eyes/hazel.png",
+      "zPos": 15
+    },
+    "amber": {
+      "path": "./sprites/mana-seed/eyes/amber.png",
+      "zPos": 15
+    },
+    "jade": {
+      "path": "./sprites/mana-seed/eyes/jade.png",
+      "zPos": 15
+    },
+    "aqua": {
+      "path": "./sprites/mana-seed/eyes/aqua.png",
+      "zPos": 15
+    },
+    "blue": {
+      "path": "./sprites/mana-seed/eyes/blue.png",
+      "zPos": 15
+    },
+    "violet": {
+      "path": "./sprites/mana-seed/eyes/violet.png",
+      "zPos": 15
+    },
+    "rose": {
+      "path": "./sprites/mana-seed/eyes/rose.png",
+      "zPos": 15
+    },
+    "slate": {
+      "path": "./sprites/mana-seed/eyes/slate.png",
+      "zPos": 15
+    }
+  },
+  "hair": {
+    "boy": {
+      "part": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/part/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "spikes": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/spikes/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "fade": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fade/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "fringe": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/fringe/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "topknot": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/boy/topknot/raven.png",
+            "zPos": 40
+          }
+        ]
+      }
+    },
+    "girl": {
+      "bob": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bob/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "straight": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/chestnut.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/midnight.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/copper.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/gold.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/ash.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/violet.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/lagoon.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/berry.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight_bg/raven.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/straight/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "pony": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/chestnut.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/midnight.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/copper.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/gold.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/ash.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/violet.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/lagoon.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/berry.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony_bg/raven.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/pony/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "bun": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/chestnut.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/midnight.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/copper.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/gold.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/ash.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/violet.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/lagoon.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/berry.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun_bg/raven.png",
+            "zPos": 4
+          },
+          {
+            "path": "./sprites/mana-seed/hair/girl/bun/raven.png",
+            "zPos": 40
+          }
+        ]
+      },
+      "pixie": {
+        "chestnut": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/chestnut.png",
+            "zPos": 40
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/midnight.png",
+            "zPos": 40
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/copper.png",
+            "zPos": 40
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/gold.png",
+            "zPos": 40
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/ash.png",
+            "zPos": 40
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/violet.png",
+            "zPos": 40
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/lagoon.png",
+            "zPos": 40
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/berry.png",
+            "zPos": 40
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/mana-seed/hair/girl/pixie/raven.png",
+            "zPos": 40
+          }
+        ]
+      }
+    }
+  },
+  "hairTie": {
+    "topknot": {
+      "fern": "./sprites/mana-seed/hair_tie/topknot/fern.png",
+      "ember": "./sprites/mana-seed/hair_tie/topknot/ember.png",
+      "tide": "./sprites/mana-seed/hair_tie/topknot/tide.png",
+      "plum": "./sprites/mana-seed/hair_tie/topknot/plum.png",
+      "sun": "./sprites/mana-seed/hair_tie/topknot/sun.png",
+      "rose": "./sprites/mana-seed/hair_tie/topknot/rose.png",
+      "mint": "./sprites/mana-seed/hair_tie/topknot/mint.png",
+      "sky": "./sprites/mana-seed/hair_tie/topknot/sky.png",
+      "slate": "./sprites/mana-seed/hair_tie/topknot/slate.png",
+      "iris": "./sprites/mana-seed/hair_tie/topknot/iris.png"
+    },
+    "pony": {
+      "fern": "./sprites/mana-seed/hair_tie/pony/fern.png",
+      "ember": "./sprites/mana-seed/hair_tie/pony/ember.png",
+      "tide": "./sprites/mana-seed/hair_tie/pony/tide.png",
+      "plum": "./sprites/mana-seed/hair_tie/pony/plum.png",
+      "sun": "./sprites/mana-seed/hair_tie/pony/sun.png",
+      "rose": "./sprites/mana-seed/hair_tie/pony/rose.png",
+      "mint": "./sprites/mana-seed/hair_tie/pony/mint.png",
+      "sky": "./sprites/mana-seed/hair_tie/pony/sky.png",
+      "slate": "./sprites/mana-seed/hair_tie/pony/slate.png",
+      "iris": "./sprites/mana-seed/hair_tie/pony/iris.png"
+    },
+    "bun": {
+      "fern": "./sprites/mana-seed/hair_tie/bun/fern.png",
+      "ember": "./sprites/mana-seed/hair_tie/bun/ember.png",
+      "tide": "./sprites/mana-seed/hair_tie/bun/tide.png",
+      "plum": "./sprites/mana-seed/hair_tie/bun/plum.png",
+      "sun": "./sprites/mana-seed/hair_tie/bun/sun.png",
+      "rose": "./sprites/mana-seed/hair_tie/bun/rose.png",
+      "mint": "./sprites/mana-seed/hair_tie/bun/mint.png",
+      "sky": "./sprites/mana-seed/hair_tie/bun/sky.png",
+      "slate": "./sprites/mana-seed/hair_tie/bun/slate.png",
+      "iris": "./sprites/mana-seed/hair_tie/bun/iris.png"
+    }
+  },
+  "outfits": {
+    "jacket": {
+      "top": {
+        "fern": "./sprites/mana-seed/outfits/jacket/top/fern.png",
+        "ember": "./sprites/mana-seed/outfits/jacket/top/ember.png",
+        "tide": "./sprites/mana-seed/outfits/jacket/top/tide.png",
+        "plum": "./sprites/mana-seed/outfits/jacket/top/plum.png",
+        "sun": "./sprites/mana-seed/outfits/jacket/top/sun.png",
+        "rose": "./sprites/mana-seed/outfits/jacket/top/rose.png",
+        "mint": "./sprites/mana-seed/outfits/jacket/top/mint.png",
+        "sky": "./sprites/mana-seed/outfits/jacket/top/sky.png",
+        "slate": "./sprites/mana-seed/outfits/jacket/top/slate.png",
+        "iris": "./sprites/mana-seed/outfits/jacket/top/iris.png"
+      },
+      "topZ": 20,
+      "bottom": {
+        "dusk": "./sprites/mana-seed/outfits/jacket/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/outfits/jacket/bottom/denim.png",
+        "pine": "./sprites/mana-seed/outfits/jacket/bottom/pine.png",
+        "clay": "./sprites/mana-seed/outfits/jacket/bottom/clay.png",
+        "sand": "./sprites/mana-seed/outfits/jacket/bottom/sand.png",
+        "violet": "./sprites/mana-seed/outfits/jacket/bottom/violet.png",
+        "wine": "./sprites/mana-seed/outfits/jacket/bottom/wine.png",
+        "coal": "./sprites/mana-seed/outfits/jacket/bottom/coal.png"
+      },
+      "bottomZ": 18,
+      "shoes": "./sprites/mana-seed/outfits/jacket/shoes.png",
+      "shoesZ": 19,
+      "extra": "./sprites/mana-seed/outfits/jacket/extra.png",
+      "extraZ": 22
+    },
+    "track": {
+      "top": {
+        "fern": "./sprites/mana-seed/outfits/track/top/fern.png",
+        "ember": "./sprites/mana-seed/outfits/track/top/ember.png",
+        "tide": "./sprites/mana-seed/outfits/track/top/tide.png",
+        "plum": "./sprites/mana-seed/outfits/track/top/plum.png",
+        "sun": "./sprites/mana-seed/outfits/track/top/sun.png",
+        "rose": "./sprites/mana-seed/outfits/track/top/rose.png",
+        "mint": "./sprites/mana-seed/outfits/track/top/mint.png",
+        "sky": "./sprites/mana-seed/outfits/track/top/sky.png",
+        "slate": "./sprites/mana-seed/outfits/track/top/slate.png",
+        "iris": "./sprites/mana-seed/outfits/track/top/iris.png"
+      },
+      "topZ": 20,
+      "bottom": {
+        "dusk": "./sprites/mana-seed/outfits/track/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/outfits/track/bottom/denim.png",
+        "pine": "./sprites/mana-seed/outfits/track/bottom/pine.png",
+        "clay": "./sprites/mana-seed/outfits/track/bottom/clay.png",
+        "sand": "./sprites/mana-seed/outfits/track/bottom/sand.png",
+        "violet": "./sprites/mana-seed/outfits/track/bottom/violet.png",
+        "wine": "./sprites/mana-seed/outfits/track/bottom/wine.png",
+        "coal": "./sprites/mana-seed/outfits/track/bottom/coal.png"
+      },
+      "bottomZ": 18,
+      "shoes": "./sprites/mana-seed/outfits/track/shoes.png",
+      "shoesZ": 19,
+      "extra": "./sprites/mana-seed/outfits/track/extra.png",
+      "extraZ": 22
+    },
+    "armor": {
+      "top": {
+        "fern": "./sprites/mana-seed/outfits/armor/top/fern.png",
+        "ember": "./sprites/mana-seed/outfits/armor/top/ember.png",
+        "tide": "./sprites/mana-seed/outfits/armor/top/tide.png",
+        "plum": "./sprites/mana-seed/outfits/armor/top/plum.png",
+        "sun": "./sprites/mana-seed/outfits/armor/top/sun.png",
+        "rose": "./sprites/mana-seed/outfits/armor/top/rose.png",
+        "mint": "./sprites/mana-seed/outfits/armor/top/mint.png",
+        "sky": "./sprites/mana-seed/outfits/armor/top/sky.png",
+        "slate": "./sprites/mana-seed/outfits/armor/top/slate.png",
+        "iris": "./sprites/mana-seed/outfits/armor/top/iris.png"
+      },
+      "topZ": 20,
+      "bottom": {
+        "dusk": "./sprites/mana-seed/outfits/armor/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/outfits/armor/bottom/denim.png",
+        "pine": "./sprites/mana-seed/outfits/armor/bottom/pine.png",
+        "clay": "./sprites/mana-seed/outfits/armor/bottom/clay.png",
+        "sand": "./sprites/mana-seed/outfits/armor/bottom/sand.png",
+        "violet": "./sprites/mana-seed/outfits/armor/bottom/violet.png",
+        "wine": "./sprites/mana-seed/outfits/armor/bottom/wine.png",
+        "coal": "./sprites/mana-seed/outfits/armor/bottom/coal.png"
+      },
+      "bottomZ": 18,
+      "shoes": "./sprites/mana-seed/outfits/armor/shoes.png",
+      "shoesZ": 19,
+      "extra": "./sprites/mana-seed/outfits/armor/extra.png",
+      "extraZ": 22
+    },
+    "gi": {
+      "top": {
+        "fern": "./sprites/mana-seed/outfits/gi/top/fern.png",
+        "ember": "./sprites/mana-seed/outfits/gi/top/ember.png",
+        "tide": "./sprites/mana-seed/outfits/gi/top/tide.png",
+        "plum": "./sprites/mana-seed/outfits/gi/top/plum.png",
+        "sun": "./sprites/mana-seed/outfits/gi/top/sun.png",
+        "rose": "./sprites/mana-seed/outfits/gi/top/rose.png",
+        "mint": "./sprites/mana-seed/outfits/gi/top/mint.png",
+        "sky": "./sprites/mana-seed/outfits/gi/top/sky.png",
+        "slate": "./sprites/mana-seed/outfits/gi/top/slate.png",
+        "iris": "./sprites/mana-seed/outfits/gi/top/iris.png"
+      },
+      "topZ": 20,
+      "bottom": {
+        "dusk": "./sprites/mana-seed/outfits/gi/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/outfits/gi/bottom/denim.png",
+        "pine": "./sprites/mana-seed/outfits/gi/bottom/pine.png",
+        "clay": "./sprites/mana-seed/outfits/gi/bottom/clay.png",
+        "sand": "./sprites/mana-seed/outfits/gi/bottom/sand.png",
+        "violet": "./sprites/mana-seed/outfits/gi/bottom/violet.png",
+        "wine": "./sprites/mana-seed/outfits/gi/bottom/wine.png",
+        "coal": "./sprites/mana-seed/outfits/gi/bottom/coal.png"
+      },
+      "bottomZ": 18,
+      "shoes": "./sprites/mana-seed/outfits/gi/shoes.png",
+      "shoesZ": 19,
+      "extra": "./sprites/mana-seed/outfits/gi/extra.png",
+      "extraZ": 22,
+      "sash": {
+        "fern": "./sprites/mana-seed/outfits/gi/sash/fern.png",
+        "ember": "./sprites/mana-seed/outfits/gi/sash/ember.png",
+        "tide": "./sprites/mana-seed/outfits/gi/sash/tide.png",
+        "plum": "./sprites/mana-seed/outfits/gi/sash/plum.png",
+        "sun": "./sprites/mana-seed/outfits/gi/sash/sun.png",
+        "rose": "./sprites/mana-seed/outfits/gi/sash/rose.png",
+        "mint": "./sprites/mana-seed/outfits/gi/sash/mint.png",
+        "sky": "./sprites/mana-seed/outfits/gi/sash/sky.png",
+        "slate": "./sprites/mana-seed/outfits/gi/sash/slate.png",
+        "iris": "./sprites/mana-seed/outfits/gi/sash/iris.png"
+      },
+      "sashZ": 24
+    },
+    "cloak": {
+      "top": {
+        "fern": "./sprites/mana-seed/outfits/cloak/top/fern.png",
+        "ember": "./sprites/mana-seed/outfits/cloak/top/ember.png",
+        "tide": "./sprites/mana-seed/outfits/cloak/top/tide.png",
+        "plum": "./sprites/mana-seed/outfits/cloak/top/plum.png",
+        "sun": "./sprites/mana-seed/outfits/cloak/top/sun.png",
+        "rose": "./sprites/mana-seed/outfits/cloak/top/rose.png",
+        "mint": "./sprites/mana-seed/outfits/cloak/top/mint.png",
+        "sky": "./sprites/mana-seed/outfits/cloak/top/sky.png",
+        "slate": "./sprites/mana-seed/outfits/cloak/top/slate.png",
+        "iris": "./sprites/mana-seed/outfits/cloak/top/iris.png"
+      },
+      "topZ": 20,
+      "bottom": {
+        "dusk": "./sprites/mana-seed/outfits/cloak/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/outfits/cloak/bottom/denim.png",
+        "pine": "./sprites/mana-seed/outfits/cloak/bottom/pine.png",
+        "clay": "./sprites/mana-seed/outfits/cloak/bottom/clay.png",
+        "sand": "./sprites/mana-seed/outfits/cloak/bottom/sand.png",
+        "violet": "./sprites/mana-seed/outfits/cloak/bottom/violet.png",
+        "wine": "./sprites/mana-seed/outfits/cloak/bottom/wine.png",
+        "coal": "./sprites/mana-seed/outfits/cloak/bottom/coal.png"
+      },
+      "bottomZ": 18,
+      "shoes": "./sprites/mana-seed/outfits/cloak/shoes.png",
+      "shoesZ": 19
+    }
+  },
+  "rival": {
+    "sprinter": {
+      "top": {
+        "fern": "./sprites/mana-seed/rival/sprinter/top/fern.png",
+        "ember": "./sprites/mana-seed/rival/sprinter/top/ember.png",
+        "tide": "./sprites/mana-seed/rival/sprinter/top/tide.png",
+        "plum": "./sprites/mana-seed/rival/sprinter/top/plum.png",
+        "sun": "./sprites/mana-seed/rival/sprinter/top/sun.png",
+        "rose": "./sprites/mana-seed/rival/sprinter/top/rose.png",
+        "mint": "./sprites/mana-seed/rival/sprinter/top/mint.png",
+        "sky": "./sprites/mana-seed/rival/sprinter/top/sky.png",
+        "slate": "./sprites/mana-seed/rival/sprinter/top/slate.png",
+        "iris": "./sprites/mana-seed/rival/sprinter/top/iris.png"
+      },
+      "bottom": {
+        "dusk": "./sprites/mana-seed/rival/sprinter/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/rival/sprinter/bottom/denim.png",
+        "pine": "./sprites/mana-seed/rival/sprinter/bottom/pine.png",
+        "clay": "./sprites/mana-seed/rival/sprinter/bottom/clay.png",
+        "sand": "./sprites/mana-seed/rival/sprinter/bottom/sand.png",
+        "violet": "./sprites/mana-seed/rival/sprinter/bottom/violet.png",
+        "wine": "./sprites/mana-seed/rival/sprinter/bottom/wine.png",
+        "coal": "./sprites/mana-seed/rival/sprinter/bottom/coal.png"
+      },
+      "shoes": {
+        "fern": "./sprites/mana-seed/rival/sprinter/shoes/fern.png",
+        "ember": "./sprites/mana-seed/rival/sprinter/shoes/ember.png",
+        "tide": "./sprites/mana-seed/rival/sprinter/shoes/tide.png",
+        "plum": "./sprites/mana-seed/rival/sprinter/shoes/plum.png",
+        "sun": "./sprites/mana-seed/rival/sprinter/shoes/sun.png",
+        "rose": "./sprites/mana-seed/rival/sprinter/shoes/rose.png",
+        "mint": "./sprites/mana-seed/rival/sprinter/shoes/mint.png",
+        "sky": "./sprites/mana-seed/rival/sprinter/shoes/sky.png",
+        "slate": "./sprites/mana-seed/rival/sprinter/shoes/slate.png",
+        "iris": "./sprites/mana-seed/rival/sprinter/shoes/iris.png"
+      },
+      "extra": "./sprites/mana-seed/rival/sprinter/extra.png",
+      "acc": {
+        "fern": "./sprites/mana-seed/rival/sprinter/acc/fern.png",
+        "ember": "./sprites/mana-seed/rival/sprinter/acc/ember.png",
+        "tide": "./sprites/mana-seed/rival/sprinter/acc/tide.png",
+        "plum": "./sprites/mana-seed/rival/sprinter/acc/plum.png",
+        "sun": "./sprites/mana-seed/rival/sprinter/acc/sun.png",
+        "rose": "./sprites/mana-seed/rival/sprinter/acc/rose.png",
+        "mint": "./sprites/mana-seed/rival/sprinter/acc/mint.png",
+        "sky": "./sprites/mana-seed/rival/sprinter/acc/sky.png",
+        "slate": "./sprites/mana-seed/rival/sprinter/acc/slate.png",
+        "iris": "./sprites/mana-seed/rival/sprinter/acc/iris.png"
+      },
+      "hat": {
+        "fern": "./sprites/mana-seed/rival/sprinter/band/fern.png",
+        "ember": "./sprites/mana-seed/rival/sprinter/band/ember.png",
+        "tide": "./sprites/mana-seed/rival/sprinter/band/tide.png",
+        "plum": "./sprites/mana-seed/rival/sprinter/band/plum.png",
+        "sun": "./sprites/mana-seed/rival/sprinter/band/sun.png",
+        "rose": "./sprites/mana-seed/rival/sprinter/band/rose.png",
+        "mint": "./sprites/mana-seed/rival/sprinter/band/mint.png",
+        "sky": "./sprites/mana-seed/rival/sprinter/band/sky.png",
+        "slate": "./sprites/mana-seed/rival/sprinter/band/slate.png",
+        "iris": "./sprites/mana-seed/rival/sprinter/band/iris.png"
+      }
+    },
+    "lifter": {
+      "top": {
+        "fern": "./sprites/mana-seed/rival/lifter/top/fern.png",
+        "ember": "./sprites/mana-seed/rival/lifter/top/ember.png",
+        "tide": "./sprites/mana-seed/rival/lifter/top/tide.png",
+        "plum": "./sprites/mana-seed/rival/lifter/top/plum.png",
+        "sun": "./sprites/mana-seed/rival/lifter/top/sun.png",
+        "rose": "./sprites/mana-seed/rival/lifter/top/rose.png",
+        "mint": "./sprites/mana-seed/rival/lifter/top/mint.png",
+        "sky": "./sprites/mana-seed/rival/lifter/top/sky.png",
+        "slate": "./sprites/mana-seed/rival/lifter/top/slate.png",
+        "iris": "./sprites/mana-seed/rival/lifter/top/iris.png"
+      },
+      "bottom": {
+        "dusk": "./sprites/mana-seed/rival/lifter/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/rival/lifter/bottom/denim.png",
+        "pine": "./sprites/mana-seed/rival/lifter/bottom/pine.png",
+        "clay": "./sprites/mana-seed/rival/lifter/bottom/clay.png",
+        "sand": "./sprites/mana-seed/rival/lifter/bottom/sand.png",
+        "violet": "./sprites/mana-seed/rival/lifter/bottom/violet.png",
+        "wine": "./sprites/mana-seed/rival/lifter/bottom/wine.png",
+        "coal": "./sprites/mana-seed/rival/lifter/bottom/coal.png"
+      },
+      "shoes": "./sprites/mana-seed/rival/lifter/shoes.png",
+      "extra": "./sprites/mana-seed/rival/lifter/extra.png",
+      "acc": {
+        "fern": "./sprites/mana-seed/rival/lifter/acc/fern.png",
+        "ember": "./sprites/mana-seed/rival/lifter/acc/ember.png",
+        "tide": "./sprites/mana-seed/rival/lifter/acc/tide.png",
+        "plum": "./sprites/mana-seed/rival/lifter/acc/plum.png",
+        "sun": "./sprites/mana-seed/rival/lifter/acc/sun.png",
+        "rose": "./sprites/mana-seed/rival/lifter/acc/rose.png",
+        "mint": "./sprites/mana-seed/rival/lifter/acc/mint.png",
+        "sky": "./sprites/mana-seed/rival/lifter/acc/sky.png",
+        "slate": "./sprites/mana-seed/rival/lifter/acc/slate.png",
+        "iris": "./sprites/mana-seed/rival/lifter/acc/iris.png"
+      }
+    },
+    "monk": {
+      "top": {
+        "fern": "./sprites/mana-seed/rival/monk/top/fern.png",
+        "ember": "./sprites/mana-seed/rival/monk/top/ember.png",
+        "tide": "./sprites/mana-seed/rival/monk/top/tide.png",
+        "plum": "./sprites/mana-seed/rival/monk/top/plum.png",
+        "sun": "./sprites/mana-seed/rival/monk/top/sun.png",
+        "rose": "./sprites/mana-seed/rival/monk/top/rose.png",
+        "mint": "./sprites/mana-seed/rival/monk/top/mint.png",
+        "sky": "./sprites/mana-seed/rival/monk/top/sky.png",
+        "slate": "./sprites/mana-seed/rival/monk/top/slate.png",
+        "iris": "./sprites/mana-seed/rival/monk/top/iris.png"
+      },
+      "bottom": {
+        "dusk": "./sprites/mana-seed/rival/monk/bottom/dusk.png",
+        "denim": "./sprites/mana-seed/rival/monk/bottom/denim.png",
+        "pine": "./sprites/mana-seed/rival/monk/bottom/pine.png",
+        "clay": "./sprites/mana-seed/rival/monk/bottom/clay.png",
+        "sand": "./sprites/mana-seed/rival/monk/bottom/sand.png",
+        "violet": "./sprites/mana-seed/rival/monk/bottom/violet.png",
+        "wine": "./sprites/mana-seed/rival/monk/bottom/wine.png",
+        "coal": "./sprites/mana-seed/rival/monk/bottom/coal.png"
+      },
+      "shoes": "./sprites/mana-seed/rival/monk/shoes.png",
+      "extra": "./sprites/mana-seed/rival/monk/extra.png",
+      "acc": {
+        "fern": "./sprites/mana-seed/rival/monk/acc/fern.png",
+        "ember": "./sprites/mana-seed/rival/monk/acc/ember.png",
+        "tide": "./sprites/mana-seed/rival/monk/acc/tide.png",
+        "plum": "./sprites/mana-seed/rival/monk/acc/plum.png",
+        "sun": "./sprites/mana-seed/rival/monk/acc/sun.png",
+        "rose": "./sprites/mana-seed/rival/monk/acc/rose.png",
+        "mint": "./sprites/mana-seed/rival/monk/acc/mint.png",
+        "sky": "./sprites/mana-seed/rival/monk/acc/sky.png",
+        "slate": "./sprites/mana-seed/rival/monk/acc/slate.png",
+        "iris": "./sprites/mana-seed/rival/monk/acc/iris.png"
+      }
+    }
+  },
+  "hat": {
+    "cap": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/cap/fern.png",
+        "ember": "./sprites/mana-seed/hat/cap/ember.png",
+        "tide": "./sprites/mana-seed/hat/cap/tide.png",
+        "plum": "./sprites/mana-seed/hat/cap/plum.png",
+        "sun": "./sprites/mana-seed/hat/cap/sun.png",
+        "rose": "./sprites/mana-seed/hat/cap/rose.png",
+        "mint": "./sprites/mana-seed/hat/cap/mint.png",
+        "sky": "./sprites/mana-seed/hat/cap/sky.png",
+        "slate": "./sprites/mana-seed/hat/cap/slate.png",
+        "iris": "./sprites/mana-seed/hat/cap/iris.png"
+      },
+      "zPos": 50
+    },
+    "band": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/band/fern.png",
+        "ember": "./sprites/mana-seed/hat/band/ember.png",
+        "tide": "./sprites/mana-seed/hat/band/tide.png",
+        "plum": "./sprites/mana-seed/hat/band/plum.png",
+        "sun": "./sprites/mana-seed/hat/band/sun.png",
+        "rose": "./sprites/mana-seed/hat/band/rose.png",
+        "mint": "./sprites/mana-seed/hat/band/mint.png",
+        "sky": "./sprites/mana-seed/hat/band/sky.png",
+        "slate": "./sprites/mana-seed/hat/band/slate.png",
+        "iris": "./sprites/mana-seed/hat/band/iris.png"
+      },
+      "zPos": 46
+    },
+    "beanie": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/beanie/fern.png",
+        "ember": "./sprites/mana-seed/hat/beanie/ember.png",
+        "tide": "./sprites/mana-seed/hat/beanie/tide.png",
+        "plum": "./sprites/mana-seed/hat/beanie/plum.png",
+        "sun": "./sprites/mana-seed/hat/beanie/sun.png",
+        "rose": "./sprites/mana-seed/hat/beanie/rose.png",
+        "mint": "./sprites/mana-seed/hat/beanie/mint.png",
+        "sky": "./sprites/mana-seed/hat/beanie/sky.png",
+        "slate": "./sprites/mana-seed/hat/beanie/slate.png",
+        "iris": "./sprites/mana-seed/hat/beanie/iris.png"
+      },
+      "zPos": 50
+    },
+    "crown": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/crown/fern.png",
+        "ember": "./sprites/mana-seed/hat/crown/ember.png",
+        "tide": "./sprites/mana-seed/hat/crown/tide.png",
+        "plum": "./sprites/mana-seed/hat/crown/plum.png",
+        "sun": "./sprites/mana-seed/hat/crown/sun.png",
+        "rose": "./sprites/mana-seed/hat/crown/rose.png",
+        "mint": "./sprites/mana-seed/hat/crown/mint.png",
+        "sky": "./sprites/mana-seed/hat/crown/sky.png",
+        "slate": "./sprites/mana-seed/hat/crown/slate.png",
+        "iris": "./sprites/mana-seed/hat/crown/iris.png"
+      },
+      "zPos": 50
+    },
+    "helm": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/helm/fern.png",
+        "ember": "./sprites/mana-seed/hat/helm/ember.png",
+        "tide": "./sprites/mana-seed/hat/helm/tide.png",
+        "plum": "./sprites/mana-seed/hat/helm/plum.png",
+        "sun": "./sprites/mana-seed/hat/helm/sun.png",
+        "rose": "./sprites/mana-seed/hat/helm/rose.png",
+        "mint": "./sprites/mana-seed/hat/helm/mint.png",
+        "sky": "./sprites/mana-seed/hat/helm/sky.png",
+        "slate": "./sprites/mana-seed/hat/helm/slate.png",
+        "iris": "./sprites/mana-seed/hat/helm/iris.png"
+      },
+      "zPos": 50
+    },
+    "ears": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/ears/fern.png",
+        "ember": "./sprites/mana-seed/hat/ears/ember.png",
+        "tide": "./sprites/mana-seed/hat/ears/tide.png",
+        "plum": "./sprites/mana-seed/hat/ears/plum.png",
+        "sun": "./sprites/mana-seed/hat/ears/sun.png",
+        "rose": "./sprites/mana-seed/hat/ears/rose.png",
+        "mint": "./sprites/mana-seed/hat/ears/mint.png",
+        "sky": "./sprites/mana-seed/hat/ears/sky.png",
+        "slate": "./sprites/mana-seed/hat/ears/slate.png",
+        "iris": "./sprites/mana-seed/hat/ears/iris.png"
+      },
+      "zPos": 50
+    },
+    "pnty": {
+      "colors": {
+        "fern": "./sprites/mana-seed/hat/pnty/fern.png",
+        "ember": "./sprites/mana-seed/hat/pnty/ember.png",
+        "tide": "./sprites/mana-seed/hat/pnty/tide.png",
+        "plum": "./sprites/mana-seed/hat/pnty/plum.png",
+        "sun": "./sprites/mana-seed/hat/pnty/sun.png",
+        "rose": "./sprites/mana-seed/hat/pnty/rose.png",
+        "mint": "./sprites/mana-seed/hat/pnty/mint.png",
+        "sky": "./sprites/mana-seed/hat/pnty/sky.png",
+        "slate": "./sprites/mana-seed/hat/pnty/slate.png",
+        "iris": "./sprites/mana-seed/hat/pnty/iris.png"
+      },
+      "zPos": 50
+    }
+  },
+  "eyewear": {
+    "blush": {
+      "path": "./sprites/mana-seed/eyewear/blush.png",
+      "zPos": 45
+    },
+    "shades": {
+      "path": "./sprites/mana-seed/eyewear/shades.png",
+      "zPos": 45
+    },
+    "freckles": {
+      "path": "./sprites/mana-seed/eyewear/freckles.png",
+      "zPos": 45
+    },
+    "glasses": {
+      "path": "./sprites/mana-seed/eyewear/glasses.png",
+      "zPos": 45
+    },
+    "visor": {
+      "path": "./sprites/mana-seed/eyewear/visor.png",
+      "zPos": 45
+    }
+  },
+  "back": {
+    "scarf": {
+      "colors": {
+        "fern": "./sprites/mana-seed/back/scarf/fern.png",
+        "ember": "./sprites/mana-seed/back/scarf/ember.png",
+        "tide": "./sprites/mana-seed/back/scarf/tide.png",
+        "plum": "./sprites/mana-seed/back/scarf/plum.png",
+        "sun": "./sprites/mana-seed/back/scarf/sun.png",
+        "rose": "./sprites/mana-seed/back/scarf/rose.png",
+        "mint": "./sprites/mana-seed/back/scarf/mint.png",
+        "sky": "./sprites/mana-seed/back/scarf/sky.png",
+        "slate": "./sprites/mana-seed/back/scarf/slate.png",
+        "iris": "./sprites/mana-seed/back/scarf/iris.png"
+      },
+      "zPos": 32
+    },
+    "pack": {
+      "bg": {
+        "fern": "./sprites/mana-seed/back/pack_bg/fern.png",
+        "ember": "./sprites/mana-seed/back/pack_bg/ember.png",
+        "tide": "./sprites/mana-seed/back/pack_bg/tide.png",
+        "plum": "./sprites/mana-seed/back/pack_bg/plum.png",
+        "sun": "./sprites/mana-seed/back/pack_bg/sun.png",
+        "rose": "./sprites/mana-seed/back/pack_bg/rose.png",
+        "mint": "./sprites/mana-seed/back/pack_bg/mint.png",
+        "sky": "./sprites/mana-seed/back/pack_bg/sky.png",
+        "slate": "./sprites/mana-seed/back/pack_bg/slate.png",
+        "iris": "./sprites/mana-seed/back/pack_bg/iris.png"
+      },
+      "bgZ": 6,
+      "fg": {
+        "fern": "./sprites/mana-seed/back/pack_fg/fern.png",
+        "ember": "./sprites/mana-seed/back/pack_fg/ember.png",
+        "tide": "./sprites/mana-seed/back/pack_fg/tide.png",
+        "plum": "./sprites/mana-seed/back/pack_fg/plum.png",
+        "sun": "./sprites/mana-seed/back/pack_fg/sun.png",
+        "rose": "./sprites/mana-seed/back/pack_fg/rose.png",
+        "mint": "./sprites/mana-seed/back/pack_fg/mint.png",
+        "sky": "./sprites/mana-seed/back/pack_fg/sky.png",
+        "slate": "./sprites/mana-seed/back/pack_fg/slate.png",
+        "iris": "./sprites/mana-seed/back/pack_fg/iris.png"
+      },
+      "fgZ": 30
+    },
+    "charm": {
+      "colors": {
+        "fern": "./sprites/mana-seed/back/charm/fern.png",
+        "ember": "./sprites/mana-seed/back/charm/ember.png",
+        "tide": "./sprites/mana-seed/back/charm/tide.png",
+        "plum": "./sprites/mana-seed/back/charm/plum.png",
+        "sun": "./sprites/mana-seed/back/charm/sun.png",
+        "rose": "./sprites/mana-seed/back/charm/rose.png",
+        "mint": "./sprites/mana-seed/back/charm/mint.png",
+        "sky": "./sprites/mana-seed/back/charm/sky.png",
+        "slate": "./sprites/mana-seed/back/charm/slate.png",
+        "iris": "./sprites/mana-seed/back/charm/iris.png"
+      },
+      "zPos": 26
+    },
+    "cape": {
+      "bg": {
+        "fern": "./sprites/mana-seed/back/cape_bg/fern.png",
+        "ember": "./sprites/mana-seed/back/cape_bg/ember.png",
+        "tide": "./sprites/mana-seed/back/cape_bg/tide.png",
+        "plum": "./sprites/mana-seed/back/cape_bg/plum.png",
+        "sun": "./sprites/mana-seed/back/cape_bg/sun.png",
+        "rose": "./sprites/mana-seed/back/cape_bg/rose.png",
+        "mint": "./sprites/mana-seed/back/cape_bg/mint.png",
+        "sky": "./sprites/mana-seed/back/cape_bg/sky.png",
+        "slate": "./sprites/mana-seed/back/cape_bg/slate.png",
+        "iris": "./sprites/mana-seed/back/cape_bg/iris.png"
+      },
+      "bgZ": 5,
+      "fg": {
+        "fern": "./sprites/mana-seed/back/cape_fg/fern.png",
+        "ember": "./sprites/mana-seed/back/cape_fg/ember.png",
+        "tide": "./sprites/mana-seed/back/cape_fg/tide.png",
+        "plum": "./sprites/mana-seed/back/cape_fg/plum.png",
+        "sun": "./sprites/mana-seed/back/cape_fg/sun.png",
+        "rose": "./sprites/mana-seed/back/cape_fg/rose.png",
+        "mint": "./sprites/mana-seed/back/cape_fg/mint.png",
+        "sky": "./sprites/mana-seed/back/cape_fg/sky.png",
+        "slate": "./sprites/mana-seed/back/cape_fg/slate.png",
+        "iris": "./sprites/mana-seed/back/cape_fg/iris.png"
+      },
+      "fgZ": 31
+    },
+    "aura": {
+      "colors": {
+        "fern": "./sprites/mana-seed/back/aura/fern.png",
+        "ember": "./sprites/mana-seed/back/aura/ember.png",
+        "tide": "./sprites/mana-seed/back/aura/tide.png",
+        "plum": "./sprites/mana-seed/back/aura/plum.png",
+        "sun": "./sprites/mana-seed/back/aura/sun.png",
+        "rose": "./sprites/mana-seed/back/aura/rose.png",
+        "mint": "./sprites/mana-seed/back/aura/mint.png",
+        "sky": "./sprites/mana-seed/back/aura/sky.png",
+        "slate": "./sprites/mana-seed/back/aura/slate.png",
+        "iris": "./sprites/mana-seed/back/aura/iris.png"
+      },
+      "zPos": 2
+    }
+  },
+  "npc": {
+    "professor": [
+      {
+        "path": "./sprites/mana-seed/npc/tansy_hair_bg.png",
+        "zPos": 4,
+        "kind": "bg"
+      },
+      {
+        "path": "./sprites/mana-seed/body/peach.png",
+        "zPos": 10,
+        "kind": "body"
+      },
+      {
+        "path": "./sprites/mana-seed/eyes/hazel.png",
+        "zPos": 15,
+        "kind": "eyes"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/tansy_coat.png",
+        "zPos": 20,
+        "kind": "top"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/tansy_satchel.png",
+        "zPos": 24,
+        "kind": "extra"
+      },
+      {
+        "path": "./sprites/mana-seed/back/scarf/fern.png",
+        "zPos": 32,
+        "kind": "scarf"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/tansy_hair_fg.png",
+        "zPos": 40,
+        "kind": "hair"
+      },
+      {
+        "path": "./sprites/mana-seed/eyewear/glasses.png",
+        "zPos": 45,
+        "kind": "eyewear"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/tansy_flower.png",
+        "zPos": 50,
+        "kind": "hat"
+      }
+    ],
+    "master": [
+      {
+        "path": "./sprites/mana-seed/body/honey.png",
+        "zPos": 10,
+        "kind": "body"
+      },
+      {
+        "path": "./sprites/mana-seed/eyes/hazel.png",
+        "zPos": 15,
+        "kind": "eyes"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/master_gi.png",
+        "zPos": 20,
+        "kind": "top"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/master_hair.png",
+        "zPos": 40,
+        "kind": "hair"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/master_band.png",
+        "zPos": 46,
+        "kind": "hat"
+      }
+    ],
+    "captain": [
+      {
+        "path": "./sprites/mana-seed/body/bronze.png",
+        "zPos": 10,
+        "kind": "body"
+      },
+      {
+        "path": "./sprites/mana-seed/eyes/blue.png",
+        "zPos": 15,
+        "kind": "eyes"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/captain_coat.png",
+        "zPos": 20,
+        "kind": "top"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/captain_hair.png",
+        "zPos": 40,
+        "kind": "hair"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/captain_beard.png",
+        "zPos": 43,
+        "kind": "beard"
+      },
+      {
+        "path": "./sprites/mana-seed/npc/captain_cap.png",
+        "zPos": 50,
+        "kind": "hat"
+      }
+    ]
+  }
+}

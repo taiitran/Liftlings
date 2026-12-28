@@ -10,7 +10,7 @@ import {
   getNearbyInteractable
 } from './maps.js';
 import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
-import { onLpcLoad } from './doll.js';
+import { onDollLoad } from './doll.js';
 import { createAmbience, terrainLayer } from './terrain.js';
 import { LIFTLINGS, SHEETS, plazaTrainer } from '../data/sprites.js';
 import { getStarterSpeciesId } from '../data/creatures.js';
@@ -582,7 +582,7 @@ export function createOverworldEngine({
     resume();
   }
 
-  const unsubscribeLpc = onLpcLoad(() => {
+  const unsubscribeDoll = onDollLoad(() => {
     if (!destroyed && !paused) draw(performance.now());
   });
   canvas.addEventListener('click', handleCanvasTap);
@@ -610,7 +610,7 @@ export function createOverworldEngine({
       paused = true;
       if (rafId != null) cancelAnimationFrame(rafId);
       rafId = null;
-      unsubscribeLpc();
+      unsubscribeDoll();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('click', handleCanvasTap);

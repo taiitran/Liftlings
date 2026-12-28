@@ -12,7 +12,7 @@ import { createOverworldEngine, followerStart, npcFacing } from '../src/world/en
 import { canMoveTo, createGroveCampMap, MAP_PALETTES, TILE_SIZE } from '../src/world/maps.js';
 import { actorFrame, characterFor, createAtlas, spriteImage } from '../src/world/sprites.js';
 import { terrainLayer } from '../src/world/terrain.js';
-import { CELL, LPC_DIRS } from '../src/data/humanSprites.js';
+import { CELL, MANA_SEED_DIRS } from '../src/data/humanSprites.js';
 
 const directions = ['down', 'left', 'right', 'up'];
 const pngs = new Map();
@@ -124,7 +124,7 @@ function fakeBrowser(t, reduced = false) {
   const globals = {
     window: { ...platform, devicePixelRatio: 3, matchMedia: () => ({ matches: reduced }) },
     document: { ...platform, createElement: canvas },
-    Image: class { complete = true; naturalWidth = 576; },
+    Image: class { complete = true; naturalWidth = 252; },
     requestAnimationFrame: fn => { next = fn; return 1; },
     cancelAnimationFrame: noop
   };
@@ -152,9 +152,9 @@ test('terrain and all three walk phases in four directions are rasterized once p
         assert.equal(frame, actorFrame(atlas, actor, dir, phase));
         const calls = frame.getContext().calls;
         if (actor.row != null) {
-          assert.ok(calls.length >= 5, actor.id + ' draws layered LPC sheets');
+          assert.ok(calls.length >= 5, actor.id + ' draws layered Mana Seed strips');
           assert.equal(calls[0][1], phase * CELL);
-          assert.equal(calls[0][2], LPC_DIRS[dir] * CELL);
+          assert.equal(calls[0][2], MANA_SEED_DIRS[dir] * CELL);
         } else {
           assert.equal(calls[0][0].src, actor.facing[dir].src);
           assert.equal(calls.length, phase ? 3 : 1);
@@ -231,7 +231,7 @@ test('overworld approach renders the matching NPC frames before and during talk'
     const initialPos = { x: npc.x + dx, y: npc.y + dy, dir: toward };
     const conversations = [];
     const engine = createOverworldEngine({ canvas, map, initialPos, onInteract: target => conversations.push(target.id) });
-    const expectedY = LPC_DIRS[dir] * CELL;
+    const expectedY = MANA_SEED_DIRS[dir] * CELL;
     assert.equal(engine.getNearby().id, npc.id);
     const assertRendered = () => {
       canvasContext.calls.length = 0;

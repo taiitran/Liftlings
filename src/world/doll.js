@@ -1,4 +1,4 @@
-import { CELL, lpcCol, lpcRow, resolveLpcLayers } from '../data/humanSprites.js';
+import { CELL, manaSeedCol, manaSeedRow, resolveManaSeedLayers } from '../data/humanSprites.js';
 
 export { paintPartner } from './partnerArt.js';
 
@@ -11,12 +11,12 @@ function notifyLoaded() {
   }
 }
 
-export function onLpcLoad(listener) {
+export function onDollLoad(listener) {
   loadListeners.add(listener);
   return () => loadListeners.delete(listener);
 }
 
-function getLpcImage(src) {
+function getLayerImage(src) {
   if (imageCache.has(src)) return imageCache.get(src);
   if (typeof Image === 'undefined') return null;
   const img = new Image();
@@ -28,8 +28,8 @@ function getLpcImage(src) {
 }
 
 /**
- * Pure layered Universal LPC renderer.
- * Draws real human-drawn 64×64 walk.png cells via ctx.drawImage() ONLY.
+ * Pure layered Mana Seed Demo 2.0 renderer.
+ * Draws real artist-drawn 36×36 strips in strict zPos order via ctx.drawImage() ONLY.
  * Zero ctx.getImageData() readbacks — safe under Brave Shields farbling.
  *
  * Returns true if every active layer was loaded and painted.
@@ -37,11 +37,11 @@ function getLpcImage(src) {
  */
 export function paintDoll(ctx, actor, dir = 'down', step = 0) {
   const role = actor?.npc ? actor.id : actor?.archetype;
-  const layers = resolveLpcLayers(actor?.look, role);
+  const layers = resolveManaSeedLayers(actor?.look, role);
   const images = [];
   let ready = true;
   for (const layer of layers) {
-    const img = getLpcImage(layer.path);
+    const img = getLayerImage(layer.path);
     if (!img || !img.complete || !img.naturalWidth) {
       ready = false;
       continue;
@@ -50,8 +50,8 @@ export function paintDoll(ctx, actor, dir = 'down', step = 0) {
   }
   if (!ready || !images.length) return false;
 
-  const sx = lpcCol(step) * CELL;
-  const sy = lpcRow(dir) * CELL;
+  const sx = manaSeedCol(step) * CELL;
+  const sy = manaSeedRow(dir) * CELL;
   ctx.imageSmoothingEnabled = false;
   if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, CELL, CELL);
   for (const img of images) {

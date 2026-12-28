@@ -105,9 +105,9 @@ export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0) {
   const partner = actor.row == null;
   const size = partner ? 48 : 64;
   const x = Math.round(wx) + S / 2, base = Math.max(size, Math.round(wy) + S - 3);
-  shadow(ctx, x, base - 3, partner ? 38 : 32, 10);
-  // LPC feet sit on row 60-61 of the 64px cell; nudge down 1px onto the ground shadow.
-  const footOffset = partner ? 0 : 1;
+  shadow(ctx, x, base - 3, partner ? 38 : 30, 10);
+  // Mana Seed stand feet sit at y=34 in the 36px cell; nudge down 3px onto the ground shadow.
+  const footOffset = partner ? 0 : 3;
   ctx.drawImage(image, x - size / 2, base - size + footOffset + bob, size, size);
 }
 

@@ -56,7 +56,7 @@ test('independent bodies, palettes, outfits and names persist without duplicatin
   const storage = memory();
   const store = createStore(storage);
   const look = { presentation: 'girl', skinTone: 'espresso', hairStyle: 'straight', hairColor: 'berry',
-    accentColor: 'mint', outfit: 'track', back: 'scarf', hat: 'none', eyewear: 'round' };
+    accentColor: 'mint', outfit: 'track', back: 'scarf', hat: 'none', eyewear: 'glasses' };
   const rival = { presentation: 'boy', bodyType: 'broad', skinTone: 'bronze', hairStyle: 'fade',
     hairColor: 'gold', accentColor: 'iris' };
   assert.ok(store.updateIdentity({ appearance: look }, { archetype: 'sprinter', appearance: rival },
@@ -77,7 +77,7 @@ test('independent bodies, palettes, outfits and names persist without duplicatin
   }
   assert.match(renderTrainerCardModal(db), /data-act="wardrobe"/);
   assert.equal(Object.keys(SKIN).length, 7);
-  assert.ok(Object.values(HAIR).every(pool => Object.keys(pool).length === 3) && Object.keys(HAIR_COLORS).length >= 8);
+  assert.ok(Object.values(HAIR).every(pool => Object.keys(pool).length === 5) && Object.keys(HAIR_COLORS).length >= 8);
 });
 
 test('automatic rewards follow visits, chapters, badges and lifetime stamps, not spending', () => {

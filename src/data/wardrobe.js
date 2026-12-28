@@ -15,15 +15,15 @@ export const SKIN = {
   umber: '#99583c', mahogany: '#77412f', espresso: '#502e29'
 };
 export const HAIR = {
-  boy: { spikes: 'Short Spikes', part: 'Side Part', fade: 'Buzz Cut' },
-  girl: { straight: 'Long Straight', bob: 'Bob', pony: 'Ponytail' }
+  boy: { part: 'Side Part', spikes: 'Short Spikes', fade: 'Buzz Cut', fringe: 'Swept Fringe', topknot: 'Topknot' },
+  girl: { bob: 'Bob', straight: 'Long Flowing', pony: 'High Ponytail', bun: 'Messy Bun', pixie: 'Short Pixie' }
 };
 
 const legacyHair = {
-  boy: { pony: 'part', bob: 'part', braids: 'part', waves: 'part', straight: 'part',
-    twintails: 'part', halfup: 'part', tuft: 'spikes', bun: 'fade', curls: 'spikes' },
-  girl: { spikes: 'straight', part: 'bob', fade: 'bob', braids: 'straight', waves: 'straight',
-    twintails: 'pony', halfup: 'pony', tuft: 'bob', bun: 'pony', curls: 'bob' }
+  boy: { pony: 'topknot', bob: 'fringe', braids: 'part', waves: 'fringe', straight: 'fringe',
+    twintails: 'topknot', halfup: 'topknot', tuft: 'spikes', bun: 'topknot', curls: 'spikes', pixie: 'part' },
+  girl: { spikes: 'pixie', part: 'pixie', fade: 'pixie', fringe: 'bob', topknot: 'bun',
+    braids: 'straight', waves: 'straight', twintails: 'pony', halfup: 'pony', tuft: 'bob', curls: 'bob' }
 };
 export function hairFor(gender, id) {
   const pool = HAIR[gender];
@@ -53,10 +53,11 @@ export const GEAR = {
   crown: { slot: 'hat', label: 'Crown', chapters: 6 },
   helm: { slot: 'hat', label: 'Knight Helm', badges: 1 },
   ears: { slot: 'hat', label: 'Cat Ears', cost: 2 },
-  round: { slot: 'eyewear', label: 'Round Glasses' },
-  shades: { slot: 'eyewear', label: 'Shades', visits: 5 },
+  blush: { slot: 'eyewear', label: 'Rosy Blush' },
+  shades: { slot: 'eyewear', label: 'Shades' },
+  freckles: { slot: 'eyewear', label: 'Freckles' },
+  glasses: { slot: 'eyewear', label: 'Wire Glasses' },
   visor: { slot: 'eyewear', label: 'Visor', cost: 1 },
-  bandage: { slot: 'eyewear', label: 'Bandage' },
   jacket: { slot: 'outfit', label: 'Guild Jacket' },
   track: { slot: 'outfit', label: 'Track Suit' },
   armor: { slot: 'outfit', label: 'Iron Armor', badges: 2 },
@@ -75,9 +76,13 @@ export const GEAR = {
   star: { slot: 'partner', label: 'Star Scarf', stamps: 3 }
 };
 
+const legacyEyewear = { bandage: 'blush', round: 'glasses' };
 const pick = (options, id, fallback) => typeof id === 'string' && Object.hasOwn(options, id) ? id : fallback;
-export const gearFor = (slot, id, fallback = 'none') =>
-  id === 'none' && slot !== 'outfit' ? id : GEAR[pick(GEAR, id)]?.slot === slot ? id : fallback;
+export const gearFor = (slot, id, fallback = 'none') => {
+  const mapped = slot === 'eyewear' && typeof id === 'string' && Object.hasOwn(legacyEyewear, id)
+    ? legacyEyewear[id] : id;
+  return mapped === 'none' && slot !== 'outfit' ? mapped : GEAR[pick(GEAR, mapped)]?.slot === slot ? mapped : fallback;
+};
 
 // These names are read only for v1 saves and older Presence clients.
 const oldStyles = { 'trail-cap': 'cap', 'field-band': 'band', 'wind-tuft': 'tuft', cap: 'cap', band: 'band', tuft: 'tuft' };

@@ -1,0 +1,36 @@
+Mana Seed "Character Base" Free Demo 2.0 — Attribution & License
+================================================================
+Author: Seliel the Shaper
+Source: https://seliel-the-shaper.itch.io/character-base
+License: Free Demo — permitted for commercial and non-commercial use.
+Processed: Trimmed to 36×36 frames (stand + 6 walk frames, 4 directions)
+and offline palette-baked for Liftlings via scripts/import_mana_seed.mjs.
+
+Imported demo sheets from char_a_p1/:
+  - char_a_p1_0bas_humn_v00.png
+  - char_a_p1_0bas_humn_v01.png
+  - char_a_p1_0bas_humn_v04.png
+  - char_a_p1_0bas_humn_v08.png
+  - char_a_p1_0bas_humn_v09.png
+  - char_a_p1_0bas_humn_v10.png
+  - char_a_p1_0bas_humn_v07.png
+  - 4har/char_a_p1_4har_dap1_v00.png
+  - 4har/char_a_p1_4har_bob1_v00.png
+  - 1out/char_a_p1_1out_fstr_v01.png
+  - 1out/char_a_p1_1out_pfpn_v01.png
+  - 5hat/char_a_p1_5hat_pfht_v01.png
+  - 5hat/char_a_p1_5hat_pnty_v01.png
+
+Original readme.txt:
+--------------------
+Thank you for purchasing one of my game assets!
+
+Please check out my website:
+https://selieltheshaper.weebly.com/
+
+You can find the full collection on itch.io:
+https://seliel-the-shaper.itch.io/
+
+If you need any help figuring things out, have any questions, or just want to see what I'm up to, please visit my Patreon or Ko-fi page!
+https://www.patreon.com/selieltheshaper
+https://ko-fi.com/selieltheshaper

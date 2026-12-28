@@ -1,4 +1,4 @@
-import { CELL, HUMAN_SHEET, LPC_DIRS, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
+import { CELL, HUMAN_SHEET, MANA_SEED_DIRS, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
 
 // Physical atlas order is independent of party, encounter and Pokédex ordering.
 // Each pair of follower cells was quantized against its own 96px portrait.
@@ -32,7 +32,7 @@ export const LIFTLINGS = Object.fromEntries([...starterRows, ...wildRows].map(([
 }));
 
 // All human characters (Trainer, Rival, Professor Tansy, Dojo Master, Captain)
-// use real 64×64 Universal LPC sheets with dedicated art for all 4 directions (zero flip).
+// use real 36×36 Mana Seed Demo 2.0 sheets with dedicated art for all 4 directions (zero flip).
 const styles = ['cap', 'band', 'tuft'];
 const accents = ['fern', 'ember', 'tide', 'plum'];
 const people = [
@@ -42,7 +42,7 @@ const people = [
 export const CHARACTERS = Object.fromEntries(people.map((id, row) => {
   const npc = Object.hasOwn(NPC_FILES, id);
   const src = npc ? NPC_FILES[id] : HUMAN_SHEET;
-  const facing = Object.fromEntries(NPC_DIRECTIONS.map(dir => [dir, cell(src, 0, LPC_DIRS[dir], CELL, false)]));
+  const facing = Object.fromEntries(NPC_DIRECTIONS.map(dir => [dir, cell(src, 0, MANA_SEED_DIRS[dir], CELL, false)]));
   const [style, accent] = id.split('-');
   const identity = accent ? { style, accent } : npc ? { npc: true } : { archetype: id };
   return [id, { id, row, ...identity, portrait: facing.down, facing }];
