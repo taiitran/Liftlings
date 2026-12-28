@@ -1,0 +1,1309 @@
+{
+  "generator": "scripts/import_lpc_assets.mjs",
+  "source": "Universal LPC Spritesheet Generator",
+  "cell": 64,
+  "cols": 9,
+  "rows": 4,
+  "dirs": {
+    "up": 0,
+    "left": 1,
+    "down": 2,
+    "right": 3
+  },
+  "body": {
+    "boy": {
+      "porcelain": {
+        "path": "./sprites/lpc/body/boy/porcelain.png",
+        "zPos": 10
+      },
+      "peach": {
+        "path": "./sprites/lpc/body/boy/peach.png",
+        "zPos": 10
+      },
+      "honey": {
+        "path": "./sprites/lpc/body/boy/honey.png",
+        "zPos": 10
+      },
+      "bronze": {
+        "path": "./sprites/lpc/body/boy/bronze.png",
+        "zPos": 10
+      },
+      "umber": {
+        "path": "./sprites/lpc/body/boy/umber.png",
+        "zPos": 10
+      },
+      "mahogany": {
+        "path": "./sprites/lpc/body/boy/mahogany.png",
+        "zPos": 10
+      },
+      "espresso": {
+        "path": "./sprites/lpc/body/boy/espresso.png",
+        "zPos": 10
+      }
+    },
+    "girl": {
+      "porcelain": {
+        "path": "./sprites/lpc/body/girl/porcelain.png",
+        "zPos": 10
+      },
+      "peach": {
+        "path": "./sprites/lpc/body/girl/peach.png",
+        "zPos": 10
+      },
+      "honey": {
+        "path": "./sprites/lpc/body/girl/honey.png",
+        "zPos": 10
+      },
+      "bronze": {
+        "path": "./sprites/lpc/body/girl/bronze.png",
+        "zPos": 10
+      },
+      "umber": {
+        "path": "./sprites/lpc/body/girl/umber.png",
+        "zPos": 10
+      },
+      "mahogany": {
+        "path": "./sprites/lpc/body/girl/mahogany.png",
+        "zPos": 10
+      },
+      "espresso": {
+        "path": "./sprites/lpc/body/girl/espresso.png",
+        "zPos": 10
+      }
+    }
+  },
+  "head": {
+    "boy": {
+      "porcelain": {
+        "path": "./sprites/lpc/head/boy/porcelain.png",
+        "zPos": 100
+      },
+      "peach": {
+        "path": "./sprites/lpc/head/boy/peach.png",
+        "zPos": 100
+      },
+      "honey": {
+        "path": "./sprites/lpc/head/boy/honey.png",
+        "zPos": 100
+      },
+      "bronze": {
+        "path": "./sprites/lpc/head/boy/bronze.png",
+        "zPos": 100
+      },
+      "umber": {
+        "path": "./sprites/lpc/head/boy/umber.png",
+        "zPos": 100
+      },
+      "mahogany": {
+        "path": "./sprites/lpc/head/boy/mahogany.png",
+        "zPos": 100
+      },
+      "espresso": {
+        "path": "./sprites/lpc/head/boy/espresso.png",
+        "zPos": 100
+      }
+    },
+    "girl": {
+      "porcelain": {
+        "path": "./sprites/lpc/head/girl/porcelain.png",
+        "zPos": 100
+      },
+      "peach": {
+        "path": "./sprites/lpc/head/girl/peach.png",
+        "zPos": 100
+      },
+      "honey": {
+        "path": "./sprites/lpc/head/girl/honey.png",
+        "zPos": 100
+      },
+      "bronze": {
+        "path": "./sprites/lpc/head/girl/bronze.png",
+        "zPos": 100
+      },
+      "umber": {
+        "path": "./sprites/lpc/head/girl/umber.png",
+        "zPos": 100
+      },
+      "mahogany": {
+        "path": "./sprites/lpc/head/girl/mahogany.png",
+        "zPos": 100
+      },
+      "espresso": {
+        "path": "./sprites/lpc/head/girl/espresso.png",
+        "zPos": 100
+      }
+    }
+  },
+  "eyes": {
+    "hazel": {
+      "path": "./sprites/lpc/eyes/hazel.png",
+      "zPos": 101
+    },
+    "amber": {
+      "path": "./sprites/lpc/eyes/amber.png",
+      "zPos": 101
+    },
+    "jade": {
+      "path": "./sprites/lpc/eyes/jade.png",
+      "zPos": 101
+    },
+    "aqua": {
+      "path": "./sprites/lpc/eyes/aqua.png",
+      "zPos": 101
+    },
+    "blue": {
+      "path": "./sprites/lpc/eyes/blue.png",
+      "zPos": 101
+    },
+    "violet": {
+      "path": "./sprites/lpc/eyes/violet.png",
+      "zPos": 101
+    },
+    "rose": {
+      "path": "./sprites/lpc/eyes/rose.png",
+      "zPos": 101
+    },
+    "slate": {
+      "path": "./sprites/lpc/eyes/slate.png",
+      "zPos": 101
+    }
+  },
+  "hair": {
+    "boy": {
+      "spikes": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/boy/spikes/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      },
+      "part": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/boy/part/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      },
+      "fade": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/boy/fade/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      }
+    },
+    "girl": {
+      "straight": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/girl/straight/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      },
+      "bob": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/girl/bob/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      },
+      "pony": {
+        "chestnut": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/chestnut.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/chestnut.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "midnight": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/midnight.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/midnight.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "copper": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/copper.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/copper.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "gold": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/gold.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/gold.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "ash": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/ash.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/ash.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "violet": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/violet.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/violet.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "lagoon": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/lagoon.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/lagoon.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "berry": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/berry.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/berry.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ],
+        "raven": [
+          {
+            "path": "./sprites/lpc/hair/girl/pony/bg/raven.png",
+            "zPos": 9,
+            "kind": "hair"
+          },
+          {
+            "path": "./sprites/lpc/hair/girl/pony/fg/raven.png",
+            "zPos": 120,
+            "kind": "hair"
+          }
+        ]
+      }
+    }
+  },
+  "pants": {
+    "boy": {
+      "long": {
+        "dusk": "./sprites/lpc/legs/boy/long/dusk.png",
+        "denim": "./sprites/lpc/legs/boy/long/denim.png",
+        "pine": "./sprites/lpc/legs/boy/long/pine.png",
+        "clay": "./sprites/lpc/legs/boy/long/clay.png",
+        "sand": "./sprites/lpc/legs/boy/long/sand.png",
+        "violet": "./sprites/lpc/legs/boy/long/violet.png",
+        "wine": "./sprites/lpc/legs/boy/long/wine.png",
+        "coal": "./sprites/lpc/legs/boy/long/coal.png"
+      },
+      "short": {
+        "dusk": "./sprites/lpc/legs/boy/short/dusk.png",
+        "denim": "./sprites/lpc/legs/boy/short/denim.png",
+        "pine": "./sprites/lpc/legs/boy/short/pine.png",
+        "clay": "./sprites/lpc/legs/boy/short/clay.png",
+        "sand": "./sprites/lpc/legs/boy/short/sand.png",
+        "violet": "./sprites/lpc/legs/boy/short/violet.png",
+        "wine": "./sprites/lpc/legs/boy/short/wine.png",
+        "coal": "./sprites/lpc/legs/boy/short/coal.png"
+      },
+      "armor": "./sprites/lpc/legs/boy/armor.png"
+    },
+    "girl": {
+      "long": {
+        "dusk": "./sprites/lpc/legs/girl/long/dusk.png",
+        "denim": "./sprites/lpc/legs/girl/long/denim.png",
+        "pine": "./sprites/lpc/legs/girl/long/pine.png",
+        "clay": "./sprites/lpc/legs/girl/long/clay.png",
+        "sand": "./sprites/lpc/legs/girl/long/sand.png",
+        "violet": "./sprites/lpc/legs/girl/long/violet.png",
+        "wine": "./sprites/lpc/legs/girl/long/wine.png",
+        "coal": "./sprites/lpc/legs/girl/long/coal.png"
+      },
+      "short": {
+        "dusk": "./sprites/lpc/legs/girl/short/dusk.png",
+        "denim": "./sprites/lpc/legs/girl/short/denim.png",
+        "pine": "./sprites/lpc/legs/girl/short/pine.png",
+        "clay": "./sprites/lpc/legs/girl/short/clay.png",
+        "sand": "./sprites/lpc/legs/girl/short/sand.png",
+        "violet": "./sprites/lpc/legs/girl/short/violet.png",
+        "wine": "./sprites/lpc/legs/girl/short/wine.png",
+        "coal": "./sprites/lpc/legs/girl/short/coal.png"
+      },
+      "armor": "./sprites/lpc/legs/girl/armor.png"
+    }
+  },
+  "shoes": {
+    "boy": {
+      "basic": "./sprites/lpc/feet/boy/basic.png",
+      "boots": "./sprites/lpc/feet/boy/boots.png",
+      "sandals": "./sprites/lpc/feet/boy/sandals.png",
+      "armor": "./sprites/lpc/feet/boy/armor.png"
+    },
+    "girl": {
+      "basic": "./sprites/lpc/feet/girl/basic.png",
+      "boots": "./sprites/lpc/feet/girl/boots.png",
+      "sandals": "./sprites/lpc/feet/girl/sandals.png",
+      "armor": "./sprites/lpc/feet/girl/armor.png"
+    }
+  },
+  "outfits": {
+    "boy": {
+      "jacket": {
+        "baseUnder": "./sprites/lpc/torso/boy/base_tee.png",
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/jacket/fern.png",
+          "ember": "./sprites/lpc/torso/boy/jacket/ember.png",
+          "tide": "./sprites/lpc/torso/boy/jacket/tide.png",
+          "plum": "./sprites/lpc/torso/boy/jacket/plum.png",
+          "sun": "./sprites/lpc/torso/boy/jacket/sun.png",
+          "rose": "./sprites/lpc/torso/boy/jacket/rose.png",
+          "mint": "./sprites/lpc/torso/boy/jacket/mint.png",
+          "sky": "./sprites/lpc/torso/boy/jacket/sky.png",
+          "slate": "./sprites/lpc/torso/boy/jacket/slate.png",
+          "iris": "./sprites/lpc/torso/boy/jacket/iris.png"
+        },
+        "topZ": 55,
+        "legs": "long",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "track": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/track/fern.png",
+          "ember": "./sprites/lpc/torso/boy/track/ember.png",
+          "tide": "./sprites/lpc/torso/boy/track/tide.png",
+          "plum": "./sprites/lpc/torso/boy/track/plum.png",
+          "sun": "./sprites/lpc/torso/boy/track/sun.png",
+          "rose": "./sprites/lpc/torso/boy/track/rose.png",
+          "mint": "./sprites/lpc/torso/boy/track/mint.png",
+          "sky": "./sprites/lpc/torso/boy/track/sky.png",
+          "slate": "./sprites/lpc/torso/boy/track/slate.png",
+          "iris": "./sprites/lpc/torso/boy/track/iris.png"
+        },
+        "topZ": 35,
+        "legs": "short",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "armor": {
+        "topStatic": "./sprites/lpc/torso/boy/armor.png",
+        "topZ": 60,
+        "legsStatic": "./sprites/lpc/legs/boy/armor.png",
+        "shoes": "armor",
+        "shoesZ": 15
+      },
+      "gi": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/longsleeve/fern.png",
+          "ember": "./sprites/lpc/torso/boy/longsleeve/ember.png",
+          "tide": "./sprites/lpc/torso/boy/longsleeve/tide.png",
+          "plum": "./sprites/lpc/torso/boy/longsleeve/plum.png",
+          "sun": "./sprites/lpc/torso/boy/longsleeve/sun.png",
+          "rose": "./sprites/lpc/torso/boy/longsleeve/rose.png",
+          "mint": "./sprites/lpc/torso/boy/longsleeve/mint.png",
+          "sky": "./sprites/lpc/torso/boy/longsleeve/sky.png",
+          "slate": "./sprites/lpc/torso/boy/longsleeve/slate.png",
+          "iris": "./sprites/lpc/torso/boy/longsleeve/iris.png"
+        },
+        "topZ": 35,
+        "sash": {
+          "fern": "./sprites/lpc/sash/boy/fern.png",
+          "ember": "./sprites/lpc/sash/boy/ember.png",
+          "tide": "./sprites/lpc/sash/boy/tide.png",
+          "plum": "./sprites/lpc/sash/boy/plum.png",
+          "sun": "./sprites/lpc/sash/boy/sun.png",
+          "rose": "./sprites/lpc/sash/boy/rose.png",
+          "mint": "./sprites/lpc/sash/boy/mint.png",
+          "sky": "./sprites/lpc/sash/boy/sky.png",
+          "slate": "./sprites/lpc/sash/boy/slate.png",
+          "iris": "./sprites/lpc/sash/boy/iris.png"
+        },
+        "sashZ": 65,
+        "legs": "long",
+        "shoes": "sandals",
+        "shoesZ": 15
+      },
+      "cloak": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/tabard/fern.png",
+          "ember": "./sprites/lpc/torso/boy/tabard/ember.png",
+          "tide": "./sprites/lpc/torso/boy/tabard/tide.png",
+          "plum": "./sprites/lpc/torso/boy/tabard/plum.png",
+          "sun": "./sprites/lpc/torso/boy/tabard/sun.png",
+          "rose": "./sprites/lpc/torso/boy/tabard/rose.png",
+          "mint": "./sprites/lpc/torso/boy/tabard/mint.png",
+          "sky": "./sprites/lpc/torso/boy/tabard/sky.png",
+          "slate": "./sprites/lpc/torso/boy/tabard/slate.png",
+          "iris": "./sprites/lpc/torso/boy/tabard/iris.png"
+        },
+        "topZ": 55,
+        "baseUnder": "./sprites/lpc/torso/boy/base_tee.png",
+        "cape": true,
+        "legs": "long",
+        "shoes": "boots",
+        "shoesZ": 25
+      },
+      "sprinter": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/sleeveless/fern.png",
+          "ember": "./sprites/lpc/torso/boy/sleeveless/ember.png",
+          "tide": "./sprites/lpc/torso/boy/sleeveless/tide.png",
+          "plum": "./sprites/lpc/torso/boy/sleeveless/plum.png",
+          "sun": "./sprites/lpc/torso/boy/sleeveless/sun.png",
+          "rose": "./sprites/lpc/torso/boy/sleeveless/rose.png",
+          "mint": "./sprites/lpc/torso/boy/sleeveless/mint.png",
+          "sky": "./sprites/lpc/torso/boy/sleeveless/sky.png",
+          "slate": "./sprites/lpc/torso/boy/sleeveless/slate.png",
+          "iris": "./sprites/lpc/torso/boy/sleeveless/iris.png"
+        },
+        "topZ": 35,
+        "legs": "short",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "lifter": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/brawler/fern.png",
+          "ember": "./sprites/lpc/torso/boy/brawler/ember.png",
+          "tide": "./sprites/lpc/torso/boy/brawler/tide.png",
+          "plum": "./sprites/lpc/torso/boy/brawler/plum.png",
+          "sun": "./sprites/lpc/torso/boy/brawler/sun.png",
+          "rose": "./sprites/lpc/torso/boy/brawler/rose.png",
+          "mint": "./sprites/lpc/torso/boy/brawler/mint.png",
+          "sky": "./sprites/lpc/torso/boy/brawler/sky.png",
+          "slate": "./sprites/lpc/torso/boy/brawler/slate.png",
+          "iris": "./sprites/lpc/torso/boy/brawler/iris.png"
+        },
+        "topZ": 35,
+        "legs": "long",
+        "shoes": "boots",
+        "shoesZ": 25
+      },
+      "monk": {
+        "top": {
+          "fern": "./sprites/lpc/torso/boy/longsleeve/fern.png",
+          "ember": "./sprites/lpc/torso/boy/longsleeve/ember.png",
+          "tide": "./sprites/lpc/torso/boy/longsleeve/tide.png",
+          "plum": "./sprites/lpc/torso/boy/longsleeve/plum.png",
+          "sun": "./sprites/lpc/torso/boy/longsleeve/sun.png",
+          "rose": "./sprites/lpc/torso/boy/longsleeve/rose.png",
+          "mint": "./sprites/lpc/torso/boy/longsleeve/mint.png",
+          "sky": "./sprites/lpc/torso/boy/longsleeve/sky.png",
+          "slate": "./sprites/lpc/torso/boy/longsleeve/slate.png",
+          "iris": "./sprites/lpc/torso/boy/longsleeve/iris.png"
+        },
+        "topZ": 35,
+        "sash": {
+          "fern": "./sprites/lpc/sash/boy/fern.png",
+          "ember": "./sprites/lpc/sash/boy/ember.png",
+          "tide": "./sprites/lpc/sash/boy/tide.png",
+          "plum": "./sprites/lpc/sash/boy/plum.png",
+          "sun": "./sprites/lpc/sash/boy/sun.png",
+          "rose": "./sprites/lpc/sash/boy/rose.png",
+          "mint": "./sprites/lpc/sash/boy/mint.png",
+          "sky": "./sprites/lpc/sash/boy/sky.png",
+          "slate": "./sprites/lpc/sash/boy/slate.png",
+          "iris": "./sprites/lpc/sash/boy/iris.png"
+        },
+        "sashZ": 65,
+        "legs": "long",
+        "shoes": "sandals",
+        "shoesZ": 15
+      }
+    },
+    "girl": {
+      "jacket": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/jacket/fern.png",
+          "ember": "./sprites/lpc/torso/girl/jacket/ember.png",
+          "tide": "./sprites/lpc/torso/girl/jacket/tide.png",
+          "plum": "./sprites/lpc/torso/girl/jacket/plum.png",
+          "sun": "./sprites/lpc/torso/girl/jacket/sun.png",
+          "rose": "./sprites/lpc/torso/girl/jacket/rose.png",
+          "mint": "./sprites/lpc/torso/girl/jacket/mint.png",
+          "sky": "./sprites/lpc/torso/girl/jacket/sky.png",
+          "slate": "./sprites/lpc/torso/girl/jacket/slate.png",
+          "iris": "./sprites/lpc/torso/girl/jacket/iris.png"
+        },
+        "topZ": 35,
+        "legs": "long",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "track": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/track/fern.png",
+          "ember": "./sprites/lpc/torso/girl/track/ember.png",
+          "tide": "./sprites/lpc/torso/girl/track/tide.png",
+          "plum": "./sprites/lpc/torso/girl/track/plum.png",
+          "sun": "./sprites/lpc/torso/girl/track/sun.png",
+          "rose": "./sprites/lpc/torso/girl/track/rose.png",
+          "mint": "./sprites/lpc/torso/girl/track/mint.png",
+          "sky": "./sprites/lpc/torso/girl/track/sky.png",
+          "slate": "./sprites/lpc/torso/girl/track/slate.png",
+          "iris": "./sprites/lpc/torso/girl/track/iris.png"
+        },
+        "topZ": 35,
+        "legs": "short",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "armor": {
+        "topStatic": "./sprites/lpc/torso/girl/armor.png",
+        "topZ": 60,
+        "legsStatic": "./sprites/lpc/legs/girl/armor.png",
+        "shoes": "armor",
+        "shoesZ": 15
+      },
+      "gi": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/longsleeve/fern.png",
+          "ember": "./sprites/lpc/torso/girl/longsleeve/ember.png",
+          "tide": "./sprites/lpc/torso/girl/longsleeve/tide.png",
+          "plum": "./sprites/lpc/torso/girl/longsleeve/plum.png",
+          "sun": "./sprites/lpc/torso/girl/longsleeve/sun.png",
+          "rose": "./sprites/lpc/torso/girl/longsleeve/rose.png",
+          "mint": "./sprites/lpc/torso/girl/longsleeve/mint.png",
+          "sky": "./sprites/lpc/torso/girl/longsleeve/sky.png",
+          "slate": "./sprites/lpc/torso/girl/longsleeve/slate.png",
+          "iris": "./sprites/lpc/torso/girl/longsleeve/iris.png"
+        },
+        "topZ": 35,
+        "sash": {
+          "fern": "./sprites/lpc/sash/girl/fern.png",
+          "ember": "./sprites/lpc/sash/girl/ember.png",
+          "tide": "./sprites/lpc/sash/girl/tide.png",
+          "plum": "./sprites/lpc/sash/girl/plum.png",
+          "sun": "./sprites/lpc/sash/girl/sun.png",
+          "rose": "./sprites/lpc/sash/girl/rose.png",
+          "mint": "./sprites/lpc/sash/girl/mint.png",
+          "sky": "./sprites/lpc/sash/girl/sky.png",
+          "slate": "./sprites/lpc/sash/girl/slate.png",
+          "iris": "./sprites/lpc/sash/girl/iris.png"
+        },
+        "sashZ": 65,
+        "legs": "long",
+        "shoes": "sandals",
+        "shoesZ": 15
+      },
+      "cloak": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/tabard/fern.png",
+          "ember": "./sprites/lpc/torso/girl/tabard/ember.png",
+          "tide": "./sprites/lpc/torso/girl/tabard/tide.png",
+          "plum": "./sprites/lpc/torso/girl/tabard/plum.png",
+          "sun": "./sprites/lpc/torso/girl/tabard/sun.png",
+          "rose": "./sprites/lpc/torso/girl/tabard/rose.png",
+          "mint": "./sprites/lpc/torso/girl/tabard/mint.png",
+          "sky": "./sprites/lpc/torso/girl/tabard/sky.png",
+          "slate": "./sprites/lpc/torso/girl/tabard/slate.png",
+          "iris": "./sprites/lpc/torso/girl/tabard/iris.png"
+        },
+        "topZ": 55,
+        "baseUnder": "./sprites/lpc/torso/girl/base_tee.png",
+        "cape": true,
+        "legs": "long",
+        "shoes": "boots",
+        "shoesZ": 25
+      },
+      "sprinter": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/sleeveless/fern.png",
+          "ember": "./sprites/lpc/torso/girl/sleeveless/ember.png",
+          "tide": "./sprites/lpc/torso/girl/sleeveless/tide.png",
+          "plum": "./sprites/lpc/torso/girl/sleeveless/plum.png",
+          "sun": "./sprites/lpc/torso/girl/sleeveless/sun.png",
+          "rose": "./sprites/lpc/torso/girl/sleeveless/rose.png",
+          "mint": "./sprites/lpc/torso/girl/sleeveless/mint.png",
+          "sky": "./sprites/lpc/torso/girl/sleeveless/sky.png",
+          "slate": "./sprites/lpc/torso/girl/sleeveless/slate.png",
+          "iris": "./sprites/lpc/torso/girl/sleeveless/iris.png"
+        },
+        "topZ": 35,
+        "legs": "short",
+        "shoes": "basic",
+        "shoesZ": 15
+      },
+      "lifter": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/brawler/fern.png",
+          "ember": "./sprites/lpc/torso/girl/brawler/ember.png",
+          "tide": "./sprites/lpc/torso/girl/brawler/tide.png",
+          "plum": "./sprites/lpc/torso/girl/brawler/plum.png",
+          "sun": "./sprites/lpc/torso/girl/brawler/sun.png",
+          "rose": "./sprites/lpc/torso/girl/brawler/rose.png",
+          "mint": "./sprites/lpc/torso/girl/brawler/mint.png",
+          "sky": "./sprites/lpc/torso/girl/brawler/sky.png",
+          "slate": "./sprites/lpc/torso/girl/brawler/slate.png",
+          "iris": "./sprites/lpc/torso/girl/brawler/iris.png"
+        },
+        "topZ": 35,
+        "legs": "long",
+        "shoes": "boots",
+        "shoesZ": 25
+      },
+      "monk": {
+        "top": {
+          "fern": "./sprites/lpc/torso/girl/longsleeve/fern.png",
+          "ember": "./sprites/lpc/torso/girl/longsleeve/ember.png",
+          "tide": "./sprites/lpc/torso/girl/longsleeve/tide.png",
+          "plum": "./sprites/lpc/torso/girl/longsleeve/plum.png",
+          "sun": "./sprites/lpc/torso/girl/longsleeve/sun.png",
+          "rose": "./sprites/lpc/torso/girl/longsleeve/rose.png",
+          "mint": "./sprites/lpc/torso/girl/longsleeve/mint.png",
+          "sky": "./sprites/lpc/torso/girl/longsleeve/sky.png",
+          "slate": "./sprites/lpc/torso/girl/longsleeve/slate.png",
+          "iris": "./sprites/lpc/torso/girl/longsleeve/iris.png"
+        },
+        "topZ": 35,
+        "sash": {
+          "fern": "./sprites/lpc/sash/girl/fern.png",
+          "ember": "./sprites/lpc/sash/girl/ember.png",
+          "tide": "./sprites/lpc/sash/girl/tide.png",
+          "plum": "./sprites/lpc/sash/girl/plum.png",
+          "sun": "./sprites/lpc/sash/girl/sun.png",
+          "rose": "./sprites/lpc/sash/girl/rose.png",
+          "mint": "./sprites/lpc/sash/girl/mint.png",
+          "sky": "./sprites/lpc/sash/girl/sky.png",
+          "slate": "./sprites/lpc/sash/girl/slate.png",
+          "iris": "./sprites/lpc/sash/girl/iris.png"
+        },
+        "sashZ": 65,
+        "legs": "long",
+        "shoes": "sandals",
+        "shoesZ": 15
+      }
+    }
+  },
+  "hat": {
+    "cap": {
+      "colors": {
+        "fern": "./sprites/lpc/hat/cap/fern.png",
+        "ember": "./sprites/lpc/hat/cap/ember.png",
+        "tide": "./sprites/lpc/hat/cap/tide.png",
+        "plum": "./sprites/lpc/hat/cap/plum.png",
+        "sun": "./sprites/lpc/hat/cap/sun.png",
+        "rose": "./sprites/lpc/hat/cap/rose.png",
+        "mint": "./sprites/lpc/hat/cap/mint.png",
+        "sky": "./sprites/lpc/hat/cap/sky.png",
+        "slate": "./sprites/lpc/hat/cap/slate.png",
+        "iris": "./sprites/lpc/hat/cap/iris.png"
+      },
+      "zPos": 130
+    },
+    "band": {
+      "colors": {
+        "fern": "./sprites/lpc/hat/band/fern.png",
+        "ember": "./sprites/lpc/hat/band/ember.png",
+        "tide": "./sprites/lpc/hat/band/tide.png",
+        "plum": "./sprites/lpc/hat/band/plum.png",
+        "sun": "./sprites/lpc/hat/band/sun.png",
+        "rose": "./sprites/lpc/hat/band/rose.png",
+        "mint": "./sprites/lpc/hat/band/mint.png",
+        "sky": "./sprites/lpc/hat/band/sky.png",
+        "slate": "./sprites/lpc/hat/band/slate.png",
+        "iris": "./sprites/lpc/hat/band/iris.png"
+      },
+      "zPos": 125
+    },
+    "beanie": {
+      "colors": {
+        "fern": "./sprites/lpc/hat/beanie/fern.png",
+        "ember": "./sprites/lpc/hat/beanie/ember.png",
+        "tide": "./sprites/lpc/hat/beanie/tide.png",
+        "plum": "./sprites/lpc/hat/beanie/plum.png",
+        "sun": "./sprites/lpc/hat/beanie/sun.png",
+        "rose": "./sprites/lpc/hat/beanie/rose.png",
+        "mint": "./sprites/lpc/hat/beanie/mint.png",
+        "sky": "./sprites/lpc/hat/beanie/sky.png",
+        "slate": "./sprites/lpc/hat/beanie/slate.png",
+        "iris": "./sprites/lpc/hat/beanie/iris.png"
+      },
+      "zPos": 122
+    },
+    "crown": {
+      "path": "./sprites/lpc/hat/crown.png",
+      "zPos": 130
+    },
+    "helm": {
+      "boy": "./sprites/lpc/hat/helm_boy.png",
+      "girl": "./sprites/lpc/hat/helm_girl.png",
+      "zPos": 130
+    },
+    "ears": {
+      "bg": {
+        "fern": "./sprites/lpc/hat/ears/bg/fern.png",
+        "ember": "./sprites/lpc/hat/ears/bg/ember.png",
+        "tide": "./sprites/lpc/hat/ears/bg/tide.png",
+        "plum": "./sprites/lpc/hat/ears/bg/plum.png",
+        "sun": "./sprites/lpc/hat/ears/bg/sun.png",
+        "rose": "./sprites/lpc/hat/ears/bg/rose.png",
+        "mint": "./sprites/lpc/hat/ears/bg/mint.png",
+        "sky": "./sprites/lpc/hat/ears/bg/sky.png",
+        "slate": "./sprites/lpc/hat/ears/bg/slate.png",
+        "iris": "./sprites/lpc/hat/ears/bg/iris.png"
+      },
+      "fg": {
+        "fern": "./sprites/lpc/hat/ears/fg/fern.png",
+        "ember": "./sprites/lpc/hat/ears/fg/ember.png",
+        "tide": "./sprites/lpc/hat/ears/fg/tide.png",
+        "plum": "./sprites/lpc/hat/ears/fg/plum.png",
+        "sun": "./sprites/lpc/hat/ears/fg/sun.png",
+        "rose": "./sprites/lpc/hat/ears/fg/rose.png",
+        "mint": "./sprites/lpc/hat/ears/fg/mint.png",
+        "sky": "./sprites/lpc/hat/ears/fg/sky.png",
+        "slate": "./sprites/lpc/hat/ears/fg/slate.png",
+        "iris": "./sprites/lpc/hat/ears/fg/iris.png"
+      },
+      "bgZ": 8,
+      "fgZ": 130
+    }
+  },
+  "eyewear": {
+    "round": {
+      "path": "./sprites/lpc/face/round.png",
+      "zPos": 115
+    },
+    "shades": {
+      "path": "./sprites/lpc/face/shades.png",
+      "zPos": 115
+    },
+    "visor": {
+      "path": "./sprites/lpc/face/visor.png",
+      "zPos": 115
+    },
+    "bandage": {
+      "path": "./sprites/lpc/face/bandage.png",
+      "zPos": 115
+    }
+  },
+  "back": {
+    "scarf": {
+      "colors": {
+        "fern": "./sprites/lpc/back/scarf/fern.png",
+        "ember": "./sprites/lpc/back/scarf/ember.png",
+        "tide": "./sprites/lpc/back/scarf/tide.png",
+        "plum": "./sprites/lpc/back/scarf/plum.png",
+        "sun": "./sprites/lpc/back/scarf/sun.png",
+        "rose": "./sprites/lpc/back/scarf/rose.png",
+        "mint": "./sprites/lpc/back/scarf/mint.png",
+        "sky": "./sprites/lpc/back/scarf/sky.png",
+        "slate": "./sprites/lpc/back/scarf/slate.png",
+        "iris": "./sprites/lpc/back/scarf/iris.png"
+      },
+      "zPos": 90
+    },
+    "pack": {
+      "boy": {
+        "fern": "./sprites/lpc/back/pack/boy/fern.png",
+        "ember": "./sprites/lpc/back/pack/boy/ember.png",
+        "tide": "./sprites/lpc/back/pack/boy/tide.png",
+        "plum": "./sprites/lpc/back/pack/boy/plum.png",
+        "sun": "./sprites/lpc/back/pack/boy/sun.png",
+        "rose": "./sprites/lpc/back/pack/boy/rose.png",
+        "mint": "./sprites/lpc/back/pack/boy/mint.png",
+        "sky": "./sprites/lpc/back/pack/boy/sky.png",
+        "slate": "./sprites/lpc/back/pack/boy/slate.png",
+        "iris": "./sprites/lpc/back/pack/boy/iris.png"
+      },
+      "girl": {
+        "fern": "./sprites/lpc/back/pack/girl/fern.png",
+        "ember": "./sprites/lpc/back/pack/girl/ember.png",
+        "tide": "./sprites/lpc/back/pack/girl/tide.png",
+        "plum": "./sprites/lpc/back/pack/girl/plum.png",
+        "sun": "./sprites/lpc/back/pack/girl/sun.png",
+        "rose": "./sprites/lpc/back/pack/girl/rose.png",
+        "mint": "./sprites/lpc/back/pack/girl/mint.png",
+        "sky": "./sprites/lpc/back/pack/girl/sky.png",
+        "slate": "./sprites/lpc/back/pack/girl/slate.png",
+        "iris": "./sprites/lpc/back/pack/girl/iris.png"
+      },
+      "zPos": 110
+    },
+    "charm": {
+      "boy": "./sprites/lpc/back/charm_boy.png",
+      "girl": "./sprites/lpc/back/charm_girl.png",
+      "zPos": 81
+    },
+    "cape": {
+      "bg": {
+        "fern": "./sprites/lpc/back/cape/bg/fern.png",
+        "ember": "./sprites/lpc/back/cape/bg/ember.png",
+        "tide": "./sprites/lpc/back/cape/bg/tide.png",
+        "plum": "./sprites/lpc/back/cape/bg/plum.png",
+        "sun": "./sprites/lpc/back/cape/bg/sun.png",
+        "rose": "./sprites/lpc/back/cape/bg/rose.png",
+        "mint": "./sprites/lpc/back/cape/bg/mint.png",
+        "sky": "./sprites/lpc/back/cape/bg/sky.png",
+        "slate": "./sprites/lpc/back/cape/bg/slate.png",
+        "iris": "./sprites/lpc/back/cape/bg/iris.png"
+      },
+      "fg": {
+        "fern": "./sprites/lpc/back/cape/fg/fern.png",
+        "ember": "./sprites/lpc/back/cape/fg/ember.png",
+        "tide": "./sprites/lpc/back/cape/fg/tide.png",
+        "plum": "./sprites/lpc/back/cape/fg/plum.png",
+        "sun": "./sprites/lpc/back/cape/fg/sun.png",
+        "rose": "./sprites/lpc/back/cape/fg/rose.png",
+        "mint": "./sprites/lpc/back/cape/fg/mint.png",
+        "sky": "./sprites/lpc/back/cape/fg/sky.png",
+        "slate": "./sprites/lpc/back/cape/fg/slate.png",
+        "iris": "./sprites/lpc/back/cape/fg/iris.png"
+      },
+      "bgZ": 5,
+      "fgZ": 85
+    },
+    "aura": {
+      "colors": {
+        "fern": "./sprites/lpc/back/aura/fern.png",
+        "ember": "./sprites/lpc/back/aura/ember.png",
+        "tide": "./sprites/lpc/back/aura/tide.png",
+        "plum": "./sprites/lpc/back/aura/plum.png",
+        "sun": "./sprites/lpc/back/aura/sun.png",
+        "rose": "./sprites/lpc/back/aura/rose.png",
+        "mint": "./sprites/lpc/back/aura/mint.png",
+        "sky": "./sprites/lpc/back/aura/sky.png",
+        "slate": "./sprites/lpc/back/aura/slate.png",
+        "iris": "./sprites/lpc/back/aura/iris.png"
+      },
+      "zPos": 90
+    }
+  },
+  "npc": {
+    "professor": [
+      {
+        "path": "./sprites/lpc/body/girl/peach.png",
+        "zPos": 10
+      },
+      {
+        "path": "./sprites/lpc/feet/girl/basic.png",
+        "zPos": 15
+      },
+      {
+        "path": "./sprites/lpc/legs/girl/long/dusk.png",
+        "zPos": 20
+      },
+      {
+        "path": "./sprites/lpc/npc/tansy_coat.png",
+        "zPos": 35
+      },
+      {
+        "path": "./sprites/lpc/back/scarf/fern.png",
+        "zPos": 90
+      },
+      {
+        "path": "./sprites/lpc/head/girl/peach.png",
+        "zPos": 100
+      },
+      {
+        "path": "./sprites/lpc/eyes/hazel.png",
+        "zPos": 101
+      },
+      {
+        "path": "./sprites/lpc/face/round.png",
+        "zPos": 115
+      },
+      {
+        "path": "./sprites/lpc/hair/girl/bob/fg/chestnut.png",
+        "zPos": 120
+      }
+    ],
+    "master": [
+      {
+        "path": "./sprites/lpc/body/boy/bronze.png",
+        "zPos": 10
+      },
+      {
+        "path": "./sprites/lpc/feet/boy/sandals.png",
+        "zPos": 15
+      },
+      {
+        "path": "./sprites/lpc/npc/master_pants.png",
+        "zPos": 20
+      },
+      {
+        "path": "./sprites/lpc/npc/master_gi.png",
+        "zPos": 35
+      },
+      {
+        "path": "./sprites/lpc/npc/master_belt.png",
+        "zPos": 65
+      },
+      {
+        "path": "./sprites/lpc/head/boy/bronze.png",
+        "zPos": 100
+      },
+      {
+        "path": "./sprites/lpc/eyes/slate.png",
+        "zPos": 101
+      },
+      {
+        "path": "./sprites/lpc/hair/boy/part/fg/ash.png",
+        "zPos": 120
+      }
+    ],
+    "captain": [
+      {
+        "path": "./sprites/lpc/body/boy/honey.png",
+        "zPos": 10
+      },
+      {
+        "path": "./sprites/lpc/legs/boy/long/dusk.png",
+        "zPos": 20
+      },
+      {
+        "path": "./sprites/lpc/feet/boy/boots.png",
+        "zPos": 25
+      },
+      {
+        "path": "./sprites/lpc/torso/boy/base_tee.png",
+        "zPos": 35
+      },
+      {
+        "path": "./sprites/lpc/npc/captain_coat.png",
+        "zPos": 55
+      },
+      {
+        "path": "./sprites/lpc/head/boy/honey.png",
+        "zPos": 100
+      },
+      {
+        "path": "./sprites/lpc/eyes/blue.png",
+        "zPos": 101
+      },
+      {
+        "path": "./sprites/lpc/hair/boy/part/fg/raven.png",
+        "zPos": 120
+      },
+      {
+        "path": "./sprites/lpc/npc/captain_hat.png",
+        "zPos": 130
+      }
+    ]
+  }
+}

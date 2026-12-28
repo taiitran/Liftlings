@@ -3,6 +3,7 @@ import { CHARACTERS, LIFTLINGS } from '../data/sprites.js';
 import { wardrobe } from '../state/wardrobe.js';
 import { getLeadLiftling } from '../state/selectors.js';
 import { actorFrame, dressed, createAtlas, drawEmoteBubble } from '../world/sprites.js';
+import { onLpcLoad } from '../world/doll.js';
 import { button, esc, npcAvatar, partnerImage, renderTrainerAvatar } from './kit.js';
 
 // One shared portrait clock. Detached modals retain no animation callbacks.
@@ -33,9 +34,11 @@ export function startPortraits() {
     }
   }
   const timer = setInterval(draw, 85);
+  const unsubscribeLpc = onLpcLoad(draw);
   document.addEventListener('input', draw);
   if (import.meta.hot) import.meta.hot.dispose(() => {
     clearInterval(timer);
+    unsubscribeLpc();
     document.removeEventListener('input', draw);
   });
 }

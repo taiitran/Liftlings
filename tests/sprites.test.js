@@ -12,7 +12,7 @@ import { createOverworldEngine, followerStart, npcFacing } from '../src/world/en
 import { canMoveTo, createGroveCampMap, MAP_PALETTES, TILE_SIZE } from '../src/world/maps.js';
 import { actorFrame, characterFor, createAtlas, spriteImage } from '../src/world/sprites.js';
 import { terrainLayer } from '../src/world/terrain.js';
-import { NPC_DIRECTIONS } from '../src/data/humanSprites.js';
+import { CELL, LPC_DIRS } from '../src/data/humanSprites.js';
 
 const directions = ['down', 'left', 'right', 'up'];
 const pngs = new Map();
@@ -30,7 +30,7 @@ function checkCell({ src, size, x, y }) {
 function checkActor(actor) {
   assert.deepEqual(Object.keys(actor.facing).sort(), directions);
   assert.equal(actor.facing.down, actor.portrait);
-  if (actor.npc) assert.equal(actor.facing.right.flip, false);
+  if (actor.row != null) assert.equal(actor.facing.right.flip, false);
   else assert.deepEqual(actor.facing.right, { ...actor.facing.left, flip: true });
   for (const dir of directions) checkCell(actor.facing[dir]);
 }
@@ -124,7 +124,7 @@ function fakeBrowser(t, reduced = false) {
   const globals = {
     window: { ...platform, devicePixelRatio: 3, matchMedia: () => ({ matches: reduced }) },
     document: { ...platform, createElement: canvas },
-    Image: class { complete = true; naturalWidth = 96; },
+    Image: class { complete = true; naturalWidth = 576; },
     requestAnimationFrame: fn => { next = fn; return 1; },
     cancelAnimationFrame: noop
   };
@@ -151,13 +151,14 @@ test('terrain and all three walk phases in four directions are rasterized once p
         const frame = actorFrame(atlas, actor, dir, phase);
         assert.equal(frame, actorFrame(atlas, actor, dir, phase));
         const calls = frame.getContext().calls;
-        if (actor.row != null && !actor.npc) {
-          assert.equal(calls[0][0].data.length, 32 * 32 * 4);
+        if (actor.row != null) {
+          assert.ok(calls.length >= 5, actor.id + ' draws layered LPC sheets');
+          assert.equal(calls[0][1], phase * CELL);
+          assert.equal(calls[0][2], LPC_DIRS[dir] * CELL);
         } else {
           assert.equal(calls[0][0].src, actor.facing[dir].src);
-          if (actor.npc) assert.equal(calls[0][1], phase * 32);
+          assert.equal(calls.length, phase ? 3 : 1);
         }
-        assert.equal(calls.length, phase && actor.row == null ? 3 : 1);
         frames.add(frame);
       }
     }
@@ -230,13 +231,13 @@ test('overworld approach renders the matching NPC frames before and during talk'
     const initialPos = { x: npc.x + dx, y: npc.y + dy, dir: toward };
     const conversations = [];
     const engine = createOverworldEngine({ canvas, map, initialPos, onInteract: target => conversations.push(target.id) });
-    const expectedY = NPC_DIRECTIONS.indexOf(dir) * 32;
+    const expectedY = LPC_DIRS[dir] * CELL;
     assert.equal(engine.getNearby().id, npc.id);
     const assertRendered = () => {
       canvasContext.calls.length = 0;
       frame(10);
-      const frames = canvasContext.calls.map(([image]) => image.getContext?.().calls[0]);
-      const professor = frames.find(call => call?.[0]?.src === CHARACTERS.professor.portrait.src);
+      const allDraws = canvasContext.calls.flatMap(([image]) => image.getContext?.().calls || []);
+      const professor = allDraws.find(call => call?.[0]?.src?.endsWith('/npc/tansy_coat.png'));
       assert.equal(professor?.[2], expectedY, dir);
     };
     assertRendered();

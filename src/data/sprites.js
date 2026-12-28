@@ -1,4 +1,4 @@
-import { CELL, HUMAN_SHEET, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
+import { CELL, HUMAN_SHEET, LPC_DIRS, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
 
 // Physical atlas order is independent of party, encounter and Pokédex ordering.
 // Each pair of follower cells was quantized against its own 96px portrait.
@@ -31,7 +31,8 @@ export const LIFTLINGS = Object.fromEntries([...starterRows, ...wildRows].map(([
   return [id, { id, portrait, battle: portrait, facing: { down: portrait, left, right: { ...left, flip: true }, up } }];
 }));
 
-// Characters share their down frame with the enrollment, Card and dialogue portraits.
+// All human characters (Trainer, Rival, Professor Tansy, Dojo Master, Captain)
+// use real 64×64 Universal LPC sheets with dedicated art for all 4 directions (zero flip).
 const styles = ['cap', 'band', 'tuft'];
 const accents = ['fern', 'ember', 'tide', 'plum'];
 const people = [
@@ -40,10 +41,8 @@ const people = [
 ];
 export const CHARACTERS = Object.fromEntries(people.map((id, row) => {
   const npc = Object.hasOwn(NPC_FILES, id);
-  const facing = npc
-    ? Object.fromEntries(NPC_DIRECTIONS.map((dir, index) => [dir, cell(NPC_FILES[id], 0, index, CELL)]))
-    : { down: cell(HUMAN_SHEET, 0, 0, CELL), up: cell(HUMAN_SHEET, 0, 0, CELL),
-      left: cell(HUMAN_SHEET, 0, 0, CELL), right: cell(HUMAN_SHEET, 0, 0, CELL, true) };
+  const src = npc ? NPC_FILES[id] : HUMAN_SHEET;
+  const facing = Object.fromEntries(NPC_DIRECTIONS.map(dir => [dir, cell(src, 0, LPC_DIRS[dir], CELL, false)]));
   const [style, accent] = id.split('-');
   const identity = accent ? { style, accent } : npc ? { npc: true } : { archetype: id };
   return [id, { id, row, ...identity, portrait: facing.down, facing }];

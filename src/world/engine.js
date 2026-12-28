@@ -10,6 +10,7 @@ import {
   getNearbyInteractable
 } from './maps.js';
 import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
+import { onLpcLoad } from './doll.js';
 import { createAmbience, terrainLayer } from './terrain.js';
 import { LIFTLINGS, SHEETS, plazaTrainer } from '../data/sprites.js';
 import { getStarterSpeciesId } from '../data/creatures.js';
@@ -81,7 +82,6 @@ export function createOverworldEngine({
     if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
       const npc = prop.type === 'rival' ? rival : characterFor(prop.type);
       npcs.set(prop, npc);
-      if (npc.npc) sources.push(spriteImage(npc.portrait.src));
     }
   }
   let prepared = false;
@@ -491,12 +491,18 @@ export function createOverworldEngine({
       actor(walk.trainer, x, y, peer.dir, frame);
     }
 
-    const step = player.moving && now - player.moveStart < STEP_MS * .76 ? player.frame : 0;
+    const moveElapsed = now - player.moveStart;
+    const moveRatio = Math.min(1, Math.max(0, moveElapsed / STEP_MS));
+    // Smoothly cycle LPC walk cols 1-8 across alternating steps (1-4 then 5-8).
+    const humanStep = player.moving && moveRatio < .96
+      ? 1 + (stride === 1 ? 0 : 4) + Math.min(3, Math.floor(moveRatio * 4))
+      : 0;
+    const petStep = player.moving && moveElapsed < STEP_MS * .76 ? player.frame : 0;
     // Offset the feet inside the same tile when the taller trainer would hide the partner.
     const overlap = Math.max(0, (player.renderY - follower.renderY) / TILE_SIZE);
     const petY = follower.renderY - Math.round(overlap * 14);
-    actor(partner, follower.renderX, petY, follower.dir, step, step ? 0 : bob);
-    actor(trainer, player.renderX, player.renderY, player.dir, step);
+    actor(partner, follower.renderX, petY, follower.dir, petStep, petStep ? 0 : bob);
+    actor(trainer, player.renderX, player.renderY, player.dir, humanStep);
     entities.sort((a, b) => a.y - b.y);
     for (const item of entities) item.draw();
 
@@ -576,6 +582,9 @@ export function createOverworldEngine({
     resume();
   }
 
+  const unsubscribeLpc = onLpcLoad(() => {
+    if (!destroyed && !paused) draw(performance.now());
+  });
   canvas.addEventListener('click', handleCanvasTap);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -601,6 +610,7 @@ export function createOverworldEngine({
       paused = true;
       if (rafId != null) cancelAnimationFrame(rafId);
       rafId = null;
+      unsubscribeLpc();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('click', handleCanvasTap);

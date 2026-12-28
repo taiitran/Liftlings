@@ -1,37 +1,61 @@
-import { appearance } from '../data/wardrobe.js';
-import { CELL, compositeDoll, materialPalette } from '../data/humanSprites.js';
-import compiledLayers from '../data/humanLayers.json' with { type: 'json' };
+import { CELL, lpcCol, lpcRow, resolveLpcLayers } from '../data/humanSprites.js';
 
 export { paintPartner } from './partnerArt.js';
 
-const layers = new Map();
+const imageCache = new Map();
+const loadListeners = new Set();
 
-// Use authored indices directly. Canvas readbacks can alter RGB values under
-// browser fingerprinting protection, even when the source asset is lossless.
-export function humanLayer(id) {
-  if (layers.has(id)) return layers.get(id);
-  const entry = Object.hasOwn(compiledLayers, id) && compiledLayers[id];
-  if (!entry) return undefined;
-  let layer;
-  try {
-    const [offset, encoded] = entry;
-    const indices = Uint8Array.from(atob(encoded), byte => byte.charCodeAt(0));
-    layer = new Uint8Array(CELL * CELL);
-    layer.set(indices, offset);
-  } catch {
-    // Invalid generated data is treated as a missing layer and cached.
-    layer = undefined;
+function notifyLoaded() {
+  for (const fn of loadListeners) {
+    try { fn(); } catch { /* listener errors must not break image caching */ }
   }
-  layers.set(id, layer);
-  return layer;
 }
 
-export function paintDoll(ctx, actor, dir, step) {
-  const look = appearance(actor.look, actor);
-  const palette = materialPalette(look);
-  const pixels = compositeDoll(humanLayer, look, actor.archetype, dir, step);
-  const frame = ctx.createImageData(CELL, CELL);
-  for (let i = 0; i < pixels.length; i++) frame.data.set(palette[pixels[i]], i * 4);
+export function onLpcLoad(listener) {
+  loadListeners.add(listener);
+  return () => loadListeners.delete(listener);
+}
+
+function getLpcImage(src) {
+  if (imageCache.has(src)) return imageCache.get(src);
+  if (typeof Image === 'undefined') return null;
+  const img = new Image();
+  img.addEventListener?.('load', notifyLoaded, { once: true });
+  img.addEventListener?.('error', notifyLoaded, { once: true });
+  img.src = src;
+  imageCache.set(src, img);
+  return img;
+}
+
+/**
+ * Pure layered Universal LPC renderer.
+ * Draws real human-drawn 64×64 walk.png cells via ctx.drawImage() ONLY.
+ * Zero ctx.getImageData() readbacks — safe under Brave Shields farbling.
+ *
+ * Returns true if every active layer was loaded and painted.
+ * Returns false if any layer is still loading (callers MUST NOT cache partial frames).
+ */
+export function paintDoll(ctx, actor, dir = 'down', step = 0) {
+  const role = actor?.npc ? actor.id : actor?.archetype;
+  const layers = resolveLpcLayers(actor?.look, role);
+  const images = [];
+  let ready = true;
+  for (const layer of layers) {
+    const img = getLpcImage(layer.path);
+    if (!img || !img.complete || !img.naturalWidth) {
+      ready = false;
+      continue;
+    }
+    images.push(img);
+  }
+  if (!ready || !images.length) return false;
+
+  const sx = lpcCol(step) * CELL;
+  const sy = lpcRow(dir) * CELL;
   ctx.imageSmoothingEnabled = false;
-  ctx.putImageData(frame, 0, 0);
+  if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, CELL, CELL);
+  for (const img of images) {
+    ctx.drawImage(img, sx, sy, CELL, CELL, 0, 0, CELL, CELL);
+  }
+  return true;
 }

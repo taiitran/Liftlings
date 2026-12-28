@@ -28,7 +28,8 @@ export function createAtlas(limit = 512) {
   return (key, width, height, paint) => {
     if (!cache.has(key)) {
       const ctx = buffer(width, height);
-      paint(ctx);
+      const result = paint(ctx);
+      if (result === false) return null;
       if (cache.size >= limit) cache.delete(cache.keys().next().value);
       cache.set(key, ctx.canvas);
     }
@@ -58,18 +59,12 @@ export function dressed(actor, look) {
 export function actorFrame(atlas, actor, dir, step = 0) {
   const cell = actor.facing[dir] || actor.facing.down;
   const id = actor.cacheId || actor.id;
-  const modularHuman = actor.row != null && !actor.npc;
+  const isHuman = actor.row != null;
   const key = 'human:' + id + ':' + dir + ':' + step;
-  if (modularHuman) return atlas(key, cell.size, cell.size, ctx => paintDoll(ctx, actor, dir, step));
+  if (isHuman) return atlas(key, cell.size, cell.size, ctx => paintDoll(ctx, actor, dir, step));
 
   const img = spriteImage(cell.src);
   if (!img.complete || !img.naturalWidth) return null;
-  if (actor.npc) {
-    const { size, x, y } = cell;
-    return atlas(key, size, size, ctx => {
-      ctx.drawImage(img, x + step * size, y, size, size, 0, 0, size, size);
-    });
-  }
   let { size, x, y, flip } = cell;
   let source = img;
   if (actor.look) {
@@ -110,8 +105,10 @@ export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0) {
   const partner = actor.row == null;
   const size = partner ? 48 : 64;
   const x = Math.round(wx) + S / 2, base = Math.max(size, Math.round(wy) + S - 3);
-  shadow(ctx, x, base - 3, partner ? 38 : 35, 11);
-  ctx.drawImage(image, x - size / 2, base - size + bob, size, size);
+  shadow(ctx, x, base - 3, partner ? 38 : 32, 10);
+  // LPC feet sit on row 60-61 of the 64px cell; nudge down 1px onto the ground shadow.
+  const footOffset = partner ? 0 : 1;
+  ctx.drawImage(image, x - size / 2, base - size + footOffset + bob, size, size);
 }
 
 const propSizes = {
