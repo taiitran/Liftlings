@@ -51,10 +51,11 @@ create policy "Users delete own profile"
 -- 2. Strictly Private Cloud Saves (mirrors liftlings.v1 JSON)
 create table if not exists public.cloud_saves (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  schema_version integer not null default 5 check (schema_version between 1 and 5),
+  schema_version integer not null default 5 check (schema_version >= 1),
   save_json jsonb not null,
   updated_at timestamptz not null default now()
 );
+
 
 alter table public.cloud_saves enable row level security;
 
