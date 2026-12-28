@@ -8,10 +8,11 @@ import { CHARACTERS, LANDMARKS, LIFTLINGS, plazaTrainer, trainerSprite } from '.
 import { beast, npcAvatar, renderTrainerAvatar } from '../src/ui/kit.js';
 import { renderPartyModal } from '../src/ui/party.js';
 import { renderBattleModal } from '../src/ui/battle.js';
-import { createOverworldEngine, followerStart } from '../src/world/engine.js';
+import { createOverworldEngine, followerStart, npcFacing } from '../src/world/engine.js';
 import { canMoveTo, createGroveCampMap, MAP_PALETTES, TILE_SIZE } from '../src/world/maps.js';
 import { actorFrame, characterFor, createAtlas, spriteImage } from '../src/world/sprites.js';
 import { terrainLayer } from '../src/world/terrain.js';
+import { NPC_DIRECTIONS } from '../src/data/humanSprites.js';
 
 const directions = ['down', 'left', 'right', 'up'];
 const pngs = new Map();
@@ -29,7 +30,8 @@ function checkCell({ src, size, x, y }) {
 function checkActor(actor) {
   assert.deepEqual(Object.keys(actor.facing).sort(), directions);
   assert.equal(actor.facing.down, actor.portrait);
-  assert.deepEqual(actor.facing.right, { ...actor.facing.left, flip: true });
+  if (actor.npc) assert.equal(actor.facing.right.flip, false);
+  else assert.deepEqual(actor.facing.right, { ...actor.facing.left, flip: true });
   for (const dir of directions) checkCell(actor.facing[dir]);
 }
 
@@ -110,7 +112,10 @@ function fakeBrowser(t, reduced = false) {
     const ctx = {
       calls, drawImage: (...args) => calls.push(args), setTransform: noop,
       beginPath: noop, ellipse: noop, arc: noop, fill: noop, fillRect: noop,
-      translate: noop, scale: noop, getImageData: () => ({ data: [] }), putImageData: noop,
+      translate: noop, scale: noop,
+      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      getImageData: (_, __, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: (...args) => calls.push(args),
       save: noop, restore: noop, fillText: noop, measureText: () => ({ width: 30 })
     };
     ctx.canvas = { ...platform, getContext: () => ctx, getBoundingClientRect: () => ({ width: 320, height: 200 }) };
@@ -145,8 +150,14 @@ test('terrain and all three walk phases in four directions are rasterized once p
       for (const phase of [0, 1, 2]) {
         const frame = actorFrame(atlas, actor, dir, phase);
         assert.equal(frame, actorFrame(atlas, actor, dir, phase));
-        assert.equal(frame.getContext().calls[0][0].src, actor.facing[dir].src);
-        assert.equal(frame.getContext().calls.length, phase ? 3 : 1);
+        const calls = frame.getContext().calls;
+        if (actor.row != null && !actor.npc) {
+          assert.equal(calls[0][0].data.length, 32 * 32 * 4);
+        } else {
+          assert.equal(calls[0][0].src, actor.facing[dir].src);
+          if (actor.npc) assert.equal(calls[0][1], phase * 32);
+        }
+        assert.equal(calls.length, phase && actor.row == null ? 3 : 1);
         frames.add(frame);
       }
     }
@@ -194,4 +205,44 @@ test('an image with dimensions still loading cannot poison the first frame cache
   const ground = canvas.getContext().calls[0][0];
   assert.ok(ground.getContext().calls.length > 0, 'trees were painted on the first cached layer');
   engine.destroy();
+});
+
+test('Professor, Dojo Master, Captain and Rival face each cardinal approach and look toward the player when talking', () => {
+  const actors = ['professor', 'master', 'captain', 'rival'].map(type => ({ type, x: 7, y: 5 }));
+  for (const actor of actors) {
+    for (const [x, y, expected] of [[7, 4, 'up'], [7, 6, 'down'], [8, 5, 'right'], [6, 5, 'left']]) {
+      assert.equal(npcFacing(actor, { x, y }), expected, actor.type);
+      const farther = { x: x + (x - actor.x), y: y + (y - actor.y) };
+      assert.equal(npcFacing(actor, farther, true), expected, actor.type);
+    }
+  }
+});
+
+test('overworld approach renders the matching NPC frames before and during talk', t => {
+  const { canvas, frame } = fakeBrowser(t, true);
+  const map = createGroveCampMap();
+  const npc = map.props.find(prop => prop.id === 'tansy');
+  map.interactables = [];
+  map.props = [npc];
+  map.interactables.push({ id: npc.id, action: 'professor', x: npc.x, y: npc.y });
+  const canvasContext = canvas.getContext();
+  for (const [dx, dy, dir, toward] of [[0, -1, 'up', 'down'], [0, 1, 'down', 'up'], [1, 0, 'right', 'left'], [-1, 0, 'left', 'right']]) {
+    const initialPos = { x: npc.x + dx, y: npc.y + dy, dir: toward };
+    const conversations = [];
+    const engine = createOverworldEngine({ canvas, map, initialPos, onInteract: target => conversations.push(target.id) });
+    const expectedY = NPC_DIRECTIONS.indexOf(dir) * 32;
+    assert.equal(engine.getNearby().id, npc.id);
+    const assertRendered = () => {
+      canvasContext.calls.length = 0;
+      frame(10);
+      const frames = canvasContext.calls.map(([image]) => image.getContext?.().calls[0]);
+      const professor = frames.find(call => call?.[0]?.src === CHARACTERS.professor.portrait.src);
+      assert.equal(professor?.[2], expectedY, dir);
+    };
+    assertRendered();
+    assert.equal(engine.interact(), true);
+    assert.deepEqual(conversations, [npc.id]);
+    assertRendered();
+    engine.destroy();
+  }
 });

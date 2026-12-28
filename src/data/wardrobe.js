@@ -15,10 +15,28 @@ export const SKIN = {
   umber: '#99583c', mahogany: '#77412f', espresso: '#502e29'
 };
 export const HAIR = {
-  spikes: 'Trail Spikes', pony: 'Ponytail', bob: 'Bob', braids: 'Braids',
-  waves: 'Long Waves', twintails: 'Twin Tails', halfup: 'Half-Up',
-  tuft: 'Wind Tuft', fade: 'Buzz / Fade', bun: 'Topknot', curls: 'Wild Curls'
+  boy: { spikes: 'Short Spikes', part: 'Side Part', fade: 'Buzz Cut' },
+  girl: { straight: 'Long Straight', bob: 'Bob', pony: 'Ponytail' }
 };
+
+const legacyHair = {
+  boy: { pony: 'part', bob: 'part', braids: 'part', waves: 'part', straight: 'part',
+    twintails: 'part', halfup: 'part', tuft: 'spikes', bun: 'fade', curls: 'spikes' },
+  girl: { spikes: 'straight', part: 'bob', fade: 'bob', braids: 'straight', waves: 'straight',
+    twintails: 'pony', halfup: 'pony', tuft: 'bob', bun: 'pony', curls: 'bob' }
+};
+export function hairFor(gender, id) {
+  const pool = HAIR[gender];
+  if (Object.hasOwn(pool, id)) return id;
+  return Object.hasOwn(legacyHair[gender], id) ? legacyHair[gender][id] : Object.keys(pool)[0];
+}
+
+export const OUTFITS = {
+  boy: { jacket: 'Guild Jacket', track: 'Track Suit', armor: 'Iron Armor', gi: 'Dojo Gi', cloak: 'Explorer Cloak' },
+  girl: { jacket: 'Guild Cardigan', track: 'Athletic Set', armor: 'Valkyrie Armor', gi: 'Dojo Tunic', cloak: 'Ranger Cloak' }
+};
+
+export const ARCHETYPE_BY_BUILD = { lean: 'sprinter', broad: 'lifter', balanced: 'monk' };
 export const HAIR_COLORS = {
   chestnut: '#90472e', midnight: '#343154', copper: '#c7542e', gold: '#edb348',
   ash: '#aca5b5', violet: '#8860cb', lagoon: '#209f9b', berry: '#db528a', raven: '#322635'
@@ -32,23 +50,23 @@ export const GEAR = {
   cap: { slot: 'hat', label: 'Trail Cap' },
   band: { slot: 'hat', label: 'Field Band' },
   beanie: { slot: 'hat', label: 'Beanie', visits: 2 },
-  crown: { slot: 'hat', label: 'Champion Crown', chapters: 6 },
+  crown: { slot: 'hat', label: 'Crown', chapters: 6 },
   helm: { slot: 'hat', label: 'Knight Helm', badges: 1 },
   ears: { slot: 'hat', label: 'Cat Ears', cost: 2 },
   round: { slot: 'eyewear', label: 'Round Glasses' },
-  shades: { slot: 'eyewear', label: 'Sport Shades', visits: 5 },
+  shades: { slot: 'eyewear', label: 'Shades', visits: 5 },
   visor: { slot: 'eyewear', label: 'Visor', cost: 1 },
   bandage: { slot: 'eyewear', label: 'Bandage' },
   jacket: { slot: 'outfit', label: 'Guild Jacket' },
   track: { slot: 'outfit', label: 'Track Suit' },
-  armor: { slot: 'outfit', label: 'Iron Plate Armor', badges: 2 },
+  armor: { slot: 'outfit', label: 'Iron Armor', badges: 2 },
   gi: { slot: 'outfit', label: 'Dojo Gi', chapters: 1 },
   cloak: { slot: 'outfit', label: 'Explorer Cloak', stamps: 4 },
   scarf: { slot: 'back', label: 'Gym Scarf' },
   pack: { slot: 'back', label: 'Backpack' },
-  charm: { slot: 'back', label: 'Dumbbell Charm', visits: 3 },
-  cape: { slot: 'back', label: 'Champion Cape', chapters: 5 },
-  aura: { slot: 'back', label: 'Nova Aura', cost: 3 },
+  charm: { slot: 'back', label: 'Charm', visits: 3 },
+  cape: { slot: 'back', label: 'Cape', chapters: 5 },
+  aura: { slot: 'back', label: 'Aura', cost: 3 },
   bandana: { slot: 'partner', label: 'Red Bandana' },
   goggles: { slot: 'partner', label: 'Aviator Goggles', visits: 5 },
   tiny: { slot: 'partner', label: 'Tiny Crown', badges: 1 },
@@ -70,14 +88,14 @@ export function legacyStyle(value) {
 export function legacyLook(value) {
   const style = legacyStyle(value);
   if (!style) return { hairStyle: 'spikes', hat: 'none', back: 'none' };
-  return { hat: style === 'tuft' ? 'none' : style, hairStyle: style === 'tuft' ? 'tuft' : 'spikes',
+  return { hat: style === 'tuft' ? 'none' : style, hairStyle: 'spikes',
     back: style === 'tuft' ? 'scarf' : 'pack' };
 }
 
 export function rivalPreset(type) {
-  if (type === 'monk') return { bodyType: 'balanced', hairStyle: 'bun', hairColor: 'raven', accentColor: 'sun' };
+  if (type === 'monk') return { bodyType: 'balanced', hairStyle: 'fade', hairColor: 'raven', accentColor: 'sun' };
   if (type === 'sprinter') return { bodyType: 'lean', hairStyle: 'spikes', hairColor: 'midnight', accentColor: 'ember' };
-  return { bodyType: 'broad', hairStyle: 'curls', hairColor: 'copper', accentColor: 'ember' };
+  return { bodyType: 'broad', hairStyle: 'part', hairColor: 'copper', accentColor: 'ember' };
 }
 
 // Public appearance is an allowlist. Never pass user-provided CSS, image URLs,
@@ -85,15 +103,17 @@ export function rivalPreset(type) {
 export function appearance(raw, { style, accent = 'fern', archetype } = {}) {
   const base = archetype ? rivalPreset(archetype) : legacyLook(raw?.style ?? style);
   const gender = pick(GENDERS, raw?.gender ?? raw?.presentation ?? raw?.bodyType, 'boy');
+  const accentColor = pick(ACCENTS, raw?.accentColor, base.accentColor || pick(ACCENTS, accent, 'fern'));
   const result = {
     gender,
     bodyType: archetype ? pick(BUILDS, raw?.bodyType, base.bodyType) : gender,
     eyeColor: pick(EYES, raw?.eyeColor, 'hazel'),
     pantsColor: pick(PANTS, raw?.pantsColor, 'dusk'),
     skinTone: pick(SKIN, raw?.skinTone, archetype === 'lifter' ? 'honey' : 'peach'),
-    hairStyle: pick(HAIR, raw?.hairStyle, base.hairStyle),
+    hairStyle: hairFor(gender, raw?.hairStyle ?? base.hairStyle),
     hairColor: pick(HAIR_COLORS, raw?.hairColor, base.hairColor || 'chestnut'),
-    accentColor: pick(ACCENTS, raw?.accentColor, base.accentColor || pick(ACCENTS, accent, 'fern'))
+    shirtColor: pick(ACCENTS, raw?.shirtColor, accentColor),
+    accentColor
   };
   if (!archetype) {
     const gear = raw?.equipped || raw;

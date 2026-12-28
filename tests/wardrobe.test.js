@@ -15,8 +15,8 @@ import { renderCustomization } from '../src/ui/campaign.js';
 import { renderTrainerCardModal } from '../src/ui/trainerCard.js';
 import { renderInspectTrainerModal } from '../src/ui/plaza.js';
 import { renderWardrobe } from '../src/ui/wardrobe.js';
-import { FIT } from '../src/world/doll.js';
-import { dressed, idlePose } from '../src/world/sprites.js';
+import { FIT } from '../src/world/partnerArt.js';
+import { dressed } from '../src/world/sprites.js';
 
 function memory(save) {
   let value = save && JSON.stringify(save);
@@ -37,7 +37,7 @@ test('v7 style, accent, rival, story, workout and starter survive migration and 
       trainer: { name: 'Ari', title: 'keeper', style, accent }, rival: { name: 'Sol', archetype: 'monk' },
       story: { introComplete: true, claimed: { [CHAPTERS[0].id]: { at: 50 } } } };
     const db = migrateSave(raw);
-    assert.equal(db.schemaVersion, 9);
+    assert.equal(db.schemaVersion, 10);
     assert.equal(db.trainer.name, 'Ari');
     assert.equal(db.trainer.title, 'keeper');
     assert.equal(db.trainer.appearance.accentColor, accent);
@@ -55,7 +55,7 @@ test('v7 style, accent, rival, story, workout and starter survive migration and 
 test('independent bodies, palettes, outfits and names persist without duplicating Card inputs', () => {
   const storage = memory();
   const store = createStore(storage);
-  const look = { presentation: 'girl', skinTone: 'espresso', hairStyle: 'braids', hairColor: 'berry',
+  const look = { presentation: 'girl', skinTone: 'espresso', hairStyle: 'straight', hairColor: 'berry',
     accentColor: 'mint', outfit: 'track', back: 'scarf', hat: 'none', eyewear: 'round' };
   const rival = { presentation: 'boy', bodyType: 'broad', skinTone: 'bronze', hairStyle: 'fade',
     hairColor: 'gold', accentColor: 'iris' };
@@ -72,12 +72,12 @@ test('independent bodies, palettes, outfits and names persist without duplicatin
   for (const [key, value] of Object.entries(rival)) if (key !== 'presentation') assert.equal(db.rival.appearance[key], value);
   const html = renderCustomization(db);
   assert.doesNotMatch(html, /name="trainerName"|name="nickname"/);
-  for (const list of [ACCENTS, SKIN, HAIR, HAIR_COLORS]) {
+  for (const list of [ACCENTS, SKIN, HAIR.girl, HAIR.boy, HAIR_COLORS]) {
     for (const id of Object.keys(list)) assert.ok(html.includes('value="' + id + '"'));
   }
   assert.match(renderTrainerCardModal(db), /data-act="wardrobe"/);
   assert.equal(Object.keys(SKIN).length, 7);
-  assert.ok(Object.keys(HAIR).length >= 6 && Object.keys(HAIR_COLORS).length >= 8);
+  assert.ok(Object.values(HAIR).every(pool => Object.keys(pool).length === 3) && Object.keys(HAIR_COLORS).length >= 8);
 });
 
 test('automatic rewards follow visits, chapters, badges and lifetime stamps, not spending', () => {
@@ -153,7 +153,7 @@ test('accessories belong to individual Liftlings and survive a lead change, evol
 test('cloud merge retains independent appearance, rename and receipt edits and resolves concurrent spends', () => {
   const a = createStore(memory(fixture(2)));
   const b = createStore(memory(fixture(2)));
-  a.updateIdentity({ appearance: { hairColor: 'lagoon' } }, { appearance: { hairStyle: 'pony' } });
+  a.updateIdentity({ appearance: { hairColor: 'lagoon' } }, { appearance: { gender: 'girl', hairStyle: 'pony' } });
   b.updateIdentity({ name: 'Ari' }, { name: 'Thyme' });
   a.buyGear('visor');
   b.buyGear('ribbon');
@@ -234,10 +234,7 @@ test('each existing species has accessory anchors and pose cache keys distinguis
   assert.deepEqual(Object.keys(FIT).sort(), Object.keys(LIFTLINGS).sort());
   for (const fit of Object.values(FIT)) assert.ok(fit.length === 8 && fit.every(n => n > 0 && n < 96));
   const base = trainerSprite('band', 'fern');
-  const ids = Object.keys(HAIR).map(hairStyle => dressed(base, appearance({ hairStyle })).cacheId);
+  const ids = Object.entries(HAIR).flatMap(([gender, pool]) => Object.keys(pool).map(hairStyle => dressed(base, appearance({ gender, hairStyle })).cacheId));
   assert.equal(new Set(ids).size, ids.length);
-  assert.equal(idlePose(550, false), 1);
-  assert.equal(idlePose(3750, false), 2);
-  assert.equal(idlePose(3750, true), 0);
   assert.equal(new Set(Object.values(GEAR).map(item => item.slot)).size, 5);
 });

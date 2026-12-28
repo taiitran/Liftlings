@@ -9,10 +9,17 @@ import {
   getInteractableAt,
   getNearbyInteractable
 } from './maps.js';
-import { dressed, idlePose, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, npcLook, spriteImage } from './sprites.js';
+import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
 import { createAmbience, terrainLayer } from './terrain.js';
 import { LIFTLINGS, SHEETS, plazaTrainer } from '../data/sprites.js';
 import { getStarterSpeciesId } from '../data/creatures.js';
+
+export function npcFacing(npc, player, talking = false) {
+  const distance = Math.abs(npc.x - player.x) + Math.abs(npc.y - player.y);
+  return distance && (distance === 1 || talking)
+    ? directionBetween(npc.x, npc.y, player.x, player.y)
+    : 'down';
+}
 
 export function followerStart(map, x, y, dir) {
   const behind = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -68,7 +75,15 @@ export function createOverworldEngine({
   const walks = new Map();
   const rival = dressed(characterFor('rival', trainerStyle, trainerAccent, rivalArchetype), rivalAppearance);
   const trainer = dressed(characterFor('trainer', trainerStyle, trainerAccent), trainerAppearance);
-  const sources = [landmarks, spriteImage(SHEETS.characters), spriteImage(SHEETS.followers), spriteImage(partner.portrait.src)];
+  const sources = [landmarks, spriteImage(SHEETS.followers), spriteImage(partner.portrait.src)];
+  const npcs = new Map();
+  for (const prop of map.props) {
+    if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
+      const npc = prop.type === 'rival' ? rival : characterFor(prop.type);
+      npcs.set(prop, npc);
+      if (npc.npc) sources.push(spriteImage(npc.portrait.src));
+    }
+  }
   let prepared = false;
 
   const startX = Number.isInteger(initialPos?.x) && canMoveTo(map, initialPos.x, initialPos.y) ? initialPos.x : map.spawn.x;
@@ -115,9 +130,11 @@ export function createOverworldEngine({
   let reactionUntil = 0;
   let reaction = 0;
   let greetingUntil = 0;
+  let conversationId = null;
 
   function interactWith(target) {
     greetingUntil = performance.now() + 970;
+    conversationId = target.id;
     onInteract(target);
   }
 
@@ -427,16 +444,14 @@ export function createOverworldEngine({
     const bob = reduced ? 0 : -2 * (Math.floor(tick / 26) % 2);
     const entities = [];
     const actor = (sprite, x, y, dir, frame = 0, offset = 0) =>
-      entities.push({ y, draw: () => drawActor(ctx, atlas, sprite, x, y, dir, reduced ? 0 : frame, offset,
-        sprite.look && sprite.row != null && !frame ? idlePose(now, reduced) : 0) });
+      entities.push({ y, draw: () => drawActor(ctx, atlas, sprite, x, y, dir, reduced ? 0 : frame, offset) });
 
     for (const prop of map.props) {
       const y = prop.y * TILE_SIZE;
-      if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
-        const close = Math.abs(prop.x - player.x) + Math.abs(prop.y - player.y) <= 1;
-        const dir = close ? directionBetween(prop.x, prop.y, player.x, player.y) : 'down';
-        const npc = prop.type === 'rival' ? rival : dressed(characterFor(prop.type, trainerStyle, trainerAccent, rivalArchetype), npcLook(prop.type));
-        actor(npc, prop.x * TILE_SIZE, y, dir);
+      const npc = npcs.get(prop);
+      if (npc) {
+        const talking = prop.id === conversationId && now < greetingUntil;
+        actor(npc, prop.x * TILE_SIZE, y, npcFacing(prop, player, talking));
       } else {
         entities.push({
           y: y + ((prop.h || 1) - 1) * TILE_SIZE - 1,

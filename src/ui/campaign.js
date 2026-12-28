@@ -27,10 +27,7 @@ function rivalFields(rival) {
     <input id="creator-rival-name" name="rivalName" maxlength="24" value="${esc(rival.name)}" autocomplete="off" required>
     <div class="creator-name-chips" role="group" aria-label="Suggested rival names">
       ${RIVAL_NAMES.map(name => button(`rivalname:${name}`, name, 'chip')).join('')}
-    </div>
-    <label for="rival-archetype">Archetype</label>
-    <div class="identity-choice"><select name="archetype" id="rival-archetype">${renderOptions(Object.fromEntries(
-      Object.entries(RIVAL_TYPES).map(([id, type]) => [id, type.label])), rival.archetype)}</select><span aria-hidden="true">${esc(RIVAL_TYPES[rival.archetype].label)}</span></div>`);
+    </div>`);
 }
 
 function starterFields(selected, nickname = '') {

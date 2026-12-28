@@ -24,7 +24,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 9;
+export const SAVE_SCHEMA_VERSION = 10;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -477,6 +477,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     frontierStamps: Array.isArray(raw.frontierStamps) ? raw.frontierStamps.slice() : [],
     customRegions: Array.isArray(raw.customRegions) ? raw.customRegions.slice() : [],
     customExercises: Array.isArray(raw.customExercises) ? raw.customExercises.filter(ex => ex && typeof ex.id === "string" && typeof ex.name === "string" && typeof ex.primaryMuscle === "string" && Array.isArray(ex.secondaryMuscles) && Array.isArray(ex.defaultRepRange) && Array.isArray(ex.swapTags)).map(ex => ({ ...ex })) : [],
+    // V10 normalizes the gender-specific hair IDs and derives missing shirt color from accent.
     trainer: sanitizeTrainer(raw.trainer ?? { style: raw.style }, raw.trainerName),
     rival: sanitizeRival(raw.rival),
     activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',

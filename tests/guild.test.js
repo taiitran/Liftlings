@@ -493,7 +493,7 @@ test('wardrobe edits and Partner gear auto-sync through the existing private sav
   await sync.run();
   const result = cloud.row.save_json;
   assert.equal(result.trainer.appearance.hairColor, 'lagoon');
-  assert.equal(result.rival.appearance.hairStyle, 'braids');
+  assert.equal(result.rival.appearance.hairStyle, 'straight');
   assert.equal(result.roster[0].accessory, 'ribbon');
   assert.ok(result.purchases.ribbon);
   assert.equal(sync.getState().status, 'synced');

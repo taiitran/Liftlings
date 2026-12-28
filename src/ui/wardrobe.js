@@ -1,14 +1,13 @@
-import { ACCENTS, BUILDS, GEAR, HAIR, HAIR_COLORS, GENDERS, EYES, PANTS, SKIN, SLOTS, appearance } from '../data/wardrobe.js';
+import { ACCENTS, ARCHETYPE_BY_BUILD, BUILDS, GEAR, HAIR, HAIR_COLORS, GENDERS, EYES, OUTFITS, PANTS, SKIN, SLOTS, appearance, hairFor } from '../data/wardrobe.js';
 import { CHARACTERS, LIFTLINGS } from '../data/sprites.js';
 import { wardrobe } from '../state/wardrobe.js';
 import { getLeadLiftling } from '../state/selectors.js';
-import { actorFrame, dressed, createAtlas, idlePose, drawEmoteBubble } from '../world/sprites.js';
+import { actorFrame, dressed, createAtlas, drawEmoteBubble } from '../world/sprites.js';
 import { button, esc, npcAvatar, partnerImage, renderTrainerAvatar } from './kit.js';
 
 // One shared portrait clock. Detached modals retain no animation callbacks.
 export function startPortraits() {
   const atlas = createAtlas(128);
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const painted = new WeakMap();
   function draw() {
     if (document.hidden) return;
@@ -17,16 +16,14 @@ export function startPortraits() {
       drawEmoteBubble(bubble.getContext('2d'), 0, 50, bubble.dataset.emote);
       painted.set(bubble, true);
     }
-    const pose = idlePose(performance.now(), motion.matches);
     for (const canvas of document.querySelectorAll('canvas[data-look],canvas[data-pet-art]')) {
       if (!canvas.getClientRects().length) continue;
       const { sprite, look, petArt, item, dir = 'down' } = canvas.dataset;
-      const frame = petArt ? 0 : pose;
-      const key = (look || item) + dir + frame + (sprite || petArt);
+      const key = (look || item) + dir + (sprite || petArt);
       if (painted.get(canvas) === key) continue;
       const base = petArt ? LIFTLINGS[petArt] : CHARACTERS[sprite];
       if (!base?.facing) continue;
-      const img = actorFrame(atlas, dressed(base, petArt ? item : JSON.parse(look)), dir, 0, frame);
+      const img = actorFrame(atlas, dressed(base, petArt ? item : JSON.parse(look)), dir);
       if (!img) continue;
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = false;
@@ -65,11 +62,11 @@ const dice = `<svg viewBox="0 0 16 16" width="23" height="23" aria-hidden="true"
 const titleCase = text => text[0].toUpperCase() + text.slice(1);
 const directions = ['down', 'right', 'up', 'left'];
 
-function gearChoices(slot, locks) {
+function gearChoices(slot, locks, gender) {
   const opts = slot === 'outfit' ? {} : { none: 'None' };
   for (const [id, item] of Object.entries(GEAR)) {
     const available = locks ? !locks[id] : !item.cost && !item.badges && !item.visits && !item.stamps && !item.chapters;
-    if (slot === item.slot && available) opts[id] = item.label;
+    if (slot === item.slot && available) opts[id] = OUTFITS[gender][id] || item.label;
   }
   return opts;
 }
@@ -78,8 +75,9 @@ export function editor(person, basics, locks) {
   const rival = Boolean(person.archetype);
   const prefix = rival ? 'rival' : 'trainer';
   const look = appearance(person.appearance, person);
+  if (rival) look.bodyType = Object.keys(BUILDS).find(build => ARCHETYPE_BY_BUILD[build] === person.archetype);
   const model = rival ? npcAvatar('rival', person) : renderTrainerAvatar(person);
-  const stepper = (key, title, options = gearChoices(key, locks)) => {
+  const stepper = (key, title, options = gearChoices(key, locks, look.gender)) => {
     const current = look.equipped?.[key] ?? look[key];
     const ids = Object.keys(options);
     const arrow = n => `<button type="button" data-step="${n}" aria-label="${n < 0 ? 'Previous' : 'Next'} ${title}">${n < 0 ? '◀' : '▶'}</button>`;
@@ -115,14 +113,15 @@ export function editor(person, basics, locks) {
     <div class="look-steps">
       ${rival ? stepper('bodyType', 'Style', BUILDS) : ''}
       ${stepper('skinTone', 'Skin', Object.fromEntries(Object.keys(SKIN).map(id => [id, titleCase(id)])))}
-      ${stepper('hairStyle', 'Hair', HAIR)}
+      ${stepper('hairStyle', 'Hair', HAIR[look.gender])}
       ${rival ? '' : stepper('outfit', 'Outfit') + stepper('hat', 'Hat') + stepper('eyewear', 'Face') + stepper('back', 'Acc.')}
     </div>
     <div class="look-colors">
       ${colors('eyeColor', 'Eyes', EYES)}
       ${colors('hairColor', 'Hair', HAIR_COLORS)}
-      ${colors('accentColor', 'Shirt', ACCENTS)}
+      ${colors('shirtColor', 'Shirt', ACCENTS)}
       ${colors('pantsColor', 'Pants', PANTS)}
+      ${colors('accentColor', 'Acc. Color', ACCENTS)}
     </div>
   </div>`;
 }
@@ -130,7 +129,7 @@ export function editor(person, basics, locks) {
 export function readLook(fields, prefix) {
   const values = Object.fromEntries(Object.entries(fields).filter(([name]) => name.startsWith(prefix + '.'))
     .map(([name, value]) => [name.split('.')[1], value]));
-  return appearance(values, prefix === 'trainer' ? {} : { archetype: fields.archetype });
+  return appearance(values, prefix === 'trainer' ? {} : { archetype: ARCHETYPE_BY_BUILD[values.bodyType] || 'lifter' });
 }
 
 export function updatePreview(form, input) {
@@ -139,10 +138,13 @@ export function updatePreview(form, input) {
   if (input.matches('.identity-choice select')) input.nextElementSibling.textContent = input.selectedOptions[0].textContent;
   const role = area.dataset.editor;
   const model = area.querySelector('.fitting-model canvas');
-  if (input.name.endsWith('.gender') && input.value === 'girl') {
+  if (input.name === role + '.gender') {
     const hair = area.querySelector('select[name$=".hairStyle"]');
-    if (hair && hair.value === 'spikes' && form.querySelector('.step-title, h2')?.textContent?.match(/Create/i)) {
-      hair.value = 'waves';
+    const selected = hairFor(input.value, hair.value);
+    hair.replaceChildren(...Object.entries(HAIR[input.value]).map(([id, label]) => new Option(label, id, false, id === selected)));
+    const outfit = area.querySelector('select[name$=".outfit"]');
+    if (outfit) {
+      for (const option of outfit.options) option.textContent = OUTFITS[input.value][option.value];
     }
   }
   const fields = Object.fromEntries(new FormData(form));
@@ -155,7 +157,7 @@ export function updatePreview(form, input) {
     row.querySelector('legend span').textContent = titleCase(row.querySelector(':checked').value);
   }
   model.dataset.look = JSON.stringify(look);
-  if (role === 'rival') model.dataset.sprite = fields.archetype;
+  if (role === 'rival') model.dataset.sprite = ARCHETYPE_BY_BUILD[look.bodyType];
 }
 
 export function fittingClick(target) {
@@ -216,7 +218,7 @@ export function renderWardrobe(db, slot = 'hat') {
       const action = id === active ? 'Equipped' : buy ? 'Buy · ' + item.cost + (item.cost === 1 ? ' Stamp' : ' Stamps') : locked || 'Equip';
       return `<button type="button" class="gear-item" aria-pressed="${id === active}"
         data-act="${buy ? 'buygear' : 'equipgear'}:${slot}:${id}" ${id === active || locked && !buy ? 'disabled' : ''}>
-        ${model(id)}<strong>${item?.label || 'None'}</strong><small>${action}</small></button>`;
+        ${model(id)}<strong>${OUTFITS[db.trainer.appearance.gender][id] || item?.label || 'None'}</strong><small>${action}</small></button>`;
     }).join('')}</div>
     <p class="small-note">Earn Guild Stamps from Story chapters. Gear is cosmetic and never changes battle stats.</p>
   </div>`;

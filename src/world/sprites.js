@@ -51,54 +51,37 @@ export function characterFor(role, style, accent, archetype) {
   return CHARACTERS.master;
 }
 
-export function npcLook(role) {
-  if (role === 'professor') return {
-    gender: 'girl', bodyType: 'girl', skinTone: 'peach', eyeColor: 'hazel',
-    hairStyle: 'bun', hairColor: 'berry', accentColor: 'fern', pantsColor: 'dusk',
-    equipped: { hat: 'none', eyewear: 'round', outfit: 'profCoat', back: 'none' }
-  };
-  if (role === 'captain') return {
-    gender: 'boy', bodyType: 'broad', skinTone: 'peach', eyeColor: 'blue',
-    hairStyle: 'curls', hairColor: 'ash', accentColor: 'ember', pantsColor: 'denim',
-    equipped: { hat: 'capHat', eyewear: 'none', outfit: 'capCoat', back: 'none' }
-  };
-  return {
-    gender: 'boy', bodyType: 'boy', skinTone: 'peach', eyeColor: 'hazel',
-    hairStyle: 'spikes', hairColor: 'raven', accentColor: 'sun', pantsColor: 'coal',
-    equipped: { hat: 'band', eyewear: 'none', outfit: 'gi', back: 'none' }
-  };
-}
-
 export function dressed(actor, look) {
   return look && look !== 'none' ? { ...actor, look, cacheId: actor.id + JSON.stringify(look) } : actor;
 }
 
-export function idlePose(now, reduced) {
-  return reduced ? 0 : now % 3810 > 3670 ? 2 : Math.floor(now / 540) % 2;
-}
-
-export function actorFrame(atlas, actor, dir, step = 0, pose = 0) {
+export function actorFrame(atlas, actor, dir, step = 0) {
   const cell = actor.facing[dir] || actor.facing.down;
-  if (actor.look && actor.row != null) {
-    const key = 'doll:' + actor.cacheId + dir + step + pose;
-    return atlas(key, cell.size, cell.size, ctx => paintDoll(ctx, actor, dir, pose, step));
-  }
+  const id = actor.cacheId || actor.id;
+  const modularHuman = actor.row != null && !actor.npc;
+  const key = 'human:' + id + ':' + dir + ':' + step;
+  if (modularHuman) return atlas(key, cell.size, cell.size, ctx => paintDoll(ctx, actor, dir, step));
+
   const img = spriteImage(cell.src);
   if (!img.complete || !img.naturalWidth) return null;
+  if (actor.npc) {
+    const { size, x, y } = cell;
+    return atlas(key, size, size, ctx => {
+      ctx.drawImage(img, x + step * size, y, size, size, 0, 0, size, size);
+    });
+  }
   let { size, x, y, flip } = cell;
   let source = img;
-  const id = actor.cacheId || actor.id;
   if (actor.look) {
     const face = flip ? 'left' : dir;
-    pose = 0;
-    source = atlas('layers:' + id + face + pose, size, size, ctx => {
+    source = atlas('layers:' + id + face, size, size, ctx => {
       ctx.drawImage(img, x, y, size, size, 0, 0, size, size);
       paintPartner(ctx, actor.id, actor.look, face);
     });
     if (!step && !flip) return source;
     x = y = 0;
   }
-  return atlas('actor:' + id + dir + step + pose, size, size, ctx => {
+  return atlas('actor:' + id + dir + step, size, size, ctx => {
     if (flip) {
       ctx.translate(size, 0);
       ctx.scale(-1, 1);
@@ -108,7 +91,7 @@ export function actorFrame(atlas, actor, dir, step = 0, pose = 0) {
       return;
     }
     // Alternate the planted foot and the raised foot under a two-pixel body lift.
-    const hips = Math.round(size * (actor.row == null ? .83 : .76));
+    const hips = Math.round(size * .83);
     const half = size / 2;
     const stride = dir === 'left' || dir === 'right' ? 2 : 0;
     ctx.drawImage(source, x, y, size, hips, 0, -2, size, hips);
@@ -121,8 +104,8 @@ export function actorFrame(atlas, actor, dir, step = 0, pose = 0) {
   });
 }
 
-export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0, pose = 0) {
-  const image = actorFrame(atlas, actor, dir, frame, pose);
+export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0) {
+  const image = actorFrame(atlas, actor, dir, frame);
   if (!image) return;
   const partner = actor.row == null;
   const size = partner ? 48 : 64;

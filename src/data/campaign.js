@@ -19,7 +19,7 @@ export const GUILD_TITLES = {
   keeper: 'Field Keeper'
 };
 
-export const RIVAL_NAMES = ['Koa', 'Pip', 'Sable', 'Lark'];
+export const RIVAL_NAMES = ['Koa', 'Milo', 'Sable', 'Maya'];
 export const RIVAL_TYPES = {
   sprinter: {
     label: 'Competitive Sprinter',

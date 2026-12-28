@@ -1,8 +1,10 @@
+import { CELL, HUMAN_SHEET, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
+
 // Physical atlas order is independent of party, encounter and Pokédex ordering.
 // Each pair of follower cells was quantized against its own 96px portrait.
 export const SHEETS = {
   followers: './followers.png',
-  characters: './characters.png',
+  characters: HUMAN_SHEET,
   landmarks: './landmarks.png'
 };
 
@@ -36,12 +38,15 @@ const people = [
   ...accents.flatMap(accent => styles.map(style => `${style}-${accent}`)),
   'sprinter', 'lifter', 'monk', 'professor', 'master', 'captain'
 ];
-export const CHARACTER_ROWS = people.length;
 export const CHARACTERS = Object.fromEntries(people.map((id, row) => {
-  const down = cell(SHEETS.characters, 0, row, 64);
-  const left = cell(SHEETS.characters, 1, row, 64);
-  const up = cell(SHEETS.characters, 2, row, 64);
-  return [id, { id, row, portrait: down, facing: { down, left, right: { ...left, flip: true }, up } }];
+  const npc = Object.hasOwn(NPC_FILES, id);
+  const facing = npc
+    ? Object.fromEntries(NPC_DIRECTIONS.map((dir, index) => [dir, cell(NPC_FILES[id], 0, index, CELL)]))
+    : { down: cell(HUMAN_SHEET, 0, 0, CELL), up: cell(HUMAN_SHEET, 0, 0, CELL),
+      left: cell(HUMAN_SHEET, 0, 0, CELL), right: cell(HUMAN_SHEET, 0, 0, CELL, true) };
+  const [style, accent] = id.split('-');
+  const identity = accent ? { style, accent } : npc ? { npc: true } : { archetype: id };
+  return [id, { id, row, ...identity, portrait: facing.down, facing }];
 }));
 
 export function trainerSprite(style, accent) {

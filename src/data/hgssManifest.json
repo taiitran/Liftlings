@@ -1,0 +1,1233 @@
+{
+  "version": 1,
+  "cell": 32,
+  "cols": 3,
+  "rows": 4,
+  "footBaseline": 30,
+  "directions": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
+  "frames": [
+    "idle",
+    "step1",
+    "step2"
+  ],
+  "presets": [
+    {
+      "id": "ethan",
+      "label": "Trail Ethan",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/ethan.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#b87020",
+          "#f8b020"
+        ],
+        "shirt": [
+          "#384040"
+        ],
+        "pants": [
+          "#784040",
+          "#c03838",
+          "#f06848"
+        ],
+        "accessory": [
+          "#486060"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/ethan.png"
+    },
+    {
+      "id": "ethan-jersey",
+      "label": "Jersey Ethan",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/ethan-jersey.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#384040",
+          "#484850"
+        ],
+        "shirt": [
+          "#784040"
+        ],
+        "pants": [
+          "#282858",
+          "#a8a0c8"
+        ],
+        "accessory": [
+          "#486060"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/ethan.png"
+    },
+    {
+      "id": "ethan-rocket",
+      "label": "Stealth Ethan",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/ethan-rocket.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#384040",
+          "#484850",
+          "#606068",
+          "#c0b8d0"
+        ],
+        "shirt": [
+          "#486060"
+        ],
+        "pants": [
+          "#686088",
+          "#9088b8"
+        ],
+        "accessory": [
+          "#784040",
+          "#d85810"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/ethan.png"
+    },
+    {
+      "id": "ace-m",
+      "label": "Ace Trainer",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/ace-m.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#485860"
+        ],
+        "shirt": [
+          "#383840"
+        ],
+        "pants": [
+          "#481818",
+          "#784040",
+          "#a03830",
+          "#d85850"
+        ],
+        "accessory": [
+          "#787098",
+          "#688880",
+          "#a8a0c8"
+        ]
+      }
+    },
+    {
+      "id": "ranger-m",
+      "label": "Trail Ranger",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/ranger-m.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#b08878",
+          "#d8a078",
+          "#f8c898"
+        ],
+        "hair": [
+          "#504040",
+          "#784040",
+          "#705850",
+          "#c87038"
+        ],
+        "shirt": [
+          "#78a058"
+        ],
+        "pants": [
+          "#a0a8b0",
+          "#d8d8e0"
+        ],
+        "accessory": [
+          "#587858"
+        ]
+      }
+    },
+    {
+      "id": "camper-m",
+      "label": "Camp Scout",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/camper-m.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#405088",
+          "#5878c0",
+          "#a8a0c8"
+        ],
+        "shirt": [
+          "#583028",
+          "#504040",
+          "#784040"
+        ],
+        "pants": [
+          "#b87810",
+          "#f8a820"
+        ],
+        "accessory": []
+      }
+    },
+    {
+      "id": "koga-style",
+      "label": "Shadow Monk",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/koga-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#384848",
+          "#486060",
+          "#607878"
+        ],
+        "shirt": [
+          "#784040",
+          "#d04838"
+        ],
+        "pants": [
+          "#783850"
+        ],
+        "accessory": [
+          "#403070",
+          "#404040",
+          "#a8a0c8"
+        ]
+      },
+      "unlock": "gi",
+      "portrait": "./sprites/hgss/portraits/koga.png"
+    },
+    {
+      "id": "blue-style",
+      "label": "Rival Jacket",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/blue-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#682808",
+          "#a86800",
+          "#e0a038"
+        ],
+        "shirt": [
+          "#484848",
+          "#888888"
+        ],
+        "pants": [
+          "#503030",
+          "#784040"
+        ],
+        "accessory": [
+          "#c8c8c8"
+        ]
+      },
+      "unlock": "cloak",
+      "portrait": "./sprites/hgss/portraits/blue.png"
+    },
+    {
+      "id": "red-style",
+      "label": "Champion Red",
+      "role": "trainer",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/red-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#503018",
+          "#885028",
+          "#c03838",
+          "#f06848"
+        ],
+        "shirt": [
+          "#384040"
+        ],
+        "pants": [
+          "#882840",
+          "#784040"
+        ],
+        "accessory": [
+          "#c89800"
+        ]
+      },
+      "unlock": "crown"
+    },
+    {
+      "id": "lyra",
+      "label": "Trail Lyra",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/lyra.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#c8c8d8"
+        ],
+        "shirt": [
+          "#582020",
+          "#784040",
+          "#c83838",
+          "#f86860"
+        ],
+        "pants": [
+          "#384050",
+          "#386088"
+        ],
+        "accessory": [
+          "#a8a0c8"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/lyra.png"
+    },
+    {
+      "id": "lyra-jersey",
+      "label": "Jersey Lyra",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/lyra-jersey.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#601820",
+          "#582020",
+          "#b01830",
+          "#784040"
+        ],
+        "shirt": [
+          "#a8a0c8"
+        ],
+        "pants": [
+          "#702030",
+          "#c84848",
+          "#b06060"
+        ],
+        "accessory": [
+          "#386088"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/lyra.png"
+    },
+    {
+      "id": "lyra-rocket",
+      "label": "Stealth Lyra",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/lyra-rocket.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#484850",
+          "#606068",
+          "#c0b8d0"
+        ],
+        "shirt": [
+          "#582020",
+          "#784040",
+          "#d85810"
+        ],
+        "pants": [
+          "#9088b8"
+        ],
+        "accessory": [
+          "#c89838",
+          "#f8d858"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/lyra.png"
+    },
+    {
+      "id": "lass",
+      "label": "Park Lass",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/lass.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#886040",
+          "#c08850"
+        ],
+        "hair": [
+          "#584038",
+          "#784040",
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "shirt": [
+          "#d0d0d8"
+        ],
+        "pants": [
+          "#485018",
+          "#788038"
+        ],
+        "accessory": [
+          "#384068",
+          "#385890",
+          "#a8a8d8"
+        ]
+      }
+    },
+    {
+      "id": "ace-f",
+      "label": "Ace Challenger",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/ace-f.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#485860"
+        ],
+        "shirt": [
+          "#383840"
+        ],
+        "pants": [
+          "#481818",
+          "#784040",
+          "#a03830",
+          "#d85850"
+        ],
+        "accessory": [
+          "#787098",
+          "#688880"
+        ]
+      }
+    },
+    {
+      "id": "beauty",
+      "label": "Grove Beauty",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/beauty.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#785830"
+        ],
+        "hair": [
+          "#503818",
+          "#987028",
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "shirt": [
+          "#784040",
+          "#a84868",
+          "#d06080"
+        ],
+        "pants": [
+          "#403050",
+          "#603870",
+          "#7848b8"
+        ],
+        "accessory": [
+          "#c89030"
+        ]
+      }
+    },
+    {
+      "id": "janine-style",
+      "label": "Shadow Monk",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/janine-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#483860",
+          "#983898",
+          "#705088",
+          "#d858d8"
+        ],
+        "shirt": [
+          "#484848",
+          "#784040"
+        ],
+        "pants": [
+          "#707070"
+        ],
+        "accessory": [
+          "#8860b0"
+        ]
+      },
+      "unlock": "gi",
+      "portrait": "./sprites/hgss/portraits/janine.png"
+    },
+    {
+      "id": "misty-style",
+      "label": "Wave Runner",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/misty-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#603808",
+          "#985008",
+          "#c86808",
+          "#f89828"
+        ],
+        "shirt": [
+          "#d0d0e0"
+        ],
+        "pants": [
+          "#405870"
+        ],
+        "accessory": [
+          "#784040"
+        ]
+      },
+      "unlock": "cloak",
+      "portrait": "./sprites/hgss/portraits/misty.png"
+    },
+    {
+      "id": "jasmine-style",
+      "label": "Champion Grace",
+      "role": "trainer",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/jasmine-style.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#585040",
+          "#784040",
+          "#807840",
+          "#b09848"
+        ],
+        "shirt": [
+          "#485088",
+          "#a8a8d8"
+        ],
+        "pants": [
+          "#70d8c8"
+        ],
+        "accessory": [
+          "#a85030",
+          "#d88038"
+        ]
+      },
+      "unlock": "crown",
+      "portrait": "./sprites/hgss/portraits/jasmine.png"
+    },
+    {
+      "id": "rival-boy-lean",
+      "label": "Sprinter",
+      "role": "rival",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/rival-boy-lean.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#601020",
+          "#a01838",
+          "#c84848",
+          "#e07878"
+        ],
+        "shirt": [
+          "#281850",
+          "#202840",
+          "#503060",
+          "#404068"
+        ],
+        "pants": [
+          "#703840"
+        ],
+        "accessory": [
+          "#b0b0c8"
+        ]
+      },
+      "style": "lean",
+      "archetype": "sprinter",
+      "portrait": "./sprites/hgss/portraits/silver.png"
+    },
+    {
+      "id": "rival-boy-broad",
+      "label": "Powerhouse",
+      "role": "rival",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/rival-boy-broad.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#504018",
+          "#a08008",
+          "#b8a028",
+          "#e0d070"
+        ],
+        "shirt": [
+          "#504848",
+          "#784040",
+          "#605850",
+          "#786860"
+        ],
+        "pants": [
+          "#383838"
+        ],
+        "accessory": [
+          "#388830",
+          "#50a048"
+        ]
+      },
+      "style": "broad",
+      "archetype": "lifter",
+      "portrait": "./sprites/hgss/portraits/surge.png"
+    },
+    {
+      "id": "rival-boy-balanced",
+      "label": "Dojo Monk",
+      "role": "rival",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/rival-boy-balanced.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#384848",
+          "#486060",
+          "#607878"
+        ],
+        "shirt": [
+          "#784040",
+          "#d04838"
+        ],
+        "pants": [
+          "#783850"
+        ],
+        "accessory": [
+          "#403070",
+          "#404040",
+          "#a8a0c8"
+        ]
+      },
+      "style": "balanced",
+      "archetype": "monk",
+      "portrait": "./sprites/hgss/portraits/koga.png"
+    },
+    {
+      "id": "rival-girl-lean",
+      "label": "Sprinter",
+      "role": "rival",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/rival-girl-lean.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#703040",
+          "#c84858",
+          "#f08088",
+          "#f8b0b8"
+        ],
+        "shirt": [
+          "#784040"
+        ],
+        "pants": [
+          "#303858",
+          "#485898",
+          "#a8a8d8"
+        ],
+        "accessory": [
+          "#f8a800",
+          "#f8e850"
+        ]
+      },
+      "style": "lean",
+      "archetype": "sprinter",
+      "portrait": "./sprites/hgss/portraits/whitney.png"
+    },
+    {
+      "id": "rival-girl-broad",
+      "label": "Powerhouse",
+      "role": "rival",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/rival-girl-broad.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#284858",
+          "#585858",
+          "#4088a0",
+          "#58b0d0"
+        ],
+        "shirt": [
+          "#383840"
+        ],
+        "pants": [
+          "#784040"
+        ],
+        "accessory": [
+          "#70c0e0"
+        ]
+      },
+      "style": "broad",
+      "archetype": "lifter",
+      "portrait": "./sprites/hgss/portraits/clair.png"
+    },
+    {
+      "id": "rival-girl-balanced",
+      "label": "Dojo Monk",
+      "role": "rival",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/rival-girl-balanced.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#483860",
+          "#983898",
+          "#705088",
+          "#d858d8"
+        ],
+        "shirt": [
+          "#484848",
+          "#784040"
+        ],
+        "pants": [
+          "#707070"
+        ],
+        "accessory": [
+          "#8860b0"
+        ]
+      },
+      "style": "balanced",
+      "archetype": "monk",
+      "portrait": "./sprites/hgss/portraits/janine.png"
+    },
+    {
+      "id": "professor",
+      "label": "Professor Tansy",
+      "role": "npc",
+      "gender": "girl",
+      "sheet": "./sprites/hgss/overworld/professor.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d8a078",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#303860",
+          "#385858",
+          "#486080",
+          "#6880a0"
+        ],
+        "shirt": [
+          "#808090",
+          "#9898a0",
+          "#b8b8d8"
+        ],
+        "pants": [
+          "#407880"
+        ],
+        "accessory": [
+          "#784040"
+        ]
+      }
+    },
+    {
+      "id": "master",
+      "label": "Dojo Master",
+      "role": "npc",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/master.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#c89070",
+          "#e8b898",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#484848",
+          "#707080",
+          "#a8a8a8",
+          "#d0d0d0"
+        ],
+        "shirt": [
+          "#784040",
+          "#e86048"
+        ],
+        "pants": [
+          "#484860"
+        ],
+        "accessory": [
+          "#d0c8b0"
+        ]
+      },
+      "portrait": "./sprites/hgss/portraits/bruno.png"
+    },
+    {
+      "id": "captain",
+      "label": "Captain Ilex",
+      "role": "npc",
+      "gender": "boy",
+      "sheet": "./sprites/hgss/overworld/captain.png",
+      "cell": 32,
+      "cols": 3,
+      "rows": 4,
+      "directions": [
+        "down",
+        "up",
+        "left",
+        "right"
+      ],
+      "frames": [
+        "idle",
+        "step1",
+        "step2"
+      ],
+      "ramps": {
+        "skin": [
+          "#d89870",
+          "#e8b898",
+          "#f8d0b8"
+        ],
+        "hair": [
+          "#888888",
+          "#c0c0c8",
+          "#d8d8d8"
+        ],
+        "shirt": [
+          "#484858",
+          "#606060"
+        ],
+        "pants": [
+          "#b89800",
+          "#f8f858"
+        ],
+        "accessory": [
+          "#784040"
+        ]
+      }
+    }
+  ]
+}

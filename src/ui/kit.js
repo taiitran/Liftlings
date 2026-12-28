@@ -1,15 +1,10 @@
 import { appearance, gearFor } from '../data/wardrobe.js';
-import { CHARACTERS, CHARACTER_ROWS, trainerSprite } from '../data/sprites.js';
+import { CHARACTERS, trainerSprite } from '../data/sprites.js';
 import { getSpeciesSpriteSrc, getStarterSpeciesId } from '../data/creatures.js';
-import { npcLook } from '../world/sprites.js';
-
-export function characterPortrait(sprite) {
-  return `<span aria-hidden="true" class="creator-avatar" data-sprite="${sprite.id}"
-    style="background-image:url('${sprite.portrait.src}');background-size:300% ${CHARACTER_ROWS * 100}%;background-position:0 ${100 * sprite.row / (CHARACTER_ROWS - 1)}%"></span>`;
-}
+import { CELL } from '../data/humanSprites.js';
 
 function doll(sprite, look) {
-  return '<canvas class="creator-avatar" width="64" height="64" aria-hidden="true" data-sprite="' + sprite.id
+  return '<canvas class="creator-avatar" width="' + CELL + '" height="' + CELL + '" aria-hidden="true" data-sprite="' + sprite.id
     + '" data-look="' + esc(JSON.stringify(look)) + '"></canvas>';
 }
 
@@ -21,7 +16,7 @@ export function renderTrainerAvatar(trainer) {
 export function npcAvatar(role, rival) {
   if (role !== 'rival') {
     const sprite = CHARACTERS[role] || CHARACTERS.master;
-    return doll(sprite, npcLook(sprite.id));
+    return doll(sprite, null);
   }
   const archetype = typeof rival === 'string' ? rival : rival?.archetype;
   return doll(CHARACTERS[archetype] || CHARACTERS.sprinter, appearance(rival?.appearance, { archetype: archetype || 'sprinter' }));

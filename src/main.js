@@ -1,3 +1,4 @@
+import { ARCHETYPE_BY_BUILD } from './data/wardrobe.js';
 import { startPortraits, readLook, updatePreview, fittingClick, renderWardrobe } from './ui/wardrobe.js';
 import { createModalHistory } from './ui/modalHistory.js';
 import { renderModalHeader } from './ui/modalHeader.js';
@@ -264,12 +265,13 @@ function showIntro({ focusAdvance = false } = {}) {
 
 function readCreatorFields(form) {
   const fields = Object.fromEntries(new FormData(form));
-  const { trainerName, title, rivalName, archetype } = fields;
+  const { trainerName, title, rivalName } = fields;
   const look = readLook(fields, 'trainer');
+  const rivalLook = readLook(fields, 'rival');
   const accent = TRAINER_ACCENTS[look.accentColor] ? look.accentColor : db().trainer.accent;
   return {
     trainer: title === undefined ? intro?.trainer : { ...(trainerName === undefined ? {} : { name: trainerName }), accent, title, appearance: look },
-    rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype, appearance: readLook(fields, 'rival') },
+    rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype: ARCHETYPE_BY_BUILD[rivalLook.bodyType], appearance: rivalLook },
     pet: fields.pet == null ? intro?.pet : Number(fields.pet),
     nickname: fields.nickname ?? intro?.nickname
   };
