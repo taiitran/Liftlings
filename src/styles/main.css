@@ -548,3 +548,47 @@ dialog.exercise-sheet{height:calc(100dvh - env(safe-area-inset-top) - env(safe-a
 .split-label{display:block;color:#355d6e;font-weight:800;font-size:14px;margin-top:6px}.modal-navigation{display:flex;align-items:center;gap:6px}.modal-navigation h2{flex:1;min-width:0;font-size:clamp(1rem,4vw,1.45rem);overflow-wrap:normal}.modal-back{min-width:64px;min-height:44px;border:0;background:transparent;color:#355d6e;font-weight:bold;cursor:pointer;white-space:nowrap}.modal-navigation [data-act=close]{min-width:44px;min-height:44px}
 /* Modal navigation shares the close button's pixel-box treatment. */
 .modal-navigation{gap:12px;justify-content:initial}.modal-navigation h2{text-align:left;margin:0}.modal-navigation .square{width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px}.modal-navigation .btn{margin:0;flex-shrink:0}.region-grid{align-items:start}.region-tile{cursor:pointer;transition:background-color .15s,border-color .15s}.region-tile:hover{background:#fff5d9}.region-tile>details:first-child>summary{padding-right:42px}.region-tile>details:first-child>summary>strong{font-size:clamp(.92rem,3.5vw,1.05rem);line-height:1.25;min-width:0;overflow-wrap:break-word;word-break:normal}.region-menu>summary{min-width:36px;min-height:36px;display:flex;align-items:center;justify-content:center;padding:4px}.region-menu{right:8px;top:8px}
+
+/* Guild welcome and account forms */
+.guild-welcome {
+  display: grid;
+  place-items: center;
+  min-height: var(--guild-vv-height, 100dvh);
+  padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.guild-welcome-panel { position: relative; width: min(100%, 460px); padding: clamp(14px, 5vw, 30px); }
+.guild-welcome-back { position: absolute; inset: 12px auto auto 12px; }
+.guild-welcome-intro { text-align: center; margin-bottom: 17px; }
+.guild-welcome-intro h1 { font-size: clamp(27px, 7.6vw, 45px); -webkit-text-stroke-width: .115em; }
+.guild-welcome-intro p { margin: 12px auto 0; max-width: 32ch; color: var(--dim); }
+.guild-starters { display: flex; justify-content: center; align-items: flex-end; gap: 7px; margin: 0 0 9px; }
+.guild-starters img { width: 55px; height: 59px; image-rendering: pixelated; }
+.guild-starters img:nth-child(2) { width: 68px; height: 72px; }
+.guild-choices { display: grid; gap: 11px; margin-top: 12px; }
+.guild-choices .btn, dialog .guild-choices .btn { margin: 0; }
+.guild-card { margin-top: 0; overflow-wrap: anywhere; }
+.guild-card form { display: grid; gap: 9px; }
+.guild-card label { margin: 0; font-weight: bold; }
+.guild-card input { font-size: 16px; min-height: 46px; margin: 4px 0 0; scroll-margin-block: 70px 22px; }
+.guild-card .btn[type=submit] { margin: 5px 0 3px; }
+.guild-card .guild-password { display: flex; align-items: center; gap: 10px; }
+.guild-password input { flex: 1; min-width: 0; }
+.guild-password .guild-visibility { flex: 0 0 52px; min-width: 52px; justify-content: center; }
+.guild-card .guild-code { font: 21px bit, monospace; letter-spacing: .25em; text-align: center; }
+.guild-address { overflow-wrap: anywhere; }
+.guild-error, dialog .guild-error { background: #fff0ee; color: #7c2420; border: 1px solid #b5322a; border-radius: 6px; padding: 8px 10px; }
+.guild-message, dialog .guild-message { color: #21553d; }
+.guild-sync { padding: 10px 0; margin: 9px 0; border-block: 2px dashed #c9b894; }
+.guild-sync .btn { margin-top: 4px; }
+dialog.guild-sheet {
+  inset-block: calc(var(--guild-vv-top, 0px) + var(--guild-vv-height, 100dvh) / 2 +
+    (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2) auto;
+  translate: 0 -50%;
+  margin-block: 0;
+  max-height: calc(var(--guild-vv-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  width: min(540px, calc(100vw - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right))));
+}
+@media (max-width: 420px) {
+  dialog.guild-sheet { padding-inline: 13px; }
+}

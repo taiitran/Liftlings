@@ -1,5 +1,5 @@
 import { getPlazaTitleMeta, getWeeklyTitan, RAID_BOSS_MAX_HP, RAID_STRIKE_DAMAGE } from '../data/raids.js';
-import { SAVE_SCHEMA_VERSION, isDuplicateSave, summarizeSave, validateSaveBackup } from '../state/schema.js';
+import { SAVE_SCHEMA_VERSION } from '../state/schema.js';
 import { getCount, getLeadLiftling, getStage, getTotalBadges, getTrainerRank } from '../state/selectors.js';
 import { getSupabaseClient, isOnlineNow } from './supabase.js';
 
@@ -24,136 +24,41 @@ export function buildProfilePayload(db, userId) {
   };
 }
 
-/**
- * Pure conflict-safe comparison between local liftlings.v1 save and a cloud_saves row.
- * Returns status: 'in-sync' | 'upload-local' | 'download-cloud' | 'conflict' | 'invalid-cloud'.
- */
-export function compareSaves(localSave, cloudRow) {
-  const localSummary = summarizeSave(localSave);
-  if (!cloudRow || !cloudRow.save_json) {
-    return {
-      status: 'upload-local',
-      localSummary,
-      cloudSummary: null,
-      cloudSave: null,
-      cloudUpdatedAt: null,
-      errors: []
-    };
-  }
-
-  const check = validateSaveBackup(cloudRow.save_json, localSave);
-  if (check.duplicate || isDuplicateSave(cloudRow.save_json, localSave)) {
-    return {
-      status: 'in-sync',
-      localSummary,
-      cloudSummary: check.summary || summarizeSave(cloudRow.save_json),
-      cloudSave: null,
-      cloudUpdatedAt: cloudRow.updated_at || null,
-      errors: []
-    };
-  }
-  if (!check.ok) {
-    return {
-      status: 'invalid-cloud',
-      localSummary,
-      cloudSummary: null,
-      cloudSave: null,
-      cloudUpdatedAt: cloudRow.updated_at || null,
-      errors: check.errors
-    };
-  }
-
-  const cloudSummary = check.summary;
-  const localVisits = localSummary?.visits || 0;
-  const cloudVisits = cloudSummary?.visits || 0;
-  const localTs = Number(localSummary?.latestVisit) || 0;
-  const cloudTs = Number(cloudSummary?.latestVisit) || 0;
-
-  // Empty local save with existing cloud progress -> safe fast-path prompt to download cloud
-  if (localVisits === 0 && cloudVisits > 0 && localSummary?.pet == null) {
-    return {
-      status: 'download-cloud',
-      localSummary,
-      cloudSummary,
-      cloudSave: check.save,
-      cloudUpdatedAt: cloudRow.updated_at || null,
-      errors: []
-    };
-  }
-
-  // Strictly newer / more visits on one side with clear dominance vs divergent progress
-  if (localVisits > cloudVisits && localTs >= cloudTs) {
-    return {
-      status: 'upload-local',
-      localSummary,
-      cloudSummary,
-      cloudSave: check.save,
-      cloudUpdatedAt: cloudRow.updated_at || null,
-      errors: []
-    };
-  }
-  if (cloudVisits > localVisits && cloudTs >= localTs) {
-    return {
-      status: 'download-cloud',
-      localSummary,
-      cloudSummary,
-      cloudSave: check.save,
-      cloudUpdatedAt: cloudRow.updated_at || null,
-      errors: []
-    };
-  }
-
-  // Both sides have divergent edits or differing metadata/timestamps -> ask user cleanly!
-  return {
-    status: 'conflict',
-    localSummary,
-    cloudSummary,
-    cloudSave: check.save,
-    cloudUpdatedAt: cloudRow.updated_at || null,
-    errors: []
-  };
-}
-
 export async function fetchCloudSave(userId, client = getSupabaseClient()) {
   if (!client || !userId || !isOnlineNow()) return { ok: false, offline: !isOnlineNow(), row: null };
   try {
-    const { data, error } = await client
+    const { data, error, status } = await client
       .from('cloud_saves')
       .select('user_id, schema_version, save_json, updated_at')
       .eq('user_id', userId)
       .maybeSingle();
-    if (error) return { ok: false, error: error.message, row: null };
+    if (error) return syncFailure(error, status);
     return { ok: true, row: data || null };
   } catch (err) {
-    return { ok: false, error: err?.message || 'Network error fetching cloud save.', row: null };
+    return syncFailure(err, 0);
   }
 }
 
-export async function uploadCloudSave(userId, db, client = getSupabaseClient()) {
+function syncFailure(error, status) {
+  return { ok: false, offline: status === 0 || [502, 503, 504].includes(status), error: error?.message };
+}
+
+/** Guard against concurrent writers using the current row revision, or a unique insert. */
+export async function uploadCloudSave(userId, db, expectedRevision, client = getSupabaseClient()) {
   if (!client || !userId) return { ok: false, error: 'Not signed in.' };
   if (!isOnlineNow()) return { ok: false, offline: true, error: 'Offline — saved locally.' };
   try {
-    const saveRes = await client
-      .from('cloud_saves')
-      .upsert({
-        user_id: userId,
-        schema_version: db?.schemaVersion || SAVE_SCHEMA_VERSION,
-        save_json: db
-      }, { onConflict: 'user_id' })
-      .select('updated_at')
-      .single();
-    if (saveRes.error) return { ok: false, error: saveRes.error.message };
-
-    const profilePayload = buildProfilePayload(db, userId);
-    const profRes = await client
-      .from('profiles')
-      .upsert(profilePayload, { onConflict: 'user_id' });
-    if (profRes.error) {
-      return { ok: true, updatedAt: saveRes.data?.updated_at || null, profileWarning: profRes.error.message };
-    }
-    return { ok: true, updatedAt: saveRes.data?.updated_at || null };
+    const table = client.from('cloud_saves');
+    const payload = { schema_version: db.schemaVersion || SAVE_SCHEMA_VERSION, save_json: db };
+    const query = expectedRevision === null
+      ? table.insert({ ...payload, user_id: userId })
+      : table.update(payload).eq('user_id', userId).eq('updated_at', expectedRevision);
+    const { data, error, status } = await query.select('updated_at').maybeSingle();
+    if (error?.code === '23505' || (!error && !data)) return { ok: false, stale: true };
+    if (error) return syncFailure(error, status);
+    return { ok: true, updatedAt: data.updated_at };
   } catch (err) {
-    return { ok: false, error: err?.message || 'Upload failed.' };
+    return syncFailure(err, 0);
   }
 }
 

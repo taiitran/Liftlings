@@ -10,6 +10,7 @@ const CACHE_VERSION = '__LIFTLINGS_CACHE_VERSION__';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const PRECACHE_URLS = __LIFTLINGS_PRECACHE_URLS__;
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
+const PRECACHED_ASSETS = new Set(PRECACHE_URLS.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -86,7 +87,9 @@ self.addEventListener('fetch', event => {
   // Same-origin static assets: cache-first from active version cache
   event.respondWith(
     caches.open(CACHE_NAME).then(async cache => {
-      const hit = await cache.match(req, { ignoreSearch: false }) || await caches.match(req, { ignoreSearch: false });
+      // Precached build files are the same for every request. A module or font request
+      // can send different Origin headers from the request used to precache the file.
+      const hit = await cache.match(req, { ignoreVary: PRECACHED_ASSETS.has(url.href) }) || await caches.match(req);
       if (hit) return hit;
       try {
         const net = await fetch(req);

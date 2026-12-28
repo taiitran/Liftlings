@@ -59,7 +59,9 @@ import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { renderBattleModal } from './ui/battle.js';
 import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
 import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
-import { renderAccountModal } from './ui/account.js';
+import { renderAccountModal, renderSyncStatus, renderWelcome, togglePasswordVisibility } from './ui/account.js';
+import { createAuthFlow, normalizeCode } from './ui/authFlow.js';
+import { GUEST_MODE_KEY, shouldShowWelcome } from './state/guild.js';
 import { renderRaidModal } from './ui/raid.js';
 import { renderEmotePickerModal, renderInspectTrainerModal } from './ui/plaza.js';
 import {
@@ -71,13 +73,8 @@ import {
 } from './data/raids.js';
 import { getSupabaseClient, isOnlineNow } from './net/supabase.js';
 import { createAuthService } from './net/auth.js';
-import {
-  compareSaves,
-  fetchCloudSave,
-  fetchWeeklyBoss,
-  submitPendingRaidStrikes,
-  uploadCloudSave
-} from './net/sync.js';
+import { createCloudSync } from './net/cloudSync.js';
+import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
 import { esc, button, svg, icon, tool, kin, elem, beast, marker, nameAt, playChime } from './ui/kit.js';
 import {
@@ -133,9 +130,13 @@ let shopTab = 'decor';
 let levelUpPrompts = [];
 const auth = createAuthService();
 let currentUser = null;
-let authError = '';
-let authBusy = false;
-let cloudSyncState = null;
+const guild = createAuthFlow(auth);
+const recoveryKey = 'liftlings.recoveryUser';
+let recoveryUser = null;
+let guestMode = false;
+try { guestMode = localStorage.getItem(GUEST_MODE_KEY) === 'true'; } catch {}
+let started = false;
+let welcomeActive = false;
 let plazaSession = null;
 let plazaMode = 'preview';
 let plazaOnlineCount = 1;
@@ -173,7 +174,7 @@ function header() {
   return '<header><div class="logo outline">'
     + svg('<path stroke="#152433" stroke-width="3" paint-order="stroke" fill="#ffd244" d="M1 10h2V6h2V4h4v6h6V4h4v2h2v4h2v4h-2v4h-2v2h-4v-6H9v6H5v-2H3v-4H1Z"/><path fill="#fff3a7" d="M5 5h2v11H5zm11 0h2v11h-2zM9 10h6v1H9z"/>', 49)
     + 'Liftlings</div><div class="tools">'
-    + (s.pet !== null ? tool('journal', 'Training journal', 'book') : '')
+    + (s.pet !== null ? tool('journal', 'Training journal', 'book') : tool('account', 'Guild Account', 'book'))
     + tool('sound', s.sound ? 'Mute sounds' : 'Turn on sounds', s.sound ? 'sound' : 'mute')
     + tool('help', 'How to play', 'help')
     + '</div></header>';
@@ -207,16 +208,23 @@ function show(html) {
 }
 
 const modalStack = createModalHistory();
-pop.addEventListener('close', () => { if (!pop.open) modalStack.reset(); });
-function dialog(title, content) {
+pop.addEventListener('close', () => {
+  if (pop.open) return;
+  modalStack.reset();
+  cloudSync.resumeDeferred();
+});
+pop.addEventListener('cancel', event => {
+  if (modalStack.current === 'Guild Account' && guild.getState().busy) event.preventDefault();
+});
+function dialog(title, content, { backAction } = {}) {
   const normalizedTitle = title === 'Build Region' ? 'New Region' : title;
   if (!pop.open) modalStack.reset();
   const snapshot = { nodes: [...pop.childNodes], scroll: pop.scrollTop, className: pop.className };
   modalStack.navigate(normalizedTitle, snapshot);
-  pop.classList.remove('exercise-sheet');
+  pop.classList.remove('exercise-sheet', 'guild-sheet');
   const isBuilder = builderDraft && (normalizedTitle === 'New Region' || normalizedTitle === 'Edit Region');
   const saveAction = isBuilder ? 'bsave' : title === 'Create New Exercise' ? 'bpsavenew' : '';
-  pop.innerHTML = renderModalHeader(normalizedTitle, { canGoBack: modalStack.depth > 1, saveAction })
+  pop.innerHTML = renderModalHeader(normalizedTitle, { canGoBack: Boolean(backAction) || modalStack.depth > 1, backAction, saveAction })
     + '<div id="dlg-pwa" class="dlg-pwa" aria-live="polite">' + renderPwaBadgesHtml() + '</div>'
     + content + '<div id="status" role="status"></div>';
   pop.setAttribute('aria-labelledby', 'dt');
@@ -345,16 +353,144 @@ function showPlayHub() {
   dialog('Rest-Day Play', renderPlayHubModal(db()));
 }
 
-function showAccount() {
-  dialog('Guild Account', renderAccountModal({
+function guildOptions() {
+  return {
     db: db(),
     configured: auth.configured(),
     online: isOnlineNow(),
     user: currentUser,
-    syncState: cloudSyncState,
-    authError,
-    busy: authBusy
-  }));
+    sync: cloudSync.getState(),
+    resendSeconds: guild.resendSeconds()
+  };
+}
+
+function accountIsOpen() {
+  return pop.open && modalStack.current === 'Guild Account';
+}
+
+function showAccount({ reset = false } = {}) {
+  if (reset && guild.getState().view !== 'reset-password') guild.open('account', { email: '' });
+  const view = guild.getState().view;
+  dialog('Guild Account', renderAccountModal(guild.getState(), guildOptions()), {
+    backAction: view !== 'account' && view !== 'reset-password' ? 'guildback' : undefined
+  });
+  $('#dt').tabIndex = -1;
+  pop.classList.add('guild-sheet');
+}
+
+function renderGuildView({ focus = true } = {}) {
+  if (welcomeActive) app.innerHTML = renderWelcome(guild.getState(), guildOptions());
+  else showAccount();
+  if (focus) ($('#guild-form-title') || $('#guild-welcome-title') || $('#dt'))?.focus?.({ preventScroll: true });
+}
+
+function updateGuildForm() {
+  const root = welcomeActive ? app : accountIsOpen() ? pop : null;
+  if (!root) return;
+  const state = guild.getState();
+  for (const kind of ['error', 'message']) {
+    const feedback = root.querySelector('[data-guild-' + kind + ']');
+    if (feedback && feedback.textContent !== state[kind]) {
+      feedback.textContent = state[kind];
+      feedback.hidden = !state[kind];
+    }
+  }
+  const availability = root.querySelector('[data-guild-unavailable]');
+  const offline = !isOnlineNow() && !['signout', 'link'].includes(state.view);
+  const unavailable = !auth.configured() ? 'Guild accounts are unavailable in this build.'
+    : offline ? 'You’re offline. You can continue when you’re back online.' : '';
+  if (availability) {
+    if (availability.textContent !== unavailable) availability.textContent = unavailable;
+    availability.hidden = !unavailable;
+  }
+  const submit = root.querySelector('[data-guild-submit]');
+  if (submit) submit.disabled = state.busy || Boolean(unavailable);
+  const resend = root.querySelector('[data-act="guildresend"]');
+  if (resend) {
+    const seconds = guild.resendSeconds();
+    const label = seconds ? 'Resend Code (' + seconds + 's)' : 'Resend Code';
+    if (resend.textContent !== label) resend.textContent = label;
+    resend.disabled = Boolean(seconds || state.busy || unavailable);
+  }
+}
+
+const cloudSync = createCloudSync({
+  store,
+  canApply: () => !battleState && (!pop.open || (accountIsOpen() && !cur)),
+  onApply: () => {
+    if (!welcomeActive) render();
+    if (accountIsOpen() && guild.getState().view === 'account') showAccount();
+  },
+  onStatus: sync => {
+    const node = accountIsOpen() && $('#guild-sync-status');
+    if (!node) return;
+    const focusedAction = document.activeElement?.dataset.act;
+    node.innerHTML = renderSyncStatus(sync);
+    if (focusedAction === 'syncnow') node.querySelector('[data-act="syncnow"]')?.focus({ preventScroll: true });
+  }
+});
+
+function rememberGuest() {
+  guestMode = true;
+  try { localStorage.setItem(GUEST_MODE_KEY, 'true'); } catch {}
+}
+
+function rememberRecovery(user) {
+  recoveryUser = user;
+  try {
+    if (user) sessionStorage.setItem(recoveryKey, user.id);
+    else sessionStorage.removeItem(recoveryKey);
+  } catch {}
+}
+
+function activateGuildUser(user) {
+  const changed = currentUser?.id !== user?.id;
+  currentUser = user || null;
+  if (changed && user && welcomeActive) {
+    welcomeActive = false;
+    render();
+  }
+  if (changed && !welcomeActive && db().pet != null && db().activeMap === 'grove-plaza' && !cur && !battleState) {
+    // Connect before creating presence so the local save's ownership check already applies.
+    cloudSync.connect(user?.id || null);
+    camp();
+  } else if (changed) {
+    cloudSync.connect(user?.id || null);
+  }
+  if (changed && user) flushOfflineRaidStrikes({ quiet: true });
+}
+
+async function submitGuildForm(fields, { resend = false } = {}) {
+  const previous = guild.getState();
+  const wasVerified = previous.verified;
+  if (previous.busy) return;
+  if (previous.view === 'link') {
+    guild.open('account', { message: 'This device is linked to your Guild Account.' });
+    renderGuildView();
+    await cloudSync.authorizeLink();
+    if (db().activeMap === 'grove-plaza' && db().pet != null) camp();
+    flushOfflineRaidStrikes({ quiet: true });
+    return;
+  }
+  const request = resend ? guild.resend() : guild.submit(fields, currentUser);
+  updateGuildForm();
+  const result = await request;
+  if (result.recoveryUser) rememberRecovery(result.recoveryUser);
+  if (result.signedOut) {
+    rememberGuest();
+    activateGuildUser(null);
+  } else if (result.user || (result.completed && recoveryUser)) {
+    const user = result.user || recoveryUser;
+    rememberRecovery(null);
+    const wasWelcome = welcomeActive;
+    activateGuildUser(user);
+    if (wasWelcome) {
+      notice(guild.getState().message);
+      return;
+    }
+  }
+  if (previous.view !== guild.getState().view || wasVerified !== guild.getState().verified) renderGuildView();
+  else updateGuildForm();
 }
 
 function showRaidShrine() {
@@ -390,11 +526,12 @@ function syncPlazaHudOnly() {
 
 async function flushOfflineRaidStrikes({ quiet = false } = {}) {
   const pending = store.getPendingRaidStrikes();
-  if (!pending.length || !currentUser || !isOnlineNow()) return;
+  if (!pending.length || !currentUser || cloudSync.getState().needsLink || !isOnlineNow()) return;
+  const id = currentUser.id;
   const sb = getSupabaseClient();
   if (!sb) return;
   const res = await submitPendingRaidStrikes(pending, db().trainerName, sb);
-  if (res.confirmed.length) {
+  if (res.confirmed.length && currentUser?.id === id) {
     store.markRaidStrikesSubmitted(res.confirmed);
     if (res.latestBoss) {
       store.syncLocalBossState(res.latestBoss);
@@ -406,58 +543,16 @@ async function flushOfflineRaidStrikes({ quiet = false } = {}) {
 
 async function refreshCloudWorldBoss() {
   const sb = getSupabaseClient();
-  if (!sb || !currentUser || !isOnlineNow()) return;
+  if (!sb || !currentUser || cloudSync.getState().needsLink || !isOnlineNow()) return;
+  const id = currentUser.id;
   const res = await fetchWeeklyBoss(new Date(), sb);
-  if (res.ok && res.boss) {
+  if (res.ok && res.boss && currentUser?.id === id) {
     store.syncLocalBossState(res.boss);
     syncPlazaHudOnly();
     if (pop.open && $('#dt')?.textContent === getWeeklyTitan().name) {
       showRaidShrine();
     }
   }
-}
-
-async function runCloudSync() {
-  const sb = getSupabaseClient();
-  if (!sb || !currentUser) return showAccount();
-  if (!isOnlineNow()) {
-    notice('Offline — progress stays safely saved on this device.');
-    return showAccount();
-  }
-  authBusy = true;
-  showAccount();
-  await flushOfflineRaidStrikes({ quiet: true });
-  const fetched = await fetchCloudSave(currentUser.id, sb);
-  authBusy = false;
-  if (!fetched.ok) {
-    authError = fetched.error || 'Unable to reach cloud save.';
-    return showAccount();
-  }
-  const cmp = compareSaves(db(), fetched.row);
-  if (cmp.status === 'in-sync') {
-    cloudSyncState = null;
-    notice('Already in sync with Guild Cloud!');
-    await refreshCloudWorldBoss();
-    return showAccount();
-  }
-  if (cmp.status === 'upload-local') {
-    const up = await uploadCloudSave(currentUser.id, db(), sb);
-    cloudSyncState = null;
-    if (up.ok) {
-      notice('Cloud save & Trainer Card synced!');
-      await refreshCloudWorldBoss();
-    } else {
-      authError = up.error || 'Upload failed.';
-    }
-    return showAccount();
-  }
-  if (cmp.status === 'invalid-cloud') {
-    cloudSyncState = null;
-    authError = 'Cloud save failed validation. Local save was kept safe.';
-    return showAccount();
-  }
-  cloudSyncState = cmp;
-  showAccount();
 }
 
 function buildSelfPlazaProfile() {
@@ -544,8 +639,7 @@ function handleWorldInteract(interactable) {
       showRaidShrine();
       break;
     case 'account':
-      authError = '';
-      showAccount();
+      showAccount({ reset: true });
       break;
     case 'emotes':
       dialog('Plaza Emotes', renderEmotePickerModal());
@@ -711,7 +805,7 @@ function camp() {
     if (isPlaza) {
       const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
       plazaSession = createPlazaSession({
-        client: currentUser ? getSupabaseClient() : null,
+        client: currentUser && !cloudSync.getState().needsLink ? getSupabaseClient() : null,
         map: mapObj,
         selfProfile: buildSelfPlazaProfile(),
         initialPos: startPos,
@@ -767,7 +861,9 @@ function camp() {
 }
 
 function render() {
-  db().pet === null ? choose() : camp();
+  if (welcomeActive) app.innerHTML = renderWelcome(guild.getState(), guildOptions());
+  else if (db().pet === null) choose();
+  else camp();
 }
 
 function guide() {
@@ -1272,7 +1368,7 @@ function perform(a) {
     case 'help': explain(); break;
     case 'adopt': if (s.pet !== null) break; store.adoptStarter(pick); chime([392, 494, 587, 784]); camp(); break;
     case 'modalback': { const previous = modalStack.back(); if (previous) { pop.replaceChildren(...previous.nodes); pop.className = previous.className; pop.scrollTop = previous.scroll; } break; }
-    case 'close': modalStack.reset(); pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
+    case 'close': if (accountIsOpen() && guild.getState().busy) break; modalStack.reset(); pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
     case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); syncPwaUi(); flushPendingBeat(); break;
     case 'pwaupdate': {
       const res = pwa.applyUpdate();
@@ -1518,77 +1614,32 @@ function perform(a) {
       showInspectPeer(plazaSession?.getPeer(id) || peer);
       break;
     }
-    case 'account': authError = ''; showAccount(); break;
-    case 'authsignin': {
-      const email = $('#guild-email')?.value || '';
-      const password = $('#guild-password')?.value || '';
-      authBusy = true;
-      authError = '';
-      showAccount();
-      auth.signIn(email, password).then(res => {
-        authBusy = false;
-        if (!res.ok) { authError = res.error; return showAccount(); }
-        currentUser = res.user;
-        notice(`Welcome back, ${currentUser.email}!`);
-        runCloudSync();
-      });
+    case 'account': showAccount({ reset: true }); break;
+    case 'guildopen': {
+      if (guild.getState().busy) break;
+      const email = app.querySelector('[data-guild-form] [name=email]') || pop.querySelector('[data-guild-form] [name=email]');
+      guild.open(id, { email: email?.value.trim() || guild.getState().email });
+      renderGuildView();
       break;
     }
-    case 'authsignup': {
-      const email = $('#guild-email')?.value || '';
-      const password = $('#guild-password')?.value || '';
-      authBusy = true;
-      authError = '';
-      showAccount();
-      auth.signUp(email, password).then(res => {
-        authBusy = false;
-        if (!res.ok) { authError = res.error; return showAccount(); }
-        if (res.needsEmailConfirm) {
-          notice('Check your email to confirm your Guild Account!');
-          return showAccount();
-        }
-        currentUser = res.user;
-        notice('Guild Account created!');
-        runCloudSync();
-      });
+    case 'guildback':
+      guild.back();
+      if (!guild.getState().busy) renderGuildView();
       break;
-    }
-    case 'authsignout': {
-      auth.signOut().then(() => {
-        currentUser = null;
-        cloudSyncState = null;
-        authError = '';
-        notice('Signed out — local save kept safely.');
-        showAccount();
-        camp();
-      });
-      break;
-    }
-    case 'syncnow': runCloudSync(); break;
-    case 'synccancel': cloudSyncState = null; showAccount(); break;
-    case 'syncpush': {
-      if (!currentUser) break;
-      authBusy = true;
-      showAccount();
-      uploadCloudSave(currentUser.id, db(), getSupabaseClient()).then(res => {
-        authBusy = false;
-        cloudSyncState = null;
-        if (res.ok) notice('Uploaded local save to Guild Cloud!');
-        else authError = res.error || 'Upload failed.';
-        showAccount();
-      });
-      break;
-    }
-    case 'syncpull': {
-      if (!cloudSyncState?.cloudSave) break;
-      store.replaceDb(cloudSyncState.cloudSave);
-      cloudSyncState = null;
-      cur = null;
-      notice('Downloaded Guild Cloud save!');
+    case 'guildguest':
+      rememberGuest();
+      welcomeActive = false;
+      guild.open('account', { email: '' });
       render();
-      showAccount();
+      break;
+    case 'guildvisibility': {
+      const toggle = document.querySelector('[data-act="guildvisibility:' + id + '"]');
+      const input = toggle?.parentElement?.querySelector('input');
+      togglePasswordVisibility(input, toggle);
       break;
     }
+    case 'guildresend': submitGuildForm({}, { resend: true }); break;
+    case 'syncnow': cloudSync.run(); break;
     case 'card': tcPolishKey = null; showTrainerCard({ preserveTab: false }); break;
     case 'tctab': tcTab = id; tcBadgeId = null; tcPolishKey = null; showTrainerCard(); break;
     case 'tcsave': {
@@ -2026,7 +2077,7 @@ window.addEventListener('storage', e => {
   const res = store.applyExternalStorage(e.newValue, cur);
   if (!res.ok) return notice('Ignored unreadable update from another tab.');
   if (res.preservedDraft) return notice('Updated from another tab. Active draft kept.');
-  pop.close();
+  if (!accountIsOpen()) pop.close();
   cur = null;
   render();
   notice('Updated from another tab.');
@@ -2040,6 +2091,7 @@ document.addEventListener('visibilitychange', () => {
     clock();
     overworld?.resume?.();
     syncPwaUi();
+    resumeGuildSync();
   }
 });
 
@@ -2047,25 +2099,88 @@ window.addEventListener('pageshow', () => {
   clock();
   overworld?.resume?.();
   syncPwaUi();
+  resumeGuildSync();
 });
 
-window.addEventListener('online', () => {
-  flushOfflineRaidStrikes({ quiet: false });
-  if (db().activeMap === 'grove-plaza') refreshCloudWorldBoss();
-});
-
-if (auth.configured()) {
-  auth.getSession().then(res => {
-    if (res.user) {
-      currentUser = res.user;
-      flushOfflineRaidStrikes({ quiet: true });
-      if (db().activeMap === 'grove-plaza') camp();
-    }
-  });
-  auth.onAuthChange((_evt, _sess, user) => {
-    currentUser = user || null;
-  });
+function resumeGuildSync() {
+  cloudSync.run();
+  flushOfflineRaidStrikes({ quiet: true });
+  updateGuildForm();
 }
 
-render();
+window.addEventListener('focus', resumeGuildSync);
+window.addEventListener('online', () => {
+  resumeGuildSync();
+  if (db().activeMap === 'grove-plaza') refreshCloudWorldBoss();
+});
+window.addEventListener('offline', () => {
+  cloudSync.offline();
+  updateGuildForm();
+});
+
+document.addEventListener('submit', event => {
+  if (!event.target.matches('[data-guild-form]')) return;
+  event.preventDefault();
+  submitGuildForm(Object.fromEntries(new FormData(event.target)));
+});
+
+document.addEventListener('input', event => {
+  if (!event.target.matches('[data-guild-form] [name=code]')) return;
+  const code = normalizeCode(event.target.value);
+  if (event.target.value !== code) event.target.value = code;
+});
+
+const viewport = window.visualViewport;
+function syncGuildViewport() {
+  if (!viewport || viewport.scale !== 1) return;
+  document.documentElement.style.setProperty('--guild-vv-height', viewport.height + 'px');
+  document.documentElement.style.setProperty('--guild-vv-top', viewport.offsetTop + 'px');
+}
+viewport?.addEventListener('resize', syncGuildViewport);
+viewport?.addEventListener('scroll', syncGuildViewport);
+syncGuildViewport();
+setInterval(updateGuildForm, 500);
+
+function startLiftlings(user = null) {
+  if (started) return;
+  started = true;
+  welcomeActive = shouldShowWelcome({ user: recoveryUser ? null : user, guestMode, save: db() });
+  if (!recoveryUser) activateGuildUser(user);
+  render();
+  if (recoveryUser && !welcomeActive) showAccount();
+}
+
+function restoreRecovery(user) {
+  let pending;
+  try { pending = sessionStorage.getItem(recoveryKey); } catch {}
+  if (!user || pending !== user.id) return false;
+  recoveryUser = user;
+  guild.open('reset-password');
+  return true;
+}
+
+if (auth.configured()) {
+  auth.onAuthChange((event, user) => {
+    if (guild.getState().busy) return;
+    // Supabase auth callbacks run under its session lock. Defer downstream network work.
+    setTimeout(() => {
+      if (guild.getState().busy) return;
+      if (event === 'INITIAL_SESSION' && restoreRecovery(user)) {
+        if (!started) startLiftlings(user);
+        else renderGuildView();
+        return;
+      }
+      if (!started) startLiftlings(user);
+      else if (!recoveryUser || event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_OUT') rememberRecovery(null);
+        activateGuildUser(user);
+        if (accountIsOpen() && guild.getState().view === 'account') showAccount();
+      }
+    }, 0);
+  });
+  if (!shouldShowWelcome({ guestMode, save: db() })) startLiftlings();
+  else setTimeout(startLiftlings, 900);
+} else {
+  startLiftlings();
+}
 pwa.init();

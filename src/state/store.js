@@ -49,37 +49,50 @@ import {
 export function createStore(storage = globalThis.localStorage) {
   let db = createDefaultSave();
   let writeError = false;
+  let lastSaved = '';
+  const saveListeners = new Set();
 
   try {
     const raw = storage?.getItem?.(SAVE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       const migrated = migrateSave(parsed);
-      if (migrated) db = migrated;
+      if (migrated) {
+        db = migrated;
+        lastSaved = JSON.stringify(db);
+      }
     }
   } catch {
     writeError = true;
   }
 
-  function persist() {
+  function persist({ fromCloud = false } = {}) {
+    let serialized;
     try {
-      storage?.setItem?.(SAVE_KEY, JSON.stringify(db));
+      serialized = JSON.stringify(db);
+      storage?.setItem?.(SAVE_KEY, serialized);
       writeError = false;
-      return true;
     } catch {
       writeError = true;
       return false;
     }
+    const changed = serialized !== lastSaved;
+    lastSaved = serialized;
+    if (changed && !fromCloud) saveListeners.forEach(listener => listener());
+    return true;
   }
 
   function getDb() { return db; }
   function hasWriteError() { return writeError; }
 
-  function replaceDb(next, { persistNow = true } = {}) {
+  function replaceDb(next, { persistNow = true, fromCloud = false } = {}) {
     const migrated = migrateSave(next);
     if (!migrated) return false;
+    const previous = db;
     db = migrated;
-    return persistNow ? persist() : true;
+    if (!persistNow || persist({ fromCloud })) return true;
+    db = previous;
+    return false;
   }
 
   function applyExternalStorage(newValue, activeDraftKey = null) {
@@ -93,6 +106,7 @@ export function createStore(storage = globalThis.localStorage) {
     if (!migrated) return { ok: false, reason: 'invalid-shape' };
     const activeDraft = activeDraftKey && db.drafts[activeDraftKey] ? db.drafts[activeDraftKey] : null;
     db = migrated;
+    lastSaved = JSON.stringify(db);
     if (activeDraft) {
       db.drafts[activeDraftKey] = activeDraft;
       return { ok: true, preservedDraft: true };
@@ -819,6 +833,10 @@ export function createStore(storage = globalThis.localStorage) {
   return {
     getDb,
     hasWriteError,
+    subscribeToSaves(listener) {
+      saveListeners.add(listener);
+      return () => saveListeners.delete(listener);
+    },
     save: persist,
     replaceDb,
     applyExternalStorage,

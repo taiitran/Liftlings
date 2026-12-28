@@ -1,0 +1,164 @@
+import { getEvolvedSpeciesId, SPECIES } from '../data/creatures.js';
+import { DEFAULT_REGION_ID } from '../data/plans/index.js';
+import { BADGE_TIERS, migrateSave } from './schema.js';
+import { getLevel, isFrontierKey } from './selectors.js';
+
+export function sameSave(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object'
+    || Array.isArray(left) !== Array.isArray(right)) return false;
+  // JSON omits optional object fields whose value is undefined.
+  const keys = Object.keys(left).filter(key => left[key] !== undefined);
+  return keys.length === Object.keys(right).filter(key => right[key] !== undefined).length
+    && keys.every(key => Object.hasOwn(right, key) && sameSave(left[key], right[key]));
+}
+
+const union = (older = [], newer = []) => [...new Set([...older, ...newer])];
+
+function byId(older = [], newer = [], key = item => item.id, combine = (_, incoming) => incoming) {
+  const entries = new Map();
+  for (const entry of [...older, ...newer]) {
+    const id = key(entry);
+    entries.set(id, entries.has(id) ? combine(entries.get(id), entry) : entry);
+  }
+  return [...entries.values()];
+}
+
+function mergeLogs(older = {}, newer = {}) {
+  const entries = new Map(Object.entries(older));
+  for (const [key, entry] of Object.entries(newer)) {
+    if (Number(entries.get(key)?.time || 0) <= Number(entry.time || 0)) entries.set(key, entry);
+  }
+  return Object.fromEntries(entries);
+}
+
+function splitDrafts(drafts, frontier) {
+  return Object.fromEntries(Object.entries(drafts || {}).filter(([key]) => isFrontierKey(key) === frontier));
+}
+
+function regionProgress(save) {
+  return {
+    ...save.regionProgress,
+    [save.activeRegionId]: {
+      start: save.start, week: save.week, logs: save.logs, refs: save.refs, drafts: splitDrafts(save.drafts, false)
+    }
+  };
+}
+
+function mergeRegion(older, newer) {
+  const logs = mergeLogs(older.logs, newer.logs);
+  const drafts = { ...older.drafts, ...newer.drafts };
+  for (const key of Object.keys(logs)) delete drafts[key];
+  return {
+    ...older, ...newer,
+    week: Math.max(older.week || 0, newer.week || 0),
+    logs, drafts, refs: { ...older.refs, ...newer.refs }
+  };
+}
+
+function overlaps(left = {}, right = {}) {
+  return Object.entries(left).some(([key, log]) =>
+    right[key] && (log.time ? log.time === right[key].time : sameSave(log, right[key])));
+}
+
+function mergeCycles(older, newer) {
+  const cycles = older.past.slice();
+  for (const cycle of newer.past) {
+    const index = cycles.findIndex(existing => existing.regionId === cycle.regionId &&
+      ((cycle.completedAt && existing.completedAt === cycle.completedAt)
+        || overlaps(existing.logs, cycle.logs) || sameSave(existing, cycle)));
+    if (index === -1) cycles.push(cycle);
+    else cycles[index] = { ...cycle, logs: mergeLogs(cycles[index].logs, cycle.logs), refs: { ...cycles[index].refs, ...cycle.refs } };
+  }
+  return cycles;
+}
+
+function archiveMovedProgress(progress, cycles) {
+  for (const [regionId, entry] of Object.entries(progress)) {
+    const index = cycles.findLastIndex(cycle => cycle.regionId === regionId && overlaps(cycle.logs, entry.logs));
+    if (index === -1) continue;
+    const cycle = cycles[index];
+    const logs = { ...entry.logs };
+    const moved = {};
+    for (const [key, entryLog] of Object.entries(logs)) {
+      if (overlaps(cycle.logs, { [key]: entryLog })
+        || (entry.start === cycle.start && Number(entryLog.time) <= Number(cycle.completedAt))) {
+        moved[key] = entryLog;
+        delete logs[key];
+      }
+    }
+    cycles[index] = { ...cycle, logs: mergeLogs(cycle.logs, moved) };
+    progress[regionId] = { ...entry, logs };
+  }
+}
+
+function mergeBadges(older, newer) {
+  return Object.fromEntries(union(Object.keys(older), Object.keys(newer)).map(id => {
+    const badges = new Map(Object.entries(older[id] || {}));
+    for (const [key, badge] of Object.entries(newer[id] || {})) {
+      const previous = badges.get(key);
+      if (!previous || BADGE_TIERS.indexOf(badge.tier) > BADGE_TIERS.indexOf(previous.tier)
+        || (badge.tier === previous.tier && badge.cycles >= previous.cycles)) badges.set(key, badge);
+    }
+    return [id, Object.fromEntries(badges)];
+  }));
+}
+
+/** Merge independent histories. Each region/session slot earns at most one visit per cycle. */
+export function mergeSaveProgress(older, newer) {
+  const oldRegions = regionProgress(older);
+  const newRegions = regionProgress(newer);
+  const past = mergeCycles(older, newer);
+  archiveMovedProgress(oldRegions, past);
+  archiveMovedProgress(newRegions, past);
+  const regions = Object.fromEntries(union(Object.keys(oldRegions), Object.keys(newRegions))
+    .map(id => [id, mergeRegion(oldRegions[id] || {}, newRegions[id] || {})]));
+  const activeRegionId = newer.activeRegionId || DEFAULT_REGION_ID;
+  const active = regions[activeRegionId];
+  delete regions[activeRegionId];
+  const submitted = union(older.raidState.submittedFingerprints, newer.raidState.submittedFingerprints);
+  const strikesByWeek = { ...older.raidState.strikesByWeek };
+  for (const [key, count] of Object.entries(newer.raidState.strikesByWeek)) {
+    strikesByWeek[key] = Math.max(count, strikesByWeek[key] || 0);
+  }
+  const merged = {
+    ...older, ...newer,
+    ...active,
+    pet: newer.pet ?? older.pet,
+    regionProgress: regions,
+    past,
+    drafts: { ...active.drafts, ...splitDrafts(older.drafts, true), ...splitDrafts(newer.drafts, true) },
+    frontierLogs: byId(older.frontierLogs, newer.frontierLogs, entry => entry.id || `${entry.frontierId}:${entry.time}`,
+      (a, b) => Number(a.time) > Number(b.time) ? a : b),
+    frontierStamps: byId(older.frontierStamps, newer.frontierStamps),
+    customRegions: byId(older.customRegions, newer.customRegions),
+    customExercises: byId(older.customExercises, newer.customExercises),
+    hearts: Math.max(older.hearts, newer.hearts),
+    arenaWins: Math.max(older.arenaWins, newer.arenaWins),
+    badges: mergeBadges(older.badges, newer.badges),
+    seenStoryBeats: { ...older.seenStoryBeats, ...newer.seenStoryBeats },
+    stickers: union(older.stickers, newer.stickers),
+    unlockedTitles: union(older.unlockedTitles, newer.unlockedTitles),
+    campDecor: { ...newer.campDecor, owned: union(older.campDecor.owned, newer.campDecor.owned) },
+    inventory: { ...newer.inventory, manuals: union(older.inventory.manuals, newer.inventory.manuals) },
+    raidState: {
+      ...newer.raidState,
+      submittedFingerprints: submitted,
+      strikesByWeek,
+      practiceWins: Math.max(older.raidState.practiceWins, newer.raidState.practiceWins),
+      pendingStrikes: byId(older.raidState.pendingStrikes, newer.raidState.pendingStrikes, strike => strike.visitFingerprint)
+        .filter(strike => !submitted.includes(strike.visitFingerprint))
+    }
+  };
+  const changedStarter = older.pet != null && newer.pet != null && older.pet !== newer.pet;
+  const olderRoster = older.roster.map(entry => changedStarter && entry.uid === 'starter-0'
+    ? { ...entry, uid: `starter-${older.pet}` } : entry);
+  const level = getLevel(merged);
+  merged.roster = byId(olderRoster, newer.roster, entry => entry.uid,
+    (a, b) => ({ ...b, unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
+    const speciesId = getEvolvedSpeciesId(entry.speciesId, level);
+    const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
+    return { ...entry, speciesId, nickname };
+  });
+  return migrateSave(merged);
+}

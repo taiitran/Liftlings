@@ -53,7 +53,7 @@ import {
   getIsoWeekKey,
   getWeeklyTitan
 } from '../src/data/raids.js';
-import { buildProfilePayload, compareSaves } from '../src/net/sync.js';
+import { buildProfilePayload } from '../src/net/sync.js';
 import { CHEER_COOLDOWN_MS, createPlazaSession, createPlazaStateReducer } from '../src/net/plaza.js';
 import { getStoryBeat, storyBeatKey } from '../src/data/story.js';
 import {
@@ -1136,7 +1136,7 @@ test('Phase 5: Flat equal Raid Strike power across Full, Short, Frontier & Custo
   assert.equal(getCount(store.getDb()) * 100, xpBefore);
 });
 
-test('Phase 5: Cloud sync conflict detection, validation guards & private-data profile projection', () => {
+test('Phase 5: Private-data profile projection', () => {
   const mkSave = (visits, tsBase, extra = {}) => {
     const logs = {};
     for (let i = 0; i < visits; i++) {
@@ -1151,13 +1151,6 @@ test('Phase 5: Cloud sync conflict detection, validation guards & private-data p
 
   const baseTs = 1700000000000;
   const local2 = mkSave(2, baseTs);
-  assert.equal(compareSaves(local2, null).status, 'upload-local');
-  assert.equal(compareSaves(local2, { save_json: JSON.parse(JSON.stringify(local2)) }).status, 'in-sync');
-  assert.equal(compareSaves(local2, { save_json: mkSave(1, baseTs) }).status, 'upload-local');
-  assert.equal(compareSaves(local2, { save_json: mkSave(4, baseTs + 50000) }).status, 'download-cloud');
-  assert.equal(compareSaves(local2, { save_json: mkSave(2, baseTs + 90000) }).status, 'conflict');
-  assert.equal(compareSaves(local2, { save_json: { broken: true } }).status, 'invalid-cloud');
-
   // Public Plaza profile never exposes workout logs, weights, or drafts
   const pub = buildProfilePayload(local2, 'user-123');
   assert.equal(pub.user_id, 'user-123');
