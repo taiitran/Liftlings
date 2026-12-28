@@ -47,7 +47,26 @@ export function characterFor(role, style, accent, archetype) {
   if (role === 'trainer') return trainerSprite(style, accent);
   if (role === 'rival') return CHARACTERS[archetype] || CHARACTERS.sprinter;
   if (role === 'professor') return CHARACTERS.professor;
+  if (role === 'captain') return CHARACTERS.captain;
   return CHARACTERS.master;
+}
+
+export function npcLook(role) {
+  if (role === 'professor') return {
+    gender: 'girl', bodyType: 'girl', skinTone: 'peach', eyeColor: 'hazel',
+    hairStyle: 'bun', hairColor: 'berry', accentColor: 'fern', pantsColor: 'dusk',
+    equipped: { hat: 'none', eyewear: 'round', outfit: 'profCoat', back: 'none' }
+  };
+  if (role === 'captain') return {
+    gender: 'boy', bodyType: 'broad', skinTone: 'peach', eyeColor: 'blue',
+    hairStyle: 'curls', hairColor: 'ash', accentColor: 'ember', pantsColor: 'denim',
+    equipped: { hat: 'capHat', eyewear: 'none', outfit: 'capCoat', back: 'none' }
+  };
+  return {
+    gender: 'boy', bodyType: 'boy', skinTone: 'peach', eyeColor: 'hazel',
+    hairStyle: 'spikes', hairColor: 'raven', accentColor: 'sun', pantsColor: 'coal',
+    equipped: { hat: 'band', eyewear: 'none', outfit: 'gi', back: 'none' }
+  };
 }
 
 export function dressed(actor, look) {

@@ -9,7 +9,7 @@ import {
   getInteractableAt,
   getNearbyInteractable
 } from './maps.js';
-import { dressed, idlePose, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
+import { dressed, idlePose, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, npcLook, spriteImage } from './sprites.js';
 import { createAmbience, terrainLayer } from './terrain.js';
 import { LIFTLINGS, SHEETS, plazaTrainer } from '../data/sprites.js';
 import { getStarterSpeciesId } from '../data/creatures.js';
@@ -432,10 +432,11 @@ export function createOverworldEngine({
 
     for (const prop of map.props) {
       const y = prop.y * TILE_SIZE;
-      if (['rival', 'master', 'professor'].includes(prop.type)) {
+      if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
         const close = Math.abs(prop.x - player.x) + Math.abs(prop.y - player.y) <= 1;
         const dir = close ? directionBetween(prop.x, prop.y, player.x, player.y) : 'down';
-        actor(prop.type === 'rival' ? rival : characterFor(prop.type, trainerStyle, trainerAccent, rivalArchetype), prop.x * TILE_SIZE, y, dir);
+        const npc = prop.type === 'rival' ? rival : dressed(characterFor(prop.type, trainerStyle, trainerAccent, rivalArchetype), npcLook(prop.type));
+        actor(npc, prop.x * TILE_SIZE, y, dir);
       } else {
         entities.push({
           y: y + ((prop.h || 1) - 1) * TILE_SIZE - 1,

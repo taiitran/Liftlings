@@ -1,6 +1,7 @@
 import { appearance, gearFor } from '../data/wardrobe.js';
 import { CHARACTERS, CHARACTER_ROWS, trainerSprite } from '../data/sprites.js';
 import { getSpeciesSpriteSrc, getStarterSpeciesId } from '../data/creatures.js';
+import { npcLook } from '../world/sprites.js';
 
 export function characterPortrait(sprite) {
   return `<span aria-hidden="true" class="creator-avatar" data-sprite="${sprite.id}"
@@ -18,7 +19,10 @@ export function renderTrainerAvatar(trainer) {
 }
 
 export function npcAvatar(role, rival) {
-  if (role !== 'rival') return characterPortrait(CHARACTERS[role] || CHARACTERS.sprinter);
+  if (role !== 'rival') {
+    const sprite = CHARACTERS[role] || CHARACTERS.master;
+    return doll(sprite, npcLook(sprite.id));
+  }
   const archetype = typeof rival === 'string' ? rival : rival?.archetype;
   return doll(CHARACTERS[archetype] || CHARACTERS.sprinter, appearance(rival?.appearance, { archetype: archetype || 'sprinter' }));
 }

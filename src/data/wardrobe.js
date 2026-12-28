@@ -9,13 +9,14 @@ export const PANTS = {
   dusk: '#493956', denim: '#365682', pine: '#336350', clay: '#92543f',
   sand: '#bc925b', violet: '#674891', wine: '#873654', coal: '#373747'
 };
-export const BUILDS = { lean: 'Lean Sprinter', broad: 'Broad Lifter', balanced: 'Balanced' };
+export const BUILDS = { lean: 'Sprinter', broad: 'Powerhouse', balanced: 'Dojo Monk' };
 export const SKIN = {
   porcelain: '#ffe1c8', peach: '#ffc292', honey: '#eaa067', bronze: '#c17a50',
   umber: '#99583c', mahogany: '#77412f', espresso: '#502e29'
 };
 export const HAIR = {
   spikes: 'Trail Spikes', pony: 'Ponytail', bob: 'Bob', braids: 'Braids',
+  waves: 'Long Waves', twintails: 'Twin Tails', halfup: 'Half-Up',
   tuft: 'Wind Tuft', fade: 'Buzz / Fade', bun: 'Topknot', curls: 'Wild Curls'
 };
 export const HAIR_COLORS = {

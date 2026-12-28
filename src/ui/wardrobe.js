@@ -113,7 +113,7 @@ export function editor(person, basics, locks) {
       <div class="look-identity">${basics}</div>
     </div>
     <div class="look-steps">
-      ${rival ? stepper('bodyType', 'Build', BUILDS) : ''}
+      ${rival ? stepper('bodyType', 'Style', BUILDS) : ''}
       ${stepper('skinTone', 'Skin', Object.fromEntries(Object.keys(SKIN).map(id => [id, titleCase(id)])))}
       ${stepper('hairStyle', 'Hair', HAIR)}
       ${rival ? '' : stepper('outfit', 'Outfit') + stepper('hat', 'Hat') + stepper('eyewear', 'Face') + stepper('back', 'Acc.')}
@@ -139,6 +139,12 @@ export function updatePreview(form, input) {
   if (input.matches('.identity-choice select')) input.nextElementSibling.textContent = input.selectedOptions[0].textContent;
   const role = area.dataset.editor;
   const model = area.querySelector('.fitting-model canvas');
+  if (input.name.endsWith('.gender') && input.value === 'girl') {
+    const hair = area.querySelector('select[name$=".hairStyle"]');
+    if (hair && hair.value === 'spikes' && form.querySelector('.step-title, h2')?.textContent?.match(/Create/i)) {
+      hair.value = 'waves';
+    }
+  }
   const fields = Object.fromEntries(new FormData(form));
   const look = readLook(fields, role);
   for (const select of area.querySelectorAll('.look-step select')) {
