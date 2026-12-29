@@ -462,11 +462,55 @@ export function performForcedSwitch(state, teamIndex) {
   if (!target || target.fainted || teamIndex === state.playerActiveIdx) return { ok: false, logs: [] };
   const prev = getActiveUnit(state, 'player');
   if (prev) resetVolatileOnSwitch(prev);
+  const preEnemy = getActiveUnit(state, 'enemy');
+  const preSnapshot = {
+    playerHpAfter: prev ? prev.hp : 0,
+    enemyHpAfter: preEnemy ? preEnemy.hp : 0,
+    playerMaxHp: prev ? prev.maxHp : 1,
+    enemyMaxHp: preEnemy ? preEnemy.maxHp : 1,
+    playerFainted: !!prev?.fainted,
+    enemyFainted: !!preEnemy?.fainted,
+    playerActiveIdx: state.playerActiveIdx,
+    enemyActiveIdx: state.enemyActiveIdx,
+    playerName: prev?.name || '',
+    enemyName: preEnemy?.name || '',
+    playerSpeciesId: prev?.speciesId || '',
+    enemySpeciesId: preEnemy?.speciesId || ''
+  };
   state.playerActiveIdx = teamIndex;
   state.needsForcedSwitch = false;
-  const logs = [`Go, ${target.name}!`];
+  const incoming = getActiveUnit(state, 'player');
+  const msg = `Go! ${incoming.name}!`;
+  const logs = [msg];
   state.log.push(...logs);
-  return { ok: true, logs };
+  const events = [{
+    type: 'switch',
+    switchKind: 'forced',
+    actorSide: 'player',
+    targetSide: 'player',
+    oldName: prev?.name || '',
+    oldUid: prev?.uid || null,
+    oldSpeciesId: prev?.speciesId || '',
+    incomingUid: incoming.uid,
+    incomingName: incoming.name,
+    incomingSpeciesId: incoming.speciesId,
+    announceLog: msg,
+    sendOutLog: msg,
+    resultLogs: [],
+    playerHpAfter: incoming.hp,
+    enemyHpAfter: preEnemy ? preEnemy.hp : 0,
+    playerMaxHp: incoming.maxHp,
+    enemyMaxHp: preEnemy ? preEnemy.maxHp : 1,
+    playerFainted: false,
+    enemyFainted: !!preEnemy?.fainted,
+    playerActiveIdx: state.playerActiveIdx,
+    enemyActiveIdx: state.enemyActiveIdx,
+    playerName: incoming.name,
+    enemyName: preEnemy?.name || '',
+    playerSpeciesId: incoming.speciesId,
+    enemySpeciesId: preEnemy?.speciesId || ''
+  }];
+  return { ok: true, logs, events, preSnapshot };
 }
 
 export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
@@ -478,30 +522,101 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
 
   const rng = state._rng || Math.random;
   const logs = [];
+  const events = [];
   state.lastItemUsed = null;
+
+  const snapHp = () => {
+    const p = getActiveUnit(state, 'player');
+    const e = getActiveUnit(state, 'enemy');
+    return {
+      playerHpAfter: p ? p.hp : 0,
+      enemyHpAfter: e ? e.hp : 0,
+      playerMaxHp: p ? p.maxHp : 1,
+      enemyMaxHp: e ? e.maxHp : 1,
+      playerFainted: !!p?.fainted,
+      enemyFainted: !!e?.fainted,
+      playerActiveIdx: state.playerActiveIdx,
+      enemyActiveIdx: state.enemyActiveIdx,
+      playerName: p?.name || '',
+      enemyName: e?.name || '',
+      playerSpeciesId: p?.speciesId || '',
+      enemySpeciesId: e?.speciesId || ''
+    };
+  };
+  const preSnapshot = snapHp();
+
+  const recordMoveEvent = (attacker, defender, moveId) => {
+    const startIdx = logs.length;
+    const prevTargetHp = defender.hp;
+    const prevAttackerHp = attacker.hp;
+    const move = MOVES[moveId] || MOVES['clover-tap'];
+    executeMove(state, attacker, defender, moveId, logs, rng);
+    const stepLogs = logs.slice(startIdx);
+    const after = snapHp();
+    const actorSide = attacker.side === 'enemy' ? 'enemy' : 'player';
+    const targetSide = actorSide === 'player' ? 'enemy' : 'player';
+    const announceLog = stepLogs[0] || `${attacker.name} used ${move.name}!`;
+    const resultLogs = stepLogs.slice(1);
+    const targetDamaged = defender.hp < prevTargetHp;
+    const recoilTaken = attacker.hp < prevAttackerHp;
+    events.push({
+      type: 'move',
+      actorSide,
+      targetSide,
+      actorName: attacker.name,
+      targetName: defender.name,
+      moveId: move.id,
+      moveName: move.name,
+      moveType: move.type || 'Neutral',
+      category: move.category || 'Physical',
+      announceLog,
+      resultLogs,
+      targetDamaged,
+      recoilTaken,
+      didHit: targetDamaged,
+      targetFainted: !!defender.fainted,
+      actorFainted: !!attacker.fainted,
+      ...after
+    });
+  };
 
   // Retreat
   if (playerAction?.type === 'retreat') {
     if (!state.allowRetreat) return { ok: false, logs: ['You cannot retreat from this match.'] };
     state.status = 'retreated';
-    logs.push('You stepped back safely with zero penalty.');
+    const msg = 'Got away safely!';
+    logs.push(msg);
+    events.push({
+      type: 'retreat',
+      actorSide: 'player',
+      targetSide: 'player',
+      announceLog: msg,
+      resultLogs: [],
+      ...snapHp()
+    });
     state.log.push(...logs);
-    return { ok: true, logs };
-  }
-
-  // Validate healing item cap before spending a turn
-  if (playerAction?.type === 'item') {
-    const id = playerAction.itemId;
-    if ((id === 'cloverDew' || id === 'warmTea') && state.healItemsUsed >= state.healItemCap) {
-      return { ok: false, logs: [`Healing item cap reached (${state.healItemCap}) for this Dojo match!`] };
-    }
-    if (id === 'groveTreat' && !state.allowBefriend) {
-      return { ok: false, logs: ['Grove Treats are only for wild encounters!'] };
-    }
+    return { ok: true, logs, events, preSnapshot };
   }
 
   const pActive = getActiveUnit(state, 'player');
   const eActive = getActiveUnit(state, 'enemy');
+
+  // Validate healing/status items & caps BEFORE spending a turn
+  if (playerAction?.type === 'item') {
+    const id = playerAction.itemId;
+    if ((id === 'cloverDew' || id === 'warmTea') && state.healItemsUsed >= state.healItemCap) {
+      return { ok: false, guard: 'heal-cap', logs: [`Healing item cap reached (${state.healItemCap}) for this Dojo match!`] };
+    }
+    if (id === 'cloverDew' && pActive && pActive.hp >= pActive.maxHp) {
+      return { ok: false, guard: 'full-hp', logs: [`${pActive.name} is already at full HP! You can't use that right now.`] };
+    }
+    if (id === 'warmTea' && pActive && (!pActive.status || pActive.status === 'rallied')) {
+      return { ok: false, guard: 'no-status', logs: [`${pActive.name} has no status conditions! You can't use that right now.`] };
+    }
+    if (id === 'groveTreat' && !state.allowBefriend) {
+      return { ok: false, guard: 'wild-only', logs: ['Grove Treats are only for wild encounters!'] };
+    }
+  }
 
   if (playerAction?.type === 'switch') {
     const next = state.playerTeam[playerAction.index];
@@ -519,7 +634,25 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
     if (prev) resetVolatileOnSwitch(prev);
     state.playerActiveIdx = playerAction.index;
     const incoming = getActiveUnit(state, 'player');
-    logs.push(`Come back, ${prev.name}! Go, ${incoming.name}!`);
+    const recallMsg = `Come back, ${prev.name}!`;
+    const sendOutMsg = `Go! ${incoming.name}!`;
+    logs.push(`${recallMsg} ${sendOutMsg}`);
+    events.push({
+      type: 'switch',
+      switchKind: 'voluntary',
+      actorSide: 'player',
+      targetSide: 'player',
+      oldName: prev.name,
+      oldUid: prev.uid,
+      oldSpeciesId: prev.speciesId,
+      incomingUid: incoming.uid,
+      incomingName: incoming.name,
+      incomingSpeciesId: incoming.speciesId,
+      announceLog: recallMsg,
+      sendOutLog: sendOutMsg,
+      resultLogs: [],
+      ...snapHp()
+    });
     playerActed = true;
   } else if (playerAction?.type === 'item') {
     const id = playerAction.itemId;
@@ -528,30 +661,57 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
       const heal = Math.max(1, Math.floor(pActive.maxHp * 0.35));
       pActive.hp = Math.min(pActive.maxHp, pActive.hp + heal);
       state.healItemsUsed++;
-      logs.push(`Used Clover Dew! ${pActive.name} recovered ${heal} HP.`);
+      const msg = `Used Clover Dew! ${pActive.name} recovered ${heal} HP.`;
+      logs.push(msg);
+      events.push({ type: 'item', actorSide: 'player', targetSide: 'player', moveType: 'Leaf', announceLog: msg, resultLogs: [], ...snapHp() });
       playerActed = true;
     } else if (id === 'warmTea') {
-      if (pActive.status && pActive.status !== 'rallied') {
-        pActive.status = null;
-        pActive.statusTurns = 0;
-        logs.push(`Used Warm Tea! ${pActive.name} feels refreshed!`);
-      } else {
-        logs.push(`Used Warm Tea! ${pActive.name} enjoyed the cozy sip.`);
-      }
+      pActive.status = null;
+      pActive.statusTurns = 0;
+      const msg = `Used Warm Tea! ${pActive.name} feels refreshed!`;
+      logs.push(msg);
+      events.push({ type: 'item', actorSide: 'player', targetSide: 'player', moveType: 'Water', announceLog: msg, resultLogs: [], ...snapHp() });
       state.healItemsUsed++;
       playerActed = true;
     } else if (id === 'groveTreat') {
       const chance = getBefriendChance(eActive);
       const roll = rng();
-      logs.push(`You tossed a Grove Treat to wild ${eActive.name}!`);
+      const tossMsg = `You tossed a Treat to ${eActive.name}!`;
+      logs.push(tossMsg);
       if (roll < chance) {
         state.status = 'befriended';
         state.befriendedSpecies = eActive.speciesId;
-        logs.push(`${eActive.name} happily ate the treat and joined your team!`);
+        const okMsg = `${eActive.name} happily joined your Roster!`;
+        logs.push(okMsg);
+        events.push({
+          type: 'befriend',
+          success: true,
+          chance,
+          wiggles: 3,
+          actorSide: 'player',
+          targetSide: 'enemy',
+          targetName: eActive.name,
+          announceLog: tossMsg,
+          resultLogs: [okMsg],
+          ...snapHp()
+        });
         state.log.push(...logs);
-        return { ok: true, logs, befriended: true, chance };
+        return { ok: true, logs, events, preSnapshot, befriended: true, chance };
       }
-      logs.push(`${eActive.name} sniffed it curiously and kept playing — try lowering HP or adding a status!`);
+      const failMsg = `${eActive.name} nibbled the Treat, but stayed wild!`;
+      logs.push(failMsg);
+      events.push({
+        type: 'befriend',
+        success: false,
+        chance,
+        wiggles: Math.max(1, Math.min(2, 1 + Math.floor(rng() * 2))),
+        actorSide: 'player',
+        targetSide: 'enemy',
+        targetName: eActive.name,
+        announceLog: tossMsg,
+        resultLogs: [failMsg],
+        ...snapHp()
+      });
       playerActed = true;
     }
   }
@@ -562,7 +722,7 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
 
   if (playerActed) {
     if (enemyAction?.type === 'move' && !curEnemy.fainted && !curPlayer.fainted) {
-      executeMove(state, curEnemy, curPlayer, enemyAction.moveId, logs, rng);
+      recordMoveEvent(curEnemy, curPlayer, enemyAction.moveId);
     }
   } else if (playerAction?.type === 'move') {
     const pMove = MOVES[playerAction.moveId] || MOVES[curPlayer.moves[0]];
@@ -582,28 +742,68 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
     }
 
     if (playerFirst) {
-      executeMove(state, curPlayer, curEnemy, pMove.id, logs, rng);
+      recordMoveEvent(curPlayer, curEnemy, pMove.id);
       if (eMove && !curEnemy.fainted && !curPlayer.fainted) {
-        executeMove(state, curEnemy, curPlayer, eMove.id, logs, rng);
+        recordMoveEvent(curEnemy, curPlayer, eMove.id);
       }
     } else {
-      if (eMove) executeMove(state, curEnemy, curPlayer, eMove.id, logs, rng);
+      if (eMove) recordMoveEvent(curEnemy, curPlayer, eMove.id);
       if (!curPlayer.fainted && !curEnemy.fainted) {
-        executeMove(state, curPlayer, curEnemy, pMove.id, logs, rng);
+        recordMoveEvent(curPlayer, curEnemy, pMove.id);
       }
     }
   }
 
-  // End-of-turn status effects
-  applyEndOfTurn(getActiveUnit(state, 'player'), getActiveUnit(state, 'enemy'), logs);
-  applyEndOfTurn(getActiveUnit(state, 'enemy'), getActiveUnit(state, 'player'), logs);
+  // End-of-turn status effects (tracked individually so HP drains sequentially)
+  for (const [unit, foe, side] of [
+    [getActiveUnit(state, 'player'), getActiveUnit(state, 'enemy'), 'player'],
+    [getActiveUnit(state, 'enemy'), getActiveUnit(state, 'player'), 'enemy']
+  ]) {
+    const startIdx = logs.length;
+    applyEndOfTurn(unit, foe, logs);
+    const eotLogs = logs.slice(startIdx);
+    if (eotLogs.length) {
+      events.push({
+        type: 'status',
+        actorSide: side,
+        targetSide: side,
+        moveType: unit?.status === 'scorched' ? 'Fire' : unit?.status === 'tangled' ? 'Leaf' : 'Neutral',
+        announceLog: eotLogs[0],
+        resultLogs: eotLogs.slice(1),
+        targetFainted: !!unit?.fainted,
+        actorFainted: false,
+        ...snapHp()
+      });
+    }
+  }
 
   // Check KOs, enemy auto-switch, player forced switch, or battle end
+  const outStart = logs.length;
+  const enemyBeforeCheck = getActiveUnit(state, 'enemy');
   checkOutcomeAfterActions(state, logs);
+  const outLogs = logs.slice(outStart);
+  if (outLogs.length) {
+    const enemyAfterCheck = getActiveUnit(state, 'enemy');
+    const isEnemySendOut = state.status === 'active'
+      && enemyBeforeCheck?.fainted
+      && enemyAfterCheck
+      && enemyAfterCheck.uid !== enemyBeforeCheck.uid;
+    events.push({
+      type: isEnemySendOut ? 'enemy-sendout' : 'outcome',
+      actorSide: isEnemySendOut ? 'enemy' : null,
+      targetSide: isEnemySendOut ? 'enemy' : null,
+      incomingUid: isEnemySendOut ? enemyAfterCheck.uid : null,
+      incomingName: isEnemySendOut ? enemyAfterCheck.name : '',
+      incomingSpeciesId: isEnemySendOut ? enemyAfterCheck.speciesId : '',
+      announceLog: outLogs[0],
+      resultLogs: outLogs.slice(1),
+      ...snapHp()
+    });
+  }
 
   state.turn++;
   state.log.push(...logs);
-  return { ok: true, logs };
+  return { ok: true, logs, events, preSnapshot };
 }
 
 export function buildPartyBattleTeam(db, level) {

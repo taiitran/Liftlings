@@ -303,6 +303,15 @@ export function renderDevDrawer(db, { enabled = false, open = false, selectedSpe
         </div>
       </section>
 
+      <section class="dev-group">
+        <h4>Battle QA (Phase 6E)</h4>
+        <div class="dev-grid-2">
+          <button type="button" class="btn gold sm" data-dev="btl:trial">Launch Trial Battle</button>
+          <button type="button" class="btn sm" data-dev="btl:pad">Toggle Mobile Pad</button>
+        </div>
+        <button type="button" class="btn sm wide" data-dev="btl:win">Instant Win Battle</button>
+      </section>
+
       <section class="dev-group dev-danger-group">
         <button type="button" class="btn danger sm wide" data-dev="fullreset">Full Reset (Start Over)</button>
       </section>

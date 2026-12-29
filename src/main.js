@@ -63,7 +63,7 @@ import { createGroveCampMap, createGrovePlazaMap, createIslandMap } from './worl
 import { createOverworldEngine } from './world/engine.js';
 import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
-import { renderBattleModal } from './ui/battle.js';
+import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
 import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
 import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
 import { renderAccountModal, renderSyncStatus, renderWelcome, togglePasswordVisibility } from './ui/account.js';
@@ -141,6 +141,7 @@ let tcEditing = null;
 let tcBadgeId = null;
 let tcPolishKey = null;
 let battleState = null;
+let battleScreen = null;
 let battleSubMenu = 'root';
 let battleRewards = null;
 let partySelectedUid = null;
@@ -752,12 +753,68 @@ function buildSelfPlazaProfile() {
   };
 }
 
+function closeBattleScreen({ triggerEvo = true } = {}) {
+  if (battleScreen) {
+    const screen = battleScreen;
+    battleScreen = null;
+    screen.destroy();
+  }
+  battleState = null;
+  battleSubMenu = 'root';
+  battleRewards = null;
+  syncPwaUi();
+  if (triggerEvo && !pop.open && !dialogue.isOpen() && !activeEvolution) {
+    flushPendingEvolutions();
+  }
+}
+
+function launchBattleScreen() {
+  if (!battleState) return;
+  if (pop.open) pop.close();
+  if (battleScreen) {
+    battleScreen.destroy();
+    battleScreen = null;
+  }
+  const activeState = battleState;
+  battleScreen = mountBattleScreen({
+    battleState: activeState,
+    getDb: db,
+    regionTheme: region()?.theme || 'verdant',
+    onVictory: st => {
+      const rw = store.recordBattleResult(st.mode, 'won');
+      battleRewards = rw;
+      camp();
+      return rw;
+    },
+    onConsumeItem: itemId => {
+      store.consumeInventoryItem(itemId, 1);
+    },
+    onBefriend: speciesId => {
+      const added = store.addLiftlingToRoster(speciesId);
+      if (added) notice(`${getSpecies(speciesId).name} joined your ${added.addedToParty ? 'Party' : 'Roster'}!`);
+      camp();
+    },
+    onOutcomeAction: action => {
+      const wasArena = activeState.mode === 'arena';
+      closeBattleScreen({ triggerEvo: false });
+      if (action === 'party') {
+        showParty();
+      } else if (action === 'arena' && wasArena) {
+        startBattle('arena', db().week);
+      } else {
+        camp();
+        if (!dialogue.isOpen() && !activeEvolution) flushPendingEvolutions();
+        flushPendingBeat();
+      }
+    },
+    chime,
+    notice
+  });
+}
+
 function renderBattleDialog() {
   if (!battleState) return;
-  dialog(battleState.title || 'Battle', renderBattleModal(battleState, db(), {
-    subMenu: battleSubMenu,
-    lastRewards: battleRewards
-  }));
+  launchBattleScreen();
 }
 
 function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
@@ -783,7 +840,7 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
   battleSubMenu = 'root';
   battleRewards = null;
   chime([520, 660]);
-  renderBattleDialog();
+  launchBattleScreen();
 }
 
 function handleWorldInteract(interactable) {
@@ -1416,6 +1473,7 @@ function clearTransientUiState() {
   dialogue.close(true);
   cur = null;
   game = null;
+  closeBattleScreen({ triggerEvo: false });
   battleState = null;
   battleRewards = null;
   battleSubMenu = 'root';
@@ -1612,6 +1670,27 @@ function handleDevAction(action) {
         if (pop.open) pop.close();
         devMode.setOpen(false);
         dialogue.play(lines);
+      }
+      break;
+    }
+    case 'btl': {
+      devMode.setOpen(false);
+      if (arg === 'trial') {
+        if (db().pet === null) store.adoptStarter(0);
+        startBattle('arena', db().week);
+      } else if (arg === 'pad') {
+        if (battleScreen) {
+          const on = battleScreen.toggleMobilePad();
+          notice(`Virtual battle pad ${on ? 'ON' : 'OFF'}.`);
+        } else {
+          notice('Launch a battle first to toggle the mobile pad.');
+        }
+      } else if (arg === 'win') {
+        if (battleScreen?.instantWin?.()) {
+          notice('Triggered QA Instant Win!');
+        } else {
+          notice('No active battle to finish.');
+        }
       }
       break;
     }
@@ -1894,8 +1973,8 @@ function perform(a) {
       }
       break;
     }
-    case 'close': if (accountIsOpen() && guild.getState().busy) break; modalStack.reset(); pop.close(); battleState = null; syncPwaUi(); flushPendingBeat(); break;
-    case 'home': pop.close(); cur = null; game = null; battleState = null; restoreState = null; render(); syncPwaUi(); flushPendingBeat(); break;
+    case 'close': if (accountIsOpen() && guild.getState().busy) break; modalStack.reset(); pop.close(); closeBattleScreen(); flushPendingBeat(); break;
+    case 'home': pop.close(); cur = null; game = null; closeBattleScreen(); restoreState = null; render(); flushPendingBeat(); break;
     case 'pwaupdate': {
       const res = pwa.applyUpdate();
       if (!res.ok && res.reason === 'busy') {

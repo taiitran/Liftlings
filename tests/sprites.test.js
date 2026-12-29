@@ -53,7 +53,8 @@ test('all species and evolutions share manifest portrait, back, silhouette, and 
     const html = renderBattleModal({
       status: 'active', playerTeam: [unit], enemyTeam: [unit], playerActiveIdx: 0, enemyActiveIdx: 0
     }, {});
-    assert.equal(html.split('src="' + actor.battle.src + '"').length, 3, id);
+    assert.equal(html.split('src="' + actor.portrait.src + '"').length, 2, id + ' enemy front');
+    assert.equal(html.split('src="' + actor.back.src + '"').length, 2, id + ' player back');
     const party = renderPartyModal({ roster: [{ ...unit, uid: 'a', activeMoves: [] }], party: ['a'] });
     assert.ok(party.includes('src="' + actor.portrait.src + '"'), id);
     assert.ok(actor.portrait.src.startsWith('./sprites/liftlings/' + id + '_'), id);

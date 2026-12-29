@@ -726,8 +726,11 @@ test('Phase 3: Deterministic combat engine covers damage, crits, abilities, stat
   // Dojo heal item cap enforcement
   const dojoCfg = buildDojoTeam({ id: 'back-to-bodybuilding-v1', badges: [{ id: 'dewdrop', name: 'Dewdrop Badge', island: 'Daisy Lake', master: 'Master Lin' }] }, 0, 5);
   const dojoBtl = createBattle({ ...dojoCfg, mode: 'dojo', playerTeam: [mossby], rng: () => 0.99 });
+  dojoBtl.playerTeam[0].hp = Math.max(1, Math.floor(dojoBtl.playerTeam[0].maxHp * 0.4));
   assert.equal(resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' }).ok, true);
+  dojoBtl.playerTeam[0].hp = Math.max(1, Math.floor(dojoBtl.playerTeam[0].maxHp * 0.4));
   assert.equal(resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' }).ok, true);
+  dojoBtl.playerTeam[0].hp = Math.max(1, Math.floor(dojoBtl.playerTeam[0].maxHp * 0.4));
   const capped = resolveTurn(dojoBtl, { type: 'item', itemId: 'cloverDew' }, { type: 'move', moveId: 'splash-pop' });
   assert.equal(capped.ok, false);
 
