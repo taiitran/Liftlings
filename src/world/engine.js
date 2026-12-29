@@ -11,6 +11,8 @@ import {
 } from './maps.js';
 import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
 import { onDollLoad } from './doll.js';
+import { getLiftlingImage, onLiftlingLoad } from './partnerArt.js';
+import { createFollowerTrail, findOpenFollowerTile } from './followerTrail.js';
 import { createAmbience, terrainLayer } from './terrain.js';
 import { LIFTLINGS, SHEETS, plazaTrainer } from '../data/sprites.js';
 import { getStarterSpeciesId } from '../data/creatures.js';
@@ -23,12 +25,7 @@ export function npcFacing(npc, player, talking = false) {
 }
 
 export function followerStart(map, x, y, dir) {
-  const behind = { up: 'down', down: 'up', left: 'right', right: 'left' };
-  for (const d of [behind[dir], 'right', 'left', 'down', 'up']) {
-    const tile = getFacingTile(x, y, d);
-    if (canMoveTo(map, tile.x, tile.y)) return tile;
-  }
-  return { x, y };
+  return findOpenFollowerTile(map, x, y, dir);
 }
 
 export function createOverworldEngine({
@@ -46,6 +43,7 @@ export function createOverworldEngine({
   isBlocked = () => false,
   onMove = () => {},
   onInteract = () => {},
+  onPartnerInteract = () => {},
   onNearbyChange = () => {},
   getPeers = () => [],
   getSelfEmote = () => null,
@@ -72,11 +70,11 @@ export function createOverworldEngine({
   const atlas = createAtlas();
   const ambience = createAmbience(map, pal, atlas);
   const landmarks = spriteImage(SHEETS.landmarks);
-  const partner = dressed(LIFTLINGS[leadSpeciesId] || LIFTLINGS[getStarterSpeciesId(petIdx, petStage)], partnerAccessory);
+  let partner = dressed(LIFTLINGS[leadSpeciesId] || LIFTLINGS[getStarterSpeciesId(petIdx, petStage)], partnerAccessory);
   const walks = new Map();
   const rival = dressed(characterFor('rival', trainerStyle, trainerAccent, rivalArchetype), rivalAppearance);
   const trainer = dressed(characterFor('trainer', trainerStyle, trainerAccent), trainerAppearance);
-  const sources = [landmarks, spriteImage(SHEETS.followers), spriteImage(partner.portrait.src)];
+  const sources = [landmarks, getLiftlingImage(partner.overworld || partner.portrait.src)].filter(Boolean);
   const npcs = new Map();
   for (const prop of map.props) {
     if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
@@ -103,15 +101,18 @@ export function createOverworldEngine({
     frame: 0
   };
 
-  const { x: fInitX, y: fInitY } = followerStart(map, startX, startY, startDir);
+  const trail = createFollowerTrail(map, startX, startY, startDir);
+  const fState = trail.getState();
   const follower = {
-    dir: directionBetween(fInitX, fInitY, startX, startY),
-    x: fInitX,
-    y: fInitY,
-    renderX: fInitX * TILE_SIZE,
-    renderY: fInitY * TILE_SIZE,
-    fromX: fInitX,
-    fromY: fInitY
+    dir: fState.dir,
+    x: fState.x,
+    y: fState.y,
+    renderX: fState.x * TILE_SIZE,
+    renderY: fState.y * TILE_SIZE,
+    fromX: fState.fromX,
+    fromY: fState.fromY,
+    hopUntil: 0,
+    hopStart: 0
   };
 
   const STEP_MS = 145;
@@ -155,10 +156,16 @@ export function createOverworldEngine({
     path = [];
     pendingInteract = targetTile = heldDir = null;
     player.dir = directionBetween(player.x, player.y, follower.x, follower.y);
-    follower.dir = directionBetween(follower.x, follower.y, player.x, player.y);
+    follower.dir = trail.faceTile(player.x, player.y);
+    const now = performance.now();
+    follower.hopStart = now;
+    follower.hopUntil = now + 460;
     reaction++;
-    reactionUntil = performance.now() + 1100;
+    reactionUntil = now + 1400;
+    const emotes = ['heart', 'sparkle', 'note'];
+    const emote = emotes[(reaction - 1) % emotes.length];
     onMove(player.x, player.y, player.dir, false);
+    onPartnerInteract({ speciesId: partner.id, x: follower.x, y: follower.y, dir: follower.dir, emote });
     emitNearby();
     return true;
   }
@@ -193,19 +200,20 @@ export function createOverworldEngine({
     player.y = ny;
 
     reactionUntil = 0;
-    follower.dir = directionBetween(follower.x, follower.y, prevX, prevY);
-    follower.fromX = follower.x;
-    follower.fromY = follower.y;
-    follower.x = prevX;
-    follower.y = prevY;
+    const nextF = trail.advance(prevX, prevY, nx, ny, dir);
+    follower.dir = nextF.dir;
+    follower.fromX = nextF.fromX;
+    follower.fromY = nextF.fromY;
+    follower.x = nextF.x;
+    follower.y = nextF.y;
 
     if (motion?.matches) {
       player.renderX = nx * TILE_SIZE;
       player.renderY = ny * TILE_SIZE;
       player.moving = false;
       player.frame = 0;
-      follower.renderX = prevX * TILE_SIZE;
-      follower.renderY = prevY * TILE_SIZE;
+      follower.renderX = follower.x * TILE_SIZE;
+      follower.renderY = follower.y * TILE_SIZE;
       onMove(player.x, player.y, player.dir, true);
       emitNearby();
       return true;
@@ -442,9 +450,10 @@ export function createOverworldEngine({
     }
 
     const bob = reduced ? 0 : -2 * (Math.floor(tick / 26) % 2);
+    const timeSec = reduced ? 0 : now / 1000;
     const entities = [];
-    const actor = (sprite, x, y, dir, frame = 0, offset = 0) =>
-      entities.push({ y, draw: () => drawActor(ctx, atlas, sprite, x, y, dir, reduced ? 0 : frame, offset) });
+    const actor = (sprite, x, y, dir, frame = 0, offset = 0, anim = null) =>
+      entities.push({ y, draw: () => drawActor(ctx, atlas, sprite, x, y, dir, reduced ? 0 : frame, offset, anim) });
 
     for (const prop of map.props) {
       const y = prop.y * TILE_SIZE;
@@ -498,10 +507,19 @@ export function createOverworldEngine({
       ? 1 + (stride === 1 ? 0 : 4) + Math.min(3, Math.floor(moveRatio * 4))
       : 0;
     const petStep = player.moving && moveElapsed < STEP_MS * .76 ? player.frame : 0;
+    const hopOffset = !reduced && now < follower.hopUntil
+      ? -Math.round(Math.abs(Math.sin(((now - follower.hopStart) / 230) * Math.PI)) * 11)
+      : 0;
     // Offset the feet inside the same tile when the taller trainer would hide the partner.
     const overlap = Math.max(0, (player.renderY - follower.renderY) / TILE_SIZE);
-    const petY = follower.renderY - Math.round(overlap * 14);
-    actor(partner, follower.renderX, petY, follower.dir, petStep, petStep ? 0 : bob);
+    const petY = follower.renderY - Math.round(overlap * 10);
+    actor(partner, follower.renderX, petY, follower.dir, petStep, 0, {
+      timeSec,
+      moving: player.moving,
+      reduced,
+      hopOffset,
+      particles: true
+    });
     actor(trainer, player.renderX, player.renderY, player.dir, humanStep);
     entities.sort((a, b) => a.y - b.y);
     for (const item of entities) item.draw();
@@ -524,7 +542,8 @@ export function createOverworldEngine({
     }
     if (now < reactionUntil) {
       const shift = follower.x === player.x && follower.y > player.y ? 40 : 0;
-      drawEmoteBubble(ctx, follower.renderX + shift, petY + 12, reaction % 2 ? 'heart' : 'sparkle');
+      const emotes = ['heart', 'sparkle', 'note'];
+      drawEmoteBubble(ctx, follower.renderX + shift, petY + 4 + hopOffset, emotes[(reaction - 1) % emotes.length]);
     } else if (now < greetingUntil) {
       drawEmoteBubble(ctx, player.renderX, player.renderY, 'alert');
     }
@@ -585,6 +604,9 @@ export function createOverworldEngine({
   const unsubscribeDoll = onDollLoad(() => {
     if (!destroyed && !paused) draw(performance.now());
   });
+  const unsubscribeLiftling = onLiftlingLoad(() => {
+    if (!destroyed && !paused) draw(performance.now());
+  });
   canvas.addEventListener('click', handleCanvasTap);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -597,11 +619,19 @@ export function createOverworldEngine({
     rafId = requestAnimationFrame(loop);
   }
 
+  function setPartner({ speciesId, accessory } = {}) {
+    const base = (speciesId && LIFTLINGS[speciesId]) ? LIFTLINGS[speciesId] : partner;
+    partner = dressed(base, accessory ?? partner.look);
+    getLiftlingImage(partner.overworld || partner.portrait.src);
+    if (!destroyed && !paused) draw(performance.now());
+  }
+
   return {
     moveDir,
     interact,
     pause,
     resume,
+    setPartner,
     getPosition: () => ({ x: player.x, y: player.y, dir: player.dir }),
     getNearby: nearby,
     getFollower: () => ({ x: follower.x, y: follower.y, dir: follower.dir, id: partner.id }),
@@ -611,6 +641,7 @@ export function createOverworldEngine({
       if (rafId != null) cancelAnimationFrame(rafId);
       rafId = null;
       unsubscribeDoll();
+      unsubscribeLiftling();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('click', handleCanvasTap);

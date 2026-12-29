@@ -35,19 +35,20 @@ function checkActor(actor) {
   for (const dir of directions) checkCell(actor.facing[dir]);
 }
 
-test('all species and evolutions share a 96px portrait, battle asset and unique directional atlas row', () => {
+test('all species and evolutions share manifest portrait, back, silhouette, and battle assets', () => {
   assert.deepEqual(Object.keys(LIFTLINGS).sort(), Object.keys(SPECIES).sort());
-  const rows = new Set();
+  assert.ok(Object.keys(SPECIES).length >= 30, 'expected >= 30 curated Liftlings');
   for (const [id, species] of Object.entries(SPECIES)) {
     const actor = LIFTLINGS[id];
-    checkActor(actor);
+    assert.deepEqual(Object.keys(actor.facing).sort(), directions);
+    assert.equal(actor.facing.down, actor.portrait);
     assert.equal(actor.id, id);
     assert.equal(getSpeciesSpriteSrc(id), actor.portrait.src);
-    assert.deepEqual(checkCell(actor.portrait), [96, 96]);
     assert.equal(actor.battle, actor.portrait);
-    assert.equal(actor.facing.up.y, actor.facing.left.y);
-    assert.notEqual(actor.facing.up.x, actor.facing.left.x);
-    rows.add(actor.facing.left.y);
+    for (const key of ['portrait', 'back', 'silhouette']) {
+      const bytes = readFileSync(new URL('../public/' + actor[key].src, import.meta.url));
+      assert.equal(bytes.toString('ascii', 1, 4), 'PNG', actor[key].src);
+    }
     const unit = { ...species, speciesId: id, hp: 20, maxHp: 20, level: 1 };
     const html = renderBattleModal({
       status: 'active', playerTeam: [unit], enemyTeam: [unit], playerActiveIdx: 0, enemyActiveIdx: 0
@@ -55,9 +56,8 @@ test('all species and evolutions share a 96px portrait, battle asset and unique 
     assert.equal(html.split('src="' + actor.battle.src + '"').length, 3, id);
     const party = renderPartyModal({ roster: [{ ...unit, uid: 'a', activeMoves: [] }], party: ['a'] });
     assert.ok(party.includes('src="' + actor.portrait.src + '"'), id);
-    if (!species.isStarter) assert.equal(actor.portrait.src, './wild/' + id + '.png');
+    assert.ok(actor.portrait.src.startsWith('./sprites/liftlings/' + id + '_'), id);
   }
-  assert.equal(rows.size, Object.keys(SPECIES).length);
   for (let starter = 0; starter < 3; starter++) {
     for (let stage = 0; stage < 3; stage++) {
       const id = getStarterSpeciesId(starter, stage);
@@ -157,7 +157,7 @@ test('terrain and all three walk phases in four directions are rasterized once p
           assert.equal(calls[0][2], MANA_SEED_DIRS[dir] * CELL);
         } else {
           assert.equal(calls[0][0].src, actor.facing[dir].src);
-          assert.equal(calls.length, phase ? 3 : 1);
+          assert.equal(calls.length, 1);
         }
         frames.add(frame);
       }

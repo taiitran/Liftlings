@@ -47,6 +47,7 @@ import {
   WILD_FAMILY_IDS,
   getLiftlingDisplayName,
   getSpecies,
+  getSpeciesFamilyIds,
   getStarterSpeciesId
 } from './data/creatures.js';
 import {
@@ -82,7 +83,8 @@ import { createAuthService } from './net/auth.js';
 import { createCloudSync } from './net/cloudSync.js';
 import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
-import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar } from './ui/kit.js';
+import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar, maskSpeciesInfo, speciesPreviewImage } from './ui/kit.js';
+import { mountEvolutionCutscene } from './ui/evolution.js';
 import {
   createBuilderDraft,
   buildCartridgeFromDraft,
@@ -125,6 +127,7 @@ let overworld = null;
 let currentNearby = null;
 let showTouchPad = false;
 let pendingBeat = null;
+let activeEvolution = null;
 let tcTab = null;
 let tcEditing = null;
 let tcBadgeId = null;
@@ -227,6 +230,7 @@ pop.addEventListener('close', () => {
   if (pop.open) return;
   modalStack.reset();
   cloudSync.resumeDeferred();
+  if (!dialogue.isOpen() && !activeEvolution) flushPendingEvolutions();
 });
 pop.addEventListener('cancel', event => {
   if (modalStack.current === 'Guild Account' && guild.getState().busy) event.preventDefault();
@@ -362,10 +366,56 @@ function playStoryBeat(kind, weekIdx = db().week, { force = false, cycle = null,
 }
 
 function flushPendingBeat() {
+  if (flushPendingEvolutions()) return;
   if (!pendingBeat) return;
   const beat = pendingBeat;
   pendingBeat = null;
   playStoryBeat(beat.kind, beat.weekIdx, { force: true, cycle: beat.cycle, badgeTier: beat.badgeTier });
+}
+
+function flushPendingEvolutions() {
+  if (activeEvolution) return true;
+  const pending = store.getPendingEvolutions?.() || [];
+  if (!pending.length) return false;
+  const entry = pending[0];
+  chime([440, 523, 659, 880]);
+  activeEvolution = mountEvolutionCutscene({
+    entry,
+    onReveal: done => {
+      store.discoverSpecies(done.toSpeciesId);
+      overworld?.setPartner?.({ speciesId: done.toSpeciesId, accessory: getLeadLiftling(db())?.accessory });
+      chime([523, 659, 784, 1046]);
+    },
+    onCancel: cancelled => {
+      store.cancelPendingEvolution(cancelled.uid);
+      overworld?.setPartner?.({ speciesId: getLeadLiftling(db())?.speciesId, accessory: getLeadLiftling(db())?.accessory });
+      chime([392, 330]);
+    },
+    onComplete: (done, meta = {}) => {
+      activeEvolution = null;
+      if (!meta.cancelled) store.completePendingEvolution(done.uid);
+      camp();
+      if (!flushPendingEvolutions()) {
+        flushPendingBeat();
+      }
+    }
+  });
+  return true;
+}
+
+function buildPartnerStatusLine(speciesId, emote) {
+  const s = db();
+  const lead = getLeadLiftling(s);
+  const sp = getSpecies(speciesId || lead?.speciesId);
+  const nick = lead ? getLiftlingDisplayName(lead) : sp.name;
+  const visits = count();
+  const lv = level();
+  const moodLines = {
+    heart: `${nick} (${sp.name}) hopped happily! It loves keeping a steady pace with you.`,
+    sparkle: `${nick} (${sp.name}) sparkles with pride! Lv. ${lv} · ${visits} ${visits === 1 ? 'visit' : 'visits'} together.`,
+    note: `${nick} (${sp.name}) hums a cozy trail tune beside you!`
+  };
+  return moodLines[emote] || `${nick} (${sp.name}) looks eager for your next adventure!`;
 }
 
 function showFerryMenu() {
@@ -923,7 +973,7 @@ function camp() {
       trainerAccent: s.trainer.accent,
       rivalArchetype: s.rival.archetype,
       clearedCount: clears(),
-      isBlocked: () => pop.open || dialogue.isOpen(),
+      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution,
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
       getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
       onPeerClick: peer => showInspectPeer(peer),
@@ -932,6 +982,10 @@ function camp() {
         if (moved && isPlaza && plazaSession) plazaSession.broadcastMove(x, y, dir);
       },
       onInteract: handleWorldInteract,
+      onPartnerInteract: ({ speciesId, emote }) => {
+        chime(emote === 'heart' ? [660, 880] : emote === 'note' ? [523, 659, 784] : [587, 880]);
+        notice(buildPartnerStatusLine(speciesId, emote));
+      },
       onNearbyChange: near => {
         currentNearby = near;
         updateInteractBtnLabel();
@@ -949,38 +1003,41 @@ function render() {
   else {
     intro = null;
     camp();
+    if (!pop.open && !dialogue.isOpen()) flushPendingEvolutions();
   }
 }
 
 function guide() {
-  const stages = stage();
-  const unlocked = clears();
   const s = db();
-  const ownedSpecies = new Set((s.roster || []).map(r => r.speciesId));
+  const discovered = new Set(s.discoveredSpecies || []);
+  for (const r of (s.roster || [])) discovered.add(r.speciesId);
+  const totalDiscovered = Object.keys(SPECIES).filter(id => discovered.has(id)).length;
+  const totalSpecies = Object.keys(SPECIES).length;
+
+  const renderFamilyTrio = (title, ids) =>
+    '<h3>' + esc(title) + '</h3><div class="trio">'
+    + ids.map(spId => {
+      const info = maskSpeciesInfo(spId, discovered);
+      return '<div class="tile ' + (info.discovered ? '' : 'locked') + '">'
+        + speciesPreviewImage(spId, discovered)
+        + '<span>' + esc(info.name) + '</span>'
+        + '<small class="small-note">' + esc(info.typeLabel) + '</small>'
+        + '</div>';
+    }).join('')
+    + '</div>';
+
   dialog(
     'Field guide',
-    '<p>Your partner evolves at levels 5 and 11. Befriend wild Liftlings on island routes to expand your Party & Roster!</p>'
-    + kin.map(([names, type], i) =>
-      '<h3>' + type + ' Starter family</h3><div class="trio">'
-      + names.map((n, j) => {
-        const got = i === s.pet ? stages >= j : unlocked > j * 2 + (i === (s.pet + 1) % 3 ? 0 : 1);
-        return '<div class="tile ' + (got ? '' : 'locked') + '">' + beast(i, j) + '<span>'
-          + (got ? n : i === s.pet ? 'Lv. ' + [1, 5, 11][j] : 'Habitat ' + (j * 2 + (i === (s.pet + 1) % 3 ? 1 : 2)))
-          + '</span></div>';
-      }).join('')
-      + '</div>'
-    ).join('')
-    + '<h3>Wild Liftlings (Region 1)</h3><div class="badge-grid">'
+    '<p>Discovered <strong>' + totalDiscovered + '/' + totalSpecies + '</strong> Liftlings. '
+    + 'Unseen forms stay masked as <strong>???</strong> until you evolve or befriend them!</p>'
+    + kin.map(([, type], i) => renderFamilyTrio(type + ' Starter family', [0, 1, 2].map(j => getStarterSpeciesId(i, j)))).join('')
+    + '<h3>Wild Liftling Families</h3>'
     + WILD_FAMILY_IDS.map(baseId => {
-      const sp = getSpecies(baseId);
-      const evo = sp.evolvesTo ? getSpecies(sp.evolvesTo) : null;
-      const got = ownedSpecies.has(baseId) || (evo && ownedSpecies.has(evo.id));
-      return '<div class="badge-slot ' + (got ? 'earned' : '') + '">'
-        + '<img src="' + esc(sp.sprite) + '" alt="' + esc(sp.name) + '" style="width:48px;height:48px;image-rendering:pixelated">'
-        + '<span class="badge-label">' + esc(sp.name) + '</span>'
-        + '<span class="badge-sub">' + esc(sp.types[0]) + (got ? ' ✓' : '') + '</span></div>';
+      const fam = getSpeciesFamilyIds(baseId);
+      const baseInfo = maskSpeciesInfo(baseId, discovered);
+      const famLabel = baseInfo.discovered ? `${baseInfo.name} Line` : '??? Line';
+      return renderFamilyTrio(famLabel, fam);
     }).join('')
-    + '</div>'
     + '<div class="actions wrap">' + button('party', 'Party & Moves', 'btn gold') + button('journey', 'Explore habitats', 'btn') + '</div>'
   );
 }
@@ -1035,9 +1092,18 @@ function planView(w = db().week) {
 
 function explain() {
   const s = db();
+  const discovered = new Set(s.discoveredSpecies || []);
+  for (const r of (s.roster || [])) discovered.add(r.speciesId);
+  const starterIdx = s.pet ?? 1;
   dialog(
     'How to play',
-    '<div class="trio">' + [0, 1, 2].map(j => '<div class="tile">' + beast(s.pet ?? 1, j) + '<span>Lv. ' + [1, 5, 11][j] + '</span></div>').join('') + '</div>'
+    '<div class="trio">' + [0, 1, 2].map(j => {
+      const spId = getStarterSpeciesId(starterIdx, j);
+      const info = maskSpeciesInfo(spId, discovered);
+      return '<div class="tile ' + (info.discovered ? '' : 'locked') + '">'
+        + speciesPreviewImage(spId, discovered)
+        + '<span>' + (info.discovered ? esc(info.name) : '???') + ' · Lv. ' + [1, 5, 11][j] + '</span></div>';
+    }).join('') + '</div>'
     + '<h3>Train together</h3><p>Choose a partner. Finish a workout for 100 XP and a level. Pick Short for one set of the first three core lifts. Both versions count equally.</p>'
     + '<h3>Regions & Wild Frontier</h3><p>Each workout program is a playable Region. Switch Regions anytime or run a quick Wild Frontier expedition without losing progress or XP. You can even build your own Region!</p>'
     + '<h3>Rest and play</h3><p>Take a full rest day between gym visits. Play Meadow match for hearts anytime. Time away never takes away levels.</p>'
@@ -1503,6 +1569,7 @@ function perform(a) {
       if (!ok) { notice('Could not save gear. Check your unlocks and storage.'); break; }
       const offset = pop.scrollTop;
       camp();
+      if (id === 'partner') overworld?.setPartner?.({ speciesId: getLeadLiftling(db())?.speciesId, accessory: arg });
       dialog('Wardrobe & Gear', renderWardrobe(db(), id));
       pop.scrollTop = offset;
       if (cmd === 'buygear') notice('Added to your wardrobe. Select Equip to wear it.');
@@ -1571,12 +1638,38 @@ function perform(a) {
     case 'party': showParty(null); break;
     case 'psummary': showParty(id); break;
     case 'plead': {
+      const nextLead = getLeadLiftling(db());
       if (store.setLeadPartner(id)) {
         chime([660, 880]);
         notice('Lead Partner updated!');
+        overworld?.setPartner?.({ speciesId: getLeadLiftling(db())?.speciesId, accessory: getLeadLiftling(db())?.accessory });
         camp();
       }
+      void nextLead;
       showParty(partySelectedUid);
+      break;
+    }
+    case 'pevolock': {
+      const inst = (db().roster || []).find(r => r.uid === id);
+      if (inst) {
+        const nextLocked = !inst.preventEvolution;
+        store.setPreventEvolution(id, nextLocked);
+        chime(nextLocked ? [440, 392] : [523, 659]);
+        notice(nextLocked ? `${getLiftlingDisplayName(inst)} will hold off evolving.` : `Evolution unlocked for ${getLiftlingDisplayName(inst)}!`);
+        if (modalStack.current === 'Wardrobe & Gear') {
+          dialog('Wardrobe & Gear', renderWardrobe(db(), 'partner'));
+        } else {
+          showParty(partySelectedUid);
+        }
+      }
+      break;
+    }
+    case 'pevonow': {
+      const entry = store.triggerEvolutionNow(id);
+      if (entry) {
+        pop.close();
+        flushPendingEvolutions();
+      }
       break;
     }
     case 'ppartyadd': {

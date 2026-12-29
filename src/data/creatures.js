@@ -747,21 +747,253 @@ export const SPECIES = {
       { level: 6, moveId: 'star-beam' },
       { level: 8, moveId: 'dew-rinse' }
     ]
+  },
+
+  // === Wild Family 7: Mossdrake Line (Leaf, 3-stage) ===
+  sproutdrake: {
+    id: 'sproutdrake', name: 'Sproutdrake', types: ['Leaf'], isStarter: false, stage: 0,
+    abilityId: 'chlorophyll-pulse', evolvesTo: 'fernwyrm', evolveLevel: 5, habitatWeek: 1,
+    baseStats: { hp: 50, atk: 50, def: 46, spa: 48, spdDef: 44, spe: 48 },
+    sprite: LIFTLINGS.sproutdrake.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'sprout-cheer' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'grove-bloom' }
+    ]
+  },
+  fernwyrm: {
+    id: 'fernwyrm', name: 'Fernwyrm', types: ['Leaf'], isStarter: false, stage: 1,
+    abilityId: 'chlorophyll-pulse', evolvesTo: 'sylvancrest', evolveLevel: 11, habitatWeek: 1,
+    baseStats: { hp: 62, atk: 62, def: 58, spa: 60, spdDef: 56, spe: 58 },
+    sprite: LIFTLINGS.fernwyrm.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'sprout-cheer' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'grove-bloom' }
+    ]
+  },
+  sylvancrest: {
+    id: 'sylvancrest', name: 'Sylvancrest', types: ['Leaf'], isStarter: false, stage: 2,
+    abilityId: 'chlorophyll-pulse', evolvesTo: null, evolveLevel: null, habitatWeek: 1,
+    baseStats: { hp: 78, atk: 76, def: 72, spa: 74, spdDef: 70, spe: 68 },
+    sprite: LIFTLINGS.sylvancrest.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'sprout-cheer' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'grove-bloom' }
+    ]
+  },
+
+  // === Wild Family 8: Emberwing Line (Fire/Gale, 3-stage) ===
+  emberling: {
+    id: 'emberling', name: 'Emberling', types: ['Fire', 'Gale'], isStarter: false, stage: 0,
+    abilityId: 'sun-bask', evolvesTo: 'pyreplume', evolveLevel: 5, habitatWeek: 2,
+    baseStats: { hp: 44, atk: 46, def: 38, spa: 52, spdDef: 42, spe: 58 },
+    sprite: LIFTLINGS.emberling.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'ember-hop' },
+      { level: 1, moveId: 'quick-flutter' },
+      { level: 3, moveId: 'spark-dash' },
+      { level: 6, moveId: 'gust-swoop' },
+      { level: 11, moveId: 'hearth-flare' }
+    ]
+  },
+  pyreplume: {
+    id: 'pyreplume', name: 'Pyreplume', types: ['Fire', 'Gale'], isStarter: false, stage: 1,
+    abilityId: 'sun-bask', evolvesTo: 'solarwing', evolveLevel: 11, habitatWeek: 2,
+    baseStats: { hp: 56, atk: 58, def: 48, spa: 64, spdDef: 52, spe: 70 },
+    sprite: LIFTLINGS.pyreplume.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'ember-hop' },
+      { level: 1, moveId: 'quick-flutter' },
+      { level: 3, moveId: 'spark-dash' },
+      { level: 6, moveId: 'gust-swoop' },
+      { level: 11, moveId: 'hearth-flare' }
+    ]
+  },
+  solarwing: {
+    id: 'solarwing', name: 'Solarwing', types: ['Fire', 'Gale'], isStarter: false, stage: 2,
+    abilityId: 'sun-bask', evolvesTo: null, evolveLevel: null, habitatWeek: 2,
+    baseStats: { hp: 70, atk: 70, def: 60, spa: 78, spdDef: 64, spe: 84 },
+    sprite: LIFTLINGS.solarwing.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'ember-hop' },
+      { level: 1, moveId: 'quick-flutter' },
+      { level: 3, moveId: 'spark-dash' },
+      { level: 6, moveId: 'gust-swoop' },
+      { level: 11, moveId: 'hearth-flare' }
+    ]
+  },
+
+  // === Wild Family 9: Ironscale Line (Stone, 3-stage) ===
+  rivetkit: {
+    id: 'rivetkit', name: 'Rivetkit', types: ['Stone'], isStarter: false, stage: 0,
+    abilityId: 'pebble-shell', evolvesTo: 'ironscale', evolveLevel: 5, habitatWeek: 3,
+    baseStats: { hp: 52, atk: 50, def: 58, spa: 40, spdDef: 48, spe: 38 },
+    sprite: LIFTLINGS.rivetkit.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'pebble-shot' },
+      { level: 1, moveId: 'cairn-brace' },
+      { level: 3, moveId: 'cobble-slam' },
+      { level: 6, moveId: 'granite-toss' },
+      { level: 11, moveId: 'dawn-pulse' }
+    ]
+  },
+  ironscale: {
+    id: 'ironscale', name: 'Ironscale', types: ['Stone'], isStarter: false, stage: 1,
+    abilityId: 'pebble-shell', evolvesTo: 'ferricrest', evolveLevel: 11, habitatWeek: 3,
+    baseStats: { hp: 64, atk: 64, def: 72, spa: 48, spdDef: 60, spe: 46 },
+    sprite: LIFTLINGS.ironscale.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'pebble-shot' },
+      { level: 1, moveId: 'cairn-brace' },
+      { level: 3, moveId: 'cobble-slam' },
+      { level: 6, moveId: 'granite-toss' },
+      { level: 11, moveId: 'dawn-pulse' }
+    ]
+  },
+  ferricrest: {
+    id: 'ferricrest', name: 'Ferricrest', types: ['Stone'], isStarter: false, stage: 2,
+    abilityId: 'pebble-shell', evolvesTo: null, evolveLevel: null, habitatWeek: 3,
+    baseStats: { hp: 78, atk: 78, def: 86, spa: 58, spdDef: 72, spe: 54 },
+    sprite: LIFTLINGS.ferricrest.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'pebble-shot' },
+      { level: 1, moveId: 'cairn-brace' },
+      { level: 3, moveId: 'cobble-slam' },
+      { level: 6, moveId: 'granite-toss' },
+      { level: 11, moveId: 'dawn-pulse' }
+    ]
+  },
+
+  // === Wild Family 10: Briarkin Line (Leaf, 3-stage) ===
+  mossimp: {
+    id: 'mossimp', name: 'Mossimp', types: ['Leaf'], isStarter: false, stage: 0,
+    abilityId: 'briar-guard', evolvesTo: 'briarkin', evolveLevel: 5, habitatWeek: 4,
+    baseStats: { hp: 48, atk: 52, def: 48, spa: 44, spdDef: 44, spe: 48 },
+    sprite: LIFTLINGS.mossimp.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'canopy-tuck' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'moss-mend' }
+    ]
+  },
+  briarkin: {
+    id: 'briarkin', name: 'Briarkin', types: ['Leaf'], isStarter: false, stage: 1,
+    abilityId: 'briar-guard', evolvesTo: 'thornarch', evolveLevel: 11, habitatWeek: 4,
+    baseStats: { hp: 62, atk: 64, def: 60, spa: 54, spdDef: 56, spe: 56 },
+    sprite: LIFTLINGS.briarkin.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'canopy-tuck' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'moss-mend' }
+    ]
+  },
+  thornarch: {
+    id: 'thornarch', name: 'Thornarch', types: ['Leaf'], isStarter: false, stage: 2,
+    abilityId: 'briar-guard', evolvesTo: null, evolveLevel: null, habitatWeek: 4,
+    baseStats: { hp: 78, atk: 78, def: 74, spa: 66, spdDef: 68, spe: 64 },
+    sprite: LIFTLINGS.thornarch.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'clover-tap' },
+      { level: 1, moveId: 'canopy-tuck' },
+      { level: 3, moveId: 'vine-whip' },
+      { level: 6, moveId: 'bramble-bind' },
+      { level: 11, moveId: 'moss-mend' }
+    ]
+  },
+
+  // === Wild Family 11: Starflutter Line (Glow/Gale, 3-stage) ===
+  duskgrub: {
+    id: 'duskgrub', name: 'Duskgrub', types: ['Glow'], isStarter: false, stage: 0,
+    abilityId: 'lantern-glow', evolvesTo: 'veilpupa', evolveLevel: 5, habitatWeek: 5,
+    baseStats: { hp: 46, atk: 38, def: 46, spa: 52, spdDef: 50, spe: 44 },
+    sprite: LIFTLINGS.duskgrub.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'sparkle-wink' },
+      { level: 1, moveId: 'lantern-hum' },
+      { level: 3, moveId: 'breeze-nip' },
+      { level: 6, moveId: 'star-beam' },
+      { level: 11, moveId: 'cloud-draft' }
+    ]
+  },
+  veilpupa: {
+    id: 'veilpupa', name: 'Veilpupa', types: ['Glow'], isStarter: false, stage: 1,
+    abilityId: 'lantern-glow', evolvesTo: 'starflutter', evolveLevel: 11, habitatWeek: 5,
+    baseStats: { hp: 58, atk: 44, def: 62, spa: 62, spdDef: 64, spe: 46 },
+    sprite: LIFTLINGS.veilpupa.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'sparkle-wink' },
+      { level: 1, moveId: 'lantern-hum' },
+      { level: 3, moveId: 'breeze-nip' },
+      { level: 6, moveId: 'star-beam' },
+      { level: 11, moveId: 'cloud-draft' }
+    ]
+  },
+  starflutter: {
+    id: 'starflutter', name: 'Starflutter', types: ['Glow', 'Gale'], isStarter: false, stage: 2,
+    abilityId: 'tailwind-glide', evolvesTo: null, evolveLevel: null, habitatWeek: 5,
+    baseStats: { hp: 70, atk: 54, def: 60, spa: 78, spdDef: 74, spe: 80 },
+    sprite: LIFTLINGS.starflutter.portrait.src,
+    learnset: [
+      { level: 1, moveId: 'sparkle-wink' },
+      { level: 1, moveId: 'lantern-hum' },
+      { level: 3, moveId: 'breeze-nip' },
+      { level: 6, moveId: 'star-beam' },
+      { level: 11, moveId: 'cloud-draft' }
+    ]
   }
 };
 
+// Attach swappable manifest sprite metadata onto every species entry
+for (const [id, sp] of Object.entries(SPECIES)) {
+  const actor = LIFTLINGS[id];
+  if (actor) {
+    sp.sprite = actor.portrait.src;
+    sp.backSprite = actor.back.src;
+    sp.silhouetteSprite = actor.silhouette.src;
+    sp.menuSprite = actor.menu.src;
+    sp.motionProfile = actor.motionProfile;
+  }
+}
+
 export const STARTER_IDS = STARTER_LINES;
 
-export const WILD_FAMILY_IDS = ['dewkit', 'thornip', 'baskit', 'plumbit', 'breezow', 'lumashell'];
+export const WILD_FAMILY_IDS = [
+  'dewkit', 'thornip', 'baskit', 'plumbit', 'breezow', 'lumashell',
+  'sproutdrake', 'emberling', 'rivetkit', 'mossimp', 'duskgrub'
+];
 
 export const HABITAT_POOLS = {
   0: ['dewkit', 'thornip'],
-  1: ['thornip', 'plumbit'],
-  2: ['baskit', 'dewkit'],
-  3: ['plumbit', 'thornip'],
-  4: ['breezow', 'lumashell'],
-  5: ['lumashell', 'breezow']
+  1: ['thornip', 'sproutdrake', 'plumbit'],
+  2: ['baskit', 'emberling', 'dewkit'],
+  3: ['plumbit', 'rivetkit', 'thornip'],
+  4: ['breezow', 'mossimp', 'lumashell'],
+  5: ['lumashell', 'duskgrub', 'breezow']
 };
+
+export function getSpeciesFamilyIds(baseId) {
+  const ids = [];
+  let cur = SPECIES[baseId];
+  let guard = 0;
+  while (cur && guard < 4) {
+    ids.push(cur.id);
+    cur = cur.evolvesTo ? SPECIES[cur.evolvesTo] : null;
+    guard++;
+  }
+  return ids;
+}
 
 export function getSpecies(speciesId) {
   return SPECIES[speciesId] || SPECIES.mossby;
@@ -861,6 +1093,21 @@ export function getSpeciesSpriteSrc(speciesId, variant = 'default') {
   const sp = getSpecies(speciesId);
   void variant;
   return sp.sprite || LIFTLINGS.mossby.portrait.src;
+}
+
+export function getSpeciesBackSrc(speciesId) {
+  const sp = getSpecies(speciesId);
+  return sp.backSprite || LIFTLINGS.mossby.back.src;
+}
+
+export function getSpeciesSilhouetteSrc(speciesId) {
+  const sp = getSpecies(speciesId);
+  return sp.silhouetteSprite || LIFTLINGS.mossby.silhouette.src;
+}
+
+export function getSpeciesMenuSrc(speciesId) {
+  const sp = getSpecies(speciesId);
+  return sp.menuSprite || LIFTLINGS.mossby.menu.src;
 }
 
 export function getLiftlingDisplayName(inst) {

@@ -1,4 +1,5 @@
 import { paintDoll, paintPartner } from './doll.js';
+import { computeMotionTransform, drawLiftling, getLiftlingImage } from './partnerArt.js';
 import { CHARACTERS, LANDMARKS, SHEETS, trainerSprite } from '../data/sprites.js';
 import { MAP_COLS, TILE_SIZE as S } from './maps.js';
 
@@ -63,6 +64,25 @@ export function actorFrame(atlas, actor, dir, step = 0) {
   const key = 'human:' + id + ':' + dir + ':' + step;
   if (isHuman) return atlas(key, cell.size, cell.size, ctx => paintDoll(ctx, actor, dir, step));
 
+  // Swappable Liftling manifest sprites (pure ctx.drawImage(), zero getImageData()).
+  if (actor.artSource && !actor.overworld) {
+    const img = getLiftlingImage(cell.src);
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    return atlas('liftling:' + id + ':' + dir + ':' + step, cell.size, cell.size, ctx => {
+      const ok = drawLiftling(ctx, actor.id, {
+        x: 0,
+        y: 0,
+        size: cell.size,
+        dir,
+        accessory: actor.look || 'none',
+        motion: step > 0,
+        moving: step > 0,
+        timeSec: step * 0.2
+      });
+      return ok ? undefined : false;
+    });
+  }
+
   const img = spriteImage(cell.src);
   if (!img.complete || !img.naturalWidth) return null;
   let { size, x, y, flip } = cell;
@@ -99,10 +119,35 @@ export function actorFrame(atlas, actor, dir, step = 0) {
   });
 }
 
-export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0) {
+export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0, anim = null) {
+  const partner = actor.row == null;
+  if (partner && actor.artSource && !actor.overworld) {
+    // Normalize placeholder full-body partner size to ~0.75-0.85x Mana Seed Trainer height.
+    const size = 46;
+    const x = Math.round(wx) + S / 2;
+    const base = Math.max(size, Math.round(wy) + S - 2);
+    const timeSec = anim?.timeSec ?? 0;
+    const moving = anim?.moving ?? frame > 0;
+    const reduced = anim?.reduced ?? false;
+    const hopOffset = anim?.hopOffset ?? 0;
+    const xf = computeMotionTransform(actor.motionProfile, timeSec, { moving, reduced });
+    shadow(ctx, x, base - 2, Math.round(32 * xf.shadowScale), Math.round(9 * Math.max(0.7, xf.shadowScale)));
+    const ok = drawLiftling(ctx, actor.id, {
+      x: x - size / 2,
+      y: base - size + hopOffset + (reduced ? 0 : bob * 0.35),
+      size,
+      dir,
+      accessory: actor.look || 'none',
+      motion: true,
+      moving,
+      timeSec,
+      reduced,
+      particles: !moving && !!anim?.particles
+    });
+    if (ok) return;
+  }
   const image = actorFrame(atlas, actor, dir, frame);
   if (!image) return;
-  const partner = actor.row == null;
   const size = partner ? 48 : 64;
   const x = Math.round(wx) + S / 2, base = Math.max(size, Math.round(wy) + S - 3);
   shadow(ctx, x, base - 3, partner ? 38 : 30, 10);
@@ -210,13 +255,22 @@ export function drawFloatingTag(ctx, wx, wy, label, active = false) {
 }
 
 export function drawEmoteBubble(ctx, wx, wy, emoteId) {
-  if (['heart', 'sparkle', 'sweat', 'alert'].includes(emoteId)) {
+  if (['heart', 'sparkle', 'sweat', 'alert', 'note'].includes(emoteId)) {
     const x = Math.round(wx + S / 2), y = Math.max(2, Math.round(wy - 48));
     ctx.fillStyle = '#362238';
     ctx.fillRect(x - 18, y, 36, 29);
     ctx.fillRect(x - 4, y + 29, 8, 5);
     ctx.fillStyle = '#fffaeb';
     ctx.fillRect(x - 15, y + 3, 30, 23);
+    if (emoteId === 'note') {
+      ctx.fillStyle = '#2b7de0';
+      ctx.fillRect(x - 4, y + 7, 11, 3);
+      ctx.fillRect(x - 4, y + 7, 3, 12);
+      ctx.fillRect(x + 4, y + 7, 3, 10);
+      ctx.fillRect(x - 8, y + 17, 6, 5);
+      ctx.fillRect(x + 1, y + 15, 6, 5);
+      return;
+    }
     if (emoteId === 'alert') {
       ctx.fillStyle = '#d53132';
       ctx.fillRect(x - 3, y + 6, 6, 10);

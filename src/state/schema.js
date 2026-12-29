@@ -24,7 +24,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 10;
+export const SAVE_SCHEMA_VERSION = 11;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -350,11 +350,12 @@ function sanitizeRosterEntry(entry, level) {
     activeMoves,
     unlockedMoves: unlocked,
     abilityId: entry.abilityId && entry.abilityId === sp.abilityId ? entry.abilityId : (sp.abilityId || entry.abilityId),
-    variant: typeof entry.variant === 'string' && entry.variant ? entry.variant : 'default'
+    variant: typeof entry.variant === 'string' && entry.variant ? entry.variant : 'default',
+    preventEvolution: !!entry.preventEvolution
   };
 }
 
-function sanitizeRosterAndParty(rawRoster, rawParty, pet, level) {
+function sanitizeRosterAndParty(rawRoster, rawParty, pet, level, { isLegacy = false } = {}) {
   const seenUids = new Set();
   const roster = [];
   if (Array.isArray(rawRoster)) {
@@ -378,10 +379,10 @@ function sanitizeRosterAndParty(rawRoster, rawParty, pet, level) {
     });
     roster.push(sanitizeRosterEntry(starter, level));
     seenUids.add(starter.uid);
-  } else if ((pet === 0 || pet === 1 || pet === 2) && roster.some(r => r.uid === 'starter-0')) {
-    // Keep starter-0 evolved up to current level cleanly on migration
+  } else if (isLegacy && (pet === 0 || pet === 1 || pet === 2) && roster.some(r => r.uid === 'starter-0')) {
+    // Keep legacy pre-v11 starter-0 evolved up to current level cleanly on migration (unless evolution is locked).
     const st = roster.find(r => r.uid === 'starter-0');
-    if (st) {
+    if (st && !st.preventEvolution) {
       const oldName = SPECIES[st.speciesId]?.name;
       const evolvedId = getEvolvedSpeciesId(st.speciesId, level);
       if (evolvedId !== st.speciesId) {
@@ -404,6 +405,55 @@ function sanitizeRosterAndParty(rawRoster, rawParty, pet, level) {
     party.push(roster[0].uid);
   }
   return { roster, party };
+}
+
+function sanitizeDiscoveredSpecies(rawList, { roster = [], pet = null, level = 1, pendingEvolutions = [], isLegacy = false } = {}) {
+  const pendingTargets = new Set(pendingEvolutions.map(e => e.toSpeciesId));
+  const set = new Set();
+  if (Array.isArray(rawList)) {
+    for (const id of rawList) {
+      if (typeof id === 'string' && Object.hasOwn(SPECIES, id) && !pendingTargets.has(id)) set.add(id);
+    }
+  }
+  // Always ensure current roster species are discovered (unless awaiting its evolution cutscene).
+  for (const entry of roster) {
+    if (entry?.speciesId && Object.hasOwn(SPECIES, entry.speciesId) && !pendingTargets.has(entry.speciesId)) {
+      set.add(entry.speciesId);
+    }
+  }
+  // Auto-migrate legacy pre-v11 saves: discover adopted starter up to current stage only (no future spoilers).
+  if (isLegacy && (pet === 0 || pet === 1 || pet === 2)) {
+    const curStage = +(level >= 5) + +(level >= 11);
+    for (let st = 0; st <= curStage; st++) {
+      const spId = getStarterSpeciesId(pet, st);
+      if (!pendingTargets.has(spId)) set.add(spId);
+    }
+  }
+  return [...set];
+}
+
+function sanitizePendingEvolutions(rawList, roster = []) {
+  if (!Array.isArray(rawList)) return [];
+  const uids = new Set(roster.map(r => r.uid));
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const uid = String(item.uid || '');
+    const fromSpeciesId = String(item.fromSpeciesId || '');
+    const toSpeciesId = String(item.toSpeciesId || '');
+    if (!uids.has(uid) || !SPECIES[fromSpeciesId] || !SPECIES[toSpeciesId] || fromSpeciesId === toSpeciesId) continue;
+    const key = `${uid}:${fromSpeciesId}:${toSpeciesId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      uid,
+      fromSpeciesId,
+      toSpeciesId,
+      nickname: String(item.nickname || SPECIES[fromSpeciesId].name).replace(/\s+/g, ' ').trim().slice(0, 18)
+    });
+  }
+  return out;
 }
 
 export function createDefaultSave(defaultStart = '2026-12-28') {
@@ -435,6 +485,8 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     overworldPos: createDefaultOverworldPos(),
     roster: [],
     party: [],
+    discoveredSpecies: [],
+    pendingEvolutions: [],
     inventory: createDefaultInventory(),
     campDecor: { owned: [], placed: [] },
     stickers: [],
@@ -494,9 +546,18 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     raidState: sanitizeRaidState(raw.raidState)
   };
   const level = countVisitsFromSave(migrated) + 1;
-  const rp = sanitizeRosterAndParty(raw.roster, raw.party, pet, level);
+  const isLegacy = (raw.schemaVersion || 1) < 11;
+  const rp = sanitizeRosterAndParty(raw.roster, raw.party, pet, level, { isLegacy });
   migrated.roster = rp.roster;
   migrated.party = rp.party;
+  migrated.pendingEvolutions = sanitizePendingEvolutions(raw.pendingEvolutions, rp.roster);
+  migrated.discoveredSpecies = sanitizeDiscoveredSpecies(raw.discoveredSpecies, {
+    roster: rp.roster,
+    pet,
+    level,
+    pendingEvolutions: migrated.pendingEvolutions,
+    isLegacy
+  });
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
   migrated.trainerName = migrated.trainer.name;
   migrated.story = hydrateStory(raw.story, migrated, hasSaveProgress(migrated));
@@ -660,6 +721,12 @@ export function validateSaveBackup(raw, currentDb = null) {
         errors.push(`roster[${i}] has unknown speciesId "${entry.speciesId}".`);
       }
     });
+  }
+  if (raw.discoveredSpecies != null && !Array.isArray(raw.discoveredSpecies)) {
+    errors.push('discoveredSpecies must be an array.');
+  }
+  if (raw.pendingEvolutions != null && !Array.isArray(raw.pendingEvolutions)) {
+    errors.push('pendingEvolutions must be an array.');
   }
   if (raw.party != null && !Array.isArray(raw.party)) {
     errors.push('party must be an array.');

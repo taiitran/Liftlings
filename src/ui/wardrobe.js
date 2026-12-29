@@ -1,9 +1,11 @@
 import { ACCENTS, ARCHETYPE_BY_BUILD, BUILDS, GEAR, HAIR, HAIR_COLORS, GENDERS, EYES, OUTFITS, PANTS, SKIN, SLOTS, appearance, hairFor } from '../data/wardrobe.js';
 import { CHARACTERS, LIFTLINGS } from '../data/sprites.js';
 import { wardrobe } from '../state/wardrobe.js';
-import { getLeadLiftling } from '../state/selectors.js';
+import { getLeadLiftling, getLevel } from '../state/selectors.js';
+import { getEvolvedSpeciesId, getSpecies } from '../data/creatures.js';
 import { actorFrame, dressed, createAtlas, drawEmoteBubble } from '../world/sprites.js';
 import { onDollLoad } from '../world/doll.js';
+import { onLiftlingLoad } from '../world/partnerArt.js';
 import { button, esc, npcAvatar, partnerImage, renderTrainerAvatar } from './kit.js';
 
 // One shared portrait clock. Detached modals retain no animation callbacks.
@@ -35,10 +37,12 @@ export function startPortraits() {
   }
   const timer = setInterval(draw, 85);
   const unsubscribeDoll = onDollLoad(draw);
+  const unsubscribeLiftling = onLiftlingLoad(draw);
   document.addEventListener('input', draw);
   if (import.meta.hot) import.meta.hot.dispose(() => {
     clearInterval(timer);
     unsubscribeDoll();
+    unsubscribeLiftling();
     document.removeEventListener('input', draw);
   });
 }
@@ -224,5 +228,16 @@ export function renderWardrobe(db, slot = 'hat') {
         ${model(id)}<strong>${OUTFITS[db.trainer.appearance.gender][id] || item?.label || 'None'}</strong><small>${action}</small></button>`;
     }).join('')}</div>
     <p class="small-note">Earn Guild Stamps from Story chapters. Gear is cosmetic and never changes battle stats.</p>
+    ${slot === 'partner' && lead && getSpecies(lead.speciesId)?.evolvesTo ? `
+      <div class="line wrap" style="margin-top:10px">
+        <span class="small-note">${lead.preventEvolution ? 'Evolution is paused for ' + esc(lead.nickname || 'your partner') + '.' : 'Evolve automatically when reaching the next stage.'}</span>
+        <div class="party-btns tight">
+          ${!lead.preventEvolution && getEvolvedSpeciesId(lead.speciesId, getLevel(db)) !== lead.speciesId
+            ? button(`pevonow:${lead.uid}`, 'Evolve Now', 'btn gold sm')
+            : ''}
+          ${button(`pevolock:${lead.uid}`, lead.preventEvolution ? 'Unlock Evolution' : 'Prevent Evolution', 'btn sm')}
+        </div>
+      </div>
+    ` : ''}
   </div>`;
 }

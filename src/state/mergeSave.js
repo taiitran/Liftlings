@@ -164,6 +164,7 @@ export function mergeSaveProgress(older, newer) {
     badges: mergeBadges(older.badges, newer.badges),
     seenStoryBeats: { ...older.seenStoryBeats, ...newer.seenStoryBeats },
     stickers: union(older.stickers, newer.stickers),
+    discoveredSpecies: union(older.discoveredSpecies, newer.discoveredSpecies),
     unlockedTitles: union(older.unlockedTitles, newer.unlockedTitles),
     campDecor: { ...newer.campDecor, owned: union(older.campDecor.owned, newer.campDecor.owned) },
     inventory: { ...newer.inventory, manuals: union(older.inventory.manuals, newer.inventory.manuals) },
@@ -187,6 +188,7 @@ export function mergeSaveProgress(older, newer) {
       nickname: (a.nicknameEditedAt || 0) > (b.nicknameEditedAt || 0) ? a.nickname : b.nickname,
       nicknameEditedAt: Math.max(a.nicknameEditedAt || 0, b.nicknameEditedAt || 0),
       unlockedMoves: union(a.unlockedMoves, b.unlockedMoves) })).map(entry => {
+    if (entry.preventEvolution) return entry;
     const speciesId = getEvolvedSpeciesId(entry.speciesId, level);
     const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
     return { ...entry, speciesId, nickname };

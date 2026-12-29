@@ -1,6 +1,6 @@
 import { appearance, gearFor } from '../data/wardrobe.js';
 import { CHARACTERS, trainerSprite } from '../data/sprites.js';
-import { getSpeciesSpriteSrc, getStarterSpeciesId } from '../data/creatures.js';
+import { getSpecies, getSpeciesSilhouetteSrc, getSpeciesSpriteSrc, getStarterSpeciesId } from '../data/creatures.js';
 import { CELL } from '../data/humanSprites.js';
 
 function doll(sprite, look) {
@@ -28,6 +28,41 @@ export function partnerImage(inst, label = '', cls = '', directional = false) {
   if (!directional && item === 'none') return '<img class="' + cls + '" src="' + src + '" alt="' + esc(label) + '" draggable="false">';
   return '<canvas width="96" height="96" role="img" aria-label="' + esc(label) + '" class="pet-art ' + cls
     + '" data-pet-art="' + esc(inst.speciesId) + '" data-item="' + item + '"></canvas>';
+}
+
+/**
+ * Spoiler-free Dex/evolution preview helper using pre-baked `_silhouette.png`
+ * assets (ZERO CSS brightness(0) hack, ZERO runtime getImageData()).
+ */
+export function maskSpeciesInfo(speciesId, discoveredSet) {
+  const sp = getSpecies(speciesId);
+  const discovered = discoveredSet instanceof Set
+    ? discoveredSet.has(speciesId)
+    : Array.isArray(discoveredSet)
+      ? discoveredSet.includes(speciesId)
+      : false;
+  if (discovered) {
+    return {
+      discovered: true,
+      name: sp.name,
+      typeLabel: sp.types.join(' / '),
+      sprite: getSpeciesSpriteSrc(speciesId),
+      alt: sp.name
+    };
+  }
+  return {
+    discovered: false,
+    name: '???',
+    typeLabel: '???',
+    sprite: getSpeciesSilhouetteSrc(speciesId),
+    alt: 'Undiscovered Liftling'
+  };
+}
+
+export function speciesPreviewImage(speciesId, discoveredSet, cls = '') {
+  const info = maskSpeciesInfo(speciesId, discoveredSet);
+  return '<img class="' + cls + (info.discovered ? '' : ' silhouette-img') + '" src="' + esc(info.sprite)
+    + '" alt="' + esc(info.alt) + '" draggable="false">';
 }
 
 export const esc = x => String(x ?? '')

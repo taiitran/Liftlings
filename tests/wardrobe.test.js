@@ -37,7 +37,7 @@ test('v7 style, accent, rival, story, workout and starter survive migration and 
       trainer: { name: 'Ari', title: 'keeper', style, accent }, rival: { name: 'Sol', archetype: 'monk' },
       story: { introComplete: true, claimed: { [CHAPTERS[0].id]: { at: 50 } } } };
     const db = migrateSave(raw);
-    assert.equal(db.schemaVersion, 10);
+    assert.equal(db.schemaVersion, 11);
     assert.equal(db.trainer.name, 'Ari');
     assert.equal(db.trainer.title, 'keeper');
     assert.equal(db.trainer.appearance.accentColor, accent);

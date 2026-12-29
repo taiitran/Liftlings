@@ -185,23 +185,131 @@ export function createStore(storage = globalThis.localStorage) {
     return persist();
   }
 
+  function discoverSpeciesInternal(speciesId) {
+    if (!speciesId || !SPECIES[speciesId]) return false;
+    db.discoveredSpecies ??= [];
+    if (db.discoveredSpecies.includes(speciesId)) return false;
+    db.discoveredSpecies.push(speciesId);
+    return true;
+  }
+
+  function discoverSpecies(speciesId) {
+    const added = discoverSpeciesInternal(speciesId);
+    if (added) persist();
+    return added;
+  }
+
+  function isSpeciesDiscovered(speciesId) {
+    return (db.discoveredSpecies || []).includes(speciesId);
+  }
+
+  function getPendingEvolutions() {
+    return (db.pendingEvolutions || []).slice();
+  }
+
+  function completePendingEvolution(uid) {
+    const list = db.pendingEvolutions || [];
+    const idx = list.findIndex(e => e.uid === uid);
+    if (idx < 0) return null;
+    const [done] = list.splice(idx, 1);
+    db.pendingEvolutions = list;
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (inst && SPECIES[done.toSpeciesId]) {
+      const oldName = SPECIES[inst.speciesId]?.name;
+      inst.speciesId = done.toSpeciesId;
+      inst.abilityId = SPECIES[done.toSpeciesId].abilityId;
+      if (inst.nickname === oldName) inst.nickname = SPECIES[done.toSpeciesId].name;
+    }
+    discoverSpeciesInternal(done.toSpeciesId);
+    persist();
+    return done;
+  }
+
+  function cancelPendingEvolution(uid) {
+    const list = db.pendingEvolutions || [];
+    const idx = list.findIndex(e => e.uid === uid);
+    if (idx < 0) return null;
+    const [cancelled] = list.splice(idx, 1);
+    db.pendingEvolutions = list;
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (inst && SPECIES[cancelled.fromSpeciesId]) {
+      const toName = SPECIES[cancelled.toSpeciesId]?.name;
+      inst.speciesId = cancelled.fromSpeciesId;
+      inst.abilityId = SPECIES[cancelled.fromSpeciesId].abilityId;
+      if (inst.nickname === toName) inst.nickname = cancelled.nickname || SPECIES[cancelled.fromSpeciesId].name;
+    }
+    persist();
+    return { ...cancelled, cancelled: true };
+  }
+
+  function setPreventEvolution(uid, locked) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst) return false;
+    inst.preventEvolution = !!locked;
+    if (inst.preventEvolution) {
+      db.pendingEvolutions = (db.pendingEvolutions || []).filter(e => e.uid !== uid);
+    }
+    return persist();
+  }
+
+  function triggerEvolutionNow(uid) {
+    const inst = (db.roster || []).find(r => r.uid === uid);
+    if (!inst || inst.preventEvolution) return null;
+    const lv = getLevel(db);
+    const evolvedId = getEvolvedSpeciesId(inst.speciesId, lv);
+    if (!evolvedId || evolvedId === inst.speciesId || !SPECIES[evolvedId]) return null;
+    db.pendingEvolutions ??= [];
+    const existing = db.pendingEvolutions.find(e => e.uid === uid && e.toSpeciesId === evolvedId);
+    if (existing) return existing;
+    const entry = {
+      uid: inst.uid,
+      fromSpeciesId: inst.speciesId,
+      toSpeciesId: evolvedId,
+      nickname: inst.nickname || SPECIES[inst.speciesId].name
+    };
+    db.pendingEvolutions.push(entry);
+    persist();
+    return entry;
+  }
+
   function applyLevelUpToRoster(oldLevel, newLevel) {
     const evolutions = [];
     const movePrompts = [];
     const autoEquipped = [];
     const partySet = new Set(db.party || []);
+    db.pendingEvolutions ??= [];
     for (const inst of (db.roster || [])) {
       // Only party Liftlings (or starter-0) receive level-up prompts cleanly
       const spBefore = SPECIES[inst.speciesId];
       if (!spBefore) continue;
-      const evolvedId = getEvolvedSpeciesId(inst.speciesId, newLevel);
-      if (evolvedId !== inst.speciesId && SPECIES[evolvedId]) {
-        const prevName = inst.nickname || spBefore.name;
-        const spAfter = SPECIES[evolvedId];
-        inst.speciesId = evolvedId;
-        inst.abilityId = spAfter.abilityId;
-        if (prevName === spBefore.name) inst.nickname = spAfter.name;
-        evolutions.push({ uid: inst.uid, fromName: spBefore.name, toName: spAfter.name, speciesId: evolvedId });
+      if (!inst.preventEvolution) {
+        const evolvedId = getEvolvedSpeciesId(inst.speciesId, newLevel);
+        if (evolvedId !== inst.speciesId && SPECIES[evolvedId]) {
+          const fromSpeciesId = inst.speciesId;
+          const prevName = inst.nickname || spBefore.name;
+          const spAfter = SPECIES[evolvedId];
+          inst.speciesId = evolvedId;
+          inst.abilityId = spAfter.abilityId;
+          if (prevName === spBefore.name) inst.nickname = spAfter.name;
+          const evoEntry = {
+            uid: inst.uid,
+            fromSpeciesId,
+            toSpeciesId: evolvedId,
+            fromName: spBefore.name,
+            toName: spAfter.name,
+            nickname: prevName,
+            speciesId: evolvedId
+          };
+          evolutions.push(evoEntry);
+          if (!db.pendingEvolutions.some(e => e.uid === inst.uid && e.toSpeciesId === evolvedId)) {
+            db.pendingEvolutions.push({
+              uid: inst.uid,
+              fromSpeciesId,
+              toSpeciesId: evolvedId,
+              nickname: prevName
+            });
+          }
+        }
       }
       const newlyUnlocked = getNewlyUnlockedMoves(inst.speciesId, oldLevel, newLevel);
       for (const moveId of newlyUnlocked) {
@@ -225,7 +333,8 @@ export function createStore(storage = globalThis.localStorage) {
     const speciesId = getStarterSpeciesId(petIdx, +(lv >= 5) + +(lv >= 11));
     const starter = createLiftlingInstance({ uid: 'starter-0', speciesId, level: lv, nickname });
     if (nickname.trim()) starter.nicknameEditedAt = Date.now();
-    return { pet: petIdx, roster: [...db.roster, starter], party: db.party.length ? db.party : [starter.uid] };
+    const discoveredSpecies = [...new Set([...(db.discoveredSpecies || []), speciesId])];
+    return { pet: petIdx, roster: [...db.roster, starter], party: db.party.length ? db.party : [starter.uid], discoveredSpecies };
   }
 
   function adoptStarter(petIdx, nickname = '') {
@@ -311,6 +420,7 @@ export function createStore(storage = globalThis.localStorage) {
     inst.accessory = 'none';
     inst.accessoryEditedAt = 0;
     db.roster.push(inst);
+    discoverSpeciesInternal(speciesId);
     let addedToParty = false;
     if (addToPartyIfSpace && db.party.length < 4) {
       db.party.push(inst.uid);
@@ -696,6 +806,7 @@ export function createStore(storage = globalThis.localStorage) {
     if (!d || !totalSets(d)) return null;
     const oldLevel = getLevel(db);
     const prevRosterJson = JSON.stringify(db.roster || []);
+    const prevPendingEvoJson = JSON.stringify(db.pendingEvolutions || []);
 
     if (isFrontierKey(id)) {
       const fid = frontierIdFromKey(id);
@@ -738,6 +849,7 @@ export function createStore(storage = globalThis.localStorage) {
         db.frontierStamps.pop();
         db.drafts[id] = d;
         db.roster = JSON.parse(prevRosterJson);
+        db.pendingEvolutions = JSON.parse(prevPendingEvoJson);
         db.raidState = JSON.parse(prevRaidJson);
         db.stickers = JSON.parse(prevStickersJson);
         db.unlockedTitles = JSON.parse(prevTitlesJson);
@@ -789,6 +901,7 @@ export function createStore(storage = globalThis.localStorage) {
       delete db.logs[id];
       db.drafts[id] = d;
       db.roster = JSON.parse(prevRosterJson);
+      db.pendingEvolutions = JSON.parse(prevPendingEvoJson);
       db.raidState = JSON.parse(prevRaidJson);
       db.stickers = JSON.parse(prevStickersJson);
       db.unlockedTitles = JSON.parse(prevTitlesJson);
@@ -943,6 +1056,13 @@ export function createStore(storage = globalThis.localStorage) {
     grantInventoryItem,
     grantManual,
     awardSticker,
+    discoverSpecies,
+    isSpeciesDiscovered,
+    getPendingEvolutions,
+    completePendingEvolution,
+    cancelPendingEvolution,
+    setPreventEvolution,
+    triggerEvolutionNow,
     buyShopItem,
     toggleDecorPlaced,
     recordBattleResult,

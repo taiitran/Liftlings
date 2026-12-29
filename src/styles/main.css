@@ -99,8 +99,8 @@ dialog .btn{margin-top:12px}
 dialog .actions .btn,dialog .card .actions .btn,dialog .inline-actions .btn{margin-top:8px}
 .trio{display:flex;gap:6px;margin:14px 0 25px}
 .tile{width:33%;display:grid;align-content:end;gap:7px;text-align:center;font-size:14px}
-.tile img{width:100%;height:clamp(74px,22vw,120px);object-position:bottom}
-.locked img{filter:brightness(0) opacity(.76)}
+.tile img{width:100%;height:clamp(74px,22vw,120px);object-position:bottom;image-rendering:pixelated}
+.locked img,.silhouette-img{image-rendering:pixelated;opacity:.92}
 .card{background:#fffef8;border:2px solid #c8ba98;border-radius:9px;padding:13px;margin:14px 0}
 .card.active-card{border:3px solid var(--ink);background:#fff9dc}
 .card.err-card{border:2px solid #b5322a;background:#fff0ee}
@@ -275,8 +275,8 @@ nav.quick-dock .btn span{white-space:nowrap;overflow:hidden;text-overflow:ellips
 .dlg-count{font-family:bit,monospace;font-size:12px;color:var(--dim)}
 .dlg-skip{font-size:12px;font-weight:700;padding:4px 10px;min-height:30px;border:2px solid var(--ink);border-radius:7px;background:#efe4c6}
 .dlg-body{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
-.dlg-portrait{width:54px;height:54px;flex:none;display:grid;place-items:center;border:3px solid var(--ink);border-radius:10px;background:#eef5e6;overflow:hidden}
-.dlg-portrait :is(img,.pet-art){width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+.dlg-portrait{width:64px;height:64px;padding:3px;box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;border:3px solid var(--ink);border-radius:10px;background:#eef5e6;overflow:hidden}
+.dlg-portrait :is(img,.pet-art,.creator-avatar){display:block;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;image-rendering:pixelated;object-fit:contain;object-position:center center}
 .dlg-text-wrap{flex:1;min-width:0;display:grid;gap:8px}
 .dlg-text{font-size:15px;line-height:1.42;min-height:2.8em;color:var(--ink)}
 .dlg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -759,7 +759,7 @@ dialog.guild-sheet {
 /* Shared pixel frames, anchored above the lower safe area. */
 img, canvas { image-rendering: pixelated; }
 .rpg-camp { padding-top: max(72px, calc(env(safe-area-inset-top) + 58px)); }
-.dlg-portrait .creator-avatar { width: 64px; height: 64px; }
+.dlg-portrait .creator-avatar { width: 100%; height: 100%; }
 .dlg-nameplate, .dlg-text { overflow-wrap: anywhere; }
 .story-dialogue, .creator-dialogue {
   border: 2px solid var(--ink);
@@ -954,4 +954,29 @@ dialog:has([data-creator-form="customize"]) { width: min(720px,96vw); padding-in
   .look-step { grid-template-columns: 44px 38px minmax(0,1fr) 38px; }
   .look-step button { width: 38px; }
   .creator-form .look-step select { font-size: 13px; }
+}
+
+/* Crisp pixel rendering for Liftlings placeholder sprites & Evolution Cutscene (Phase 6D.2) */
+.hud-pet-img,
+.party-sprite,
+.summary-sprite,
+.creator-starters img,
+.tc-pet img,
+.dlg-portrait img {
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+.evo-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:18px;background:radial-gradient(circle at 50% 42%,#486394 0%,#233052 38%,#141c32 68%,#0c1120 100%)}
+.evo-stage{position:relative;width:min(460px,94vw);display:flex;flex-direction:column;align-items:center;gap:18px}
+.evo-backdrop{display:none}
+.evo-canvas-wrap{position:relative;width:220px;height:220px;display:grid;place-items:center}
+#evo-canvas{width:220px;height:220px;image-rendering:pixelated;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+.evo-flash{position:absolute;inset:-24px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fffef0 0%,#fff2a8 45%,transparent 72%);opacity:0;transition:opacity 60ms linear}
+.evo-textbox{width:100%;padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.evo-line{font-family:bit,monospace;font-size:clamp(15px,3.6vw,19px);line-height:1.4;color:var(--ink)}
+.evo-controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.evo-controls .btn{margin-top:0}
+.evo-controls .btn[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){
+  .evo-flash{transition:opacity 240ms ease}
 }

@@ -1,0 +1,92 @@
+LIFTLINGS — PLACEHOLDER CREATURE SPRITE CREDITS
+================================================
+
+The temporary creature sprites inside public/sprites/liftlings/ are sourced
+strictly as swappable placeholder art from the open-source Tuxemon project:
+  https://github.com/Tuxemon/Tuxemon
+
+All Liftlings species IDs, names, types, stats, movesets, evolution logic,
+and lore remain 100% original and decoupled from Tuxemon. Each placeholder
+PNG can be replaced with original Liftlings artwork with zero code changes.
+
+Per-sprite attribution extracted from Tuxemon ATTRIBUTIONS.md:
+--------------------------------------------------------------
+
+mossby (placeholder: anoleaf):
+  ["Anoleaf"](https://wiki.tuxemon.org/index.php?title=Anoleaf) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+mossbell (placeholder: gectile):
+  ["Gectile"](https://wiki.tuxemon.org/index.php?title=Gectile) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+grovecrest (placeholder: velocitile):
+  ["Velocitile"](https://wiki.tuxemon.org/index.php?title=Velocitile) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+cinder (placeholder: agnite):
+  ["Agnite"](https://wiki.tuxemon.org/index.php?title=Agnite) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo), [Sanglorian](https://wiki.tuxemon.org/index.php?title=Sanglorian), and [extyrannomon](https://wiki.tuxemon.org/index.php?title=Extyrannomon&action=edit&redlink=1) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+flintuff (placeholder: agnidon):
+  ["Agnidon"](https://wiki.tuxemon.org/index.php?title=Agnidon) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+solram (placeholder: agnigon):
+  ["Agnigon"](https://wiki.tuxemon.org/index.php?title=Agnigon) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+ripplet (placeholder: tweesher):
+  ["Tweesher"](https://wiki.tuxemon.org/index.php?title=Tweesher) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo) and [DevilDman](https://wiki.tuxemon.org/index.php?title=DevilDman) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+tideroll (placeholder: heronquak):
+  ["Heronquak"](https://wiki.tuxemon.org/index.php?title=Heronquak) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo) and [DevilDman](https://wiki.tuxemon.org/index.php?title=DevilDman) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+oceara (placeholder: eaglace):
+  ["Eaglace"](https://wiki.tuxemon.org/index.php?title=Eaglace) by [Leo](https://wiki.tuxemon.org/index.php?title=Leo) and [DevilDman](https://wiki.tuxemon.org/index.php?title=DevilDman) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+dewkit (placeholder: dollfin):
+  ["Dollfin"](http://forum.tuxemon.org/viewtopic.php?id=43) by [Cavalcadeur](https://wiki.tuxemon.org/Cavalcadeur) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+dewmellow (placeholder: bigfin):
+  ["Bigfin"](http://forum.tuxemon.org/viewtopic.php?id=43) by [Cavalcadeur](https://wiki.tuxemon.org/Cavalcadeur) and [rsg167](https://wiki.tuxemon.org/Rsg167) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+thornip (placeholder: aardorn):
+  ["Aardorn"](https://wiki.tuxemon.org/index.php?title=Aardorn) by [Magic-Purple-Hermit](https://wiki.tuxemon.org/index.php?title=Magic-Purple-Hermit) is licensed under [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+bramblet (placeholder: aardart):
+  ["Arrdart"](https://wiki.tuxemon.org/index.php?title=Aardart) by [Magic-Purple-Hermit](https://wiki.tuxemon.org/index.php?title=Magic-Purple-Hermit) is licensed under [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+baskit (placeholder: merlicun):
+  ["Merlicun"](https://wiki.tuxemon.org/index.php?title=Merlicun) by [Princess-pheonix](https://wiki.tuxemon.org/index.php?title=Princess-phoenix) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+sunscutt (placeholder: firomenis):
+  ["Firomenis"](https://wiki.tuxemon.org/index.php?title=Firomenis) by [Princess-pheonix](https://wiki.tuxemon.org/index.php?title=Princess-phoenix) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+plumbit (placeholder: selket):
+  ["Selket"](https://wiki.tuxemon.org/index.php?title=Selket) by [Catch Challenger](https://wiki.tuxemon.org/index.php?title=Catch_Challenger) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+pebblord (placeholder: selmatek):
+  ["Selmatek"](https://wiki.tuxemon.org/index.php?title=Selmatek) by [Catch Challenger](https://wiki.tuxemon.org/index.php?title=Catch_Challenger) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+breezow (placeholder: flacono):
+  ["Falcono"](https://wiki.tuxemon.org/index.php?title=Falcono) by [Catch Challenger](https://wiki.tuxemon.org/index.php?title=Catch_Challenger) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+galewing (placeholder: corvix):
+  ["Corvix"](https://wiki.tuxemon.org/index.php?title=Corvix) by [Catch Challenger](https://wiki.tuxemon.org/index.php?title=Catch_Challenger) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+lumashell (placeholder: cairfrey):
+  ["Cairfrey"](https://wiki.tuxemon.org/index.php?title=Cairfrey) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+lumaspire (placeholder: possessun):
+  ["Possessun"](https://wiki.tuxemon.org/index.php?title=Possessun) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+sproutdrake (placeholder: chloragon):
+  ["Chloragon"](https://wiki.tuxemon.org/index.php?title=Chloragon) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+fernwyrm (placeholder: sapragon):
+  ["Sapragon"](https://wiki.tuxemon.org/index.php?title=Sapragon) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+sylvancrest (placeholder: dragarbor):
+  ["Dragarbor"](https://wiki.tuxemon.org/index.php?title=Dragarbor) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+emberling (placeholder: cardiling):
+  ["Cardiling"](https://wiki.tuxemon.org/index.php?title=Cardiling) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) and [Kyu](https://wiki.tuxemon.org/index.php?title=Kyu&action=edit&redlink=1) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+pyreplume (placeholder: cardiwing):
+  ["Cardiwing"](https://wiki.tuxemon.org/index.php?title=Cardiwing) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+solarwing (placeholder: cardinale):
+  ["Cardinale"](https://wiki.tuxemon.org/index.php?title=Cardinale) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+rivetkit (placeholder: wrougon):
+  ["Wrougon"](https://wiki.tuxemon.org/index.php?title=Wrougon) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) and [Chickenshowman](https://forum.tuxemon.org/thread.php?id=192#p1748) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+ironscale (placeholder: allagon):
+  ["Allagon"](https://wiki.tuxemon.org/index.php?title=Allagon) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) and [Chickenshowman](https://forum.tuxemon.org/thread.php?id=192#p1748) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+ferricrest (placeholder: ferricran):
+  ["Ferricran"](https://wiki.tuxemon.org/index.php?title=Ferricran) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) and [Chickenshowman](https://forum.tuxemon.org/thread.php?id=192#p1748) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+mossimp (placeholder: lambert):
+  ["Lambert"](https://forum.tuxemon.org/viewtopic.php?pid=406#p406) by [Sanglorian](https://wiki.tuxemon.org/index.php?title=Sanglorian) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+briarkin (placeholder: legko):
+  ["Legko"](https://wiki.tuxemon.org/index.php?title=Legko) by [Sanglorian](https://wiki.tuxemon.org/index.php?title=Sanglorian) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+thornarch (placeholder: moloch):
+  ["Moloch"](https://wiki.tuxemon.org/index.php?title=Moloch) by [Sanglorian](https://wiki.tuxemon.org/index.php?title=Sanglorian) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+duskgrub (placeholder: vamporm):
+  ["Vamporm"](https://wiki.tuxemon.org/index.php?title=Vamporm) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+veilpupa (placeholder: dracune):
+  ["Dracune"](https://wiki.tuxemon.org/index.php?title=Dracune) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+starflutter (placeholder: fluttaflap):
+  ["Fluttaflap"](https://wiki.tuxemon.org/index.php?title=Fluttaflap) by [Spalding004](https://wiki.tuxemon.org/index.php?title=Spalding004) is licensed under [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+License summary: Sprites are licensed by their respective artists under
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/) or
+CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/) as noted above.
+Adapted by cropping, trimming transparent borders, packing 2-frame menu strips,
+and generating solid-ink silhouette masks for spoiler-free discovery UI.

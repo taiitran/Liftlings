@@ -29,9 +29,18 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
   let onDoneCb = null;
   let actionBtn = null;
   let active = false;
+  let closedAt = 0;
 
   const isReduced = () =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const isDesktopPointer = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+
+  function promptText(doneTyping, isLast) {
+    if (!doneTyping) return isDesktopPointer() ? 'Press Space / Tap to finish' : 'Tap to finish';
+    if (isLast) return isDesktopPointer() ? 'Press Space / Tap to close ▾' : 'Tap to close ▾';
+    return isDesktopPointer() ? 'Press Space / Tap to continue ▸' : 'Tap to continue ▸';
+  }
 
   function clearTimer() {
     if (timer != null) {
@@ -50,6 +59,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     onDoneCb = null;
     actionBtn = null;
     active = false;
+    closedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (rootEl) {
       rootEl.innerHTML = '';
       rootEl.hidden = true;
@@ -91,7 +101,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
               ${isLast && doneTyping && actionBtn
                 ? `<button type="button" class="btn gold sm dlg-cta" data-dlg="cta">${esc(actionBtn.label)}</button>`
                 : ''}
-              <span class="dlg-prompt">${doneTyping ? (isLast ? 'Tap to close ▾' : 'Tap to continue ▸') : 'Tap to finish'}</span>
+              <span class="dlg-prompt">${promptText(doneTyping, isLast)}</span>
             </div>
           </div>
         </div>
@@ -118,7 +128,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
       if (textEl) textEl.textContent = String(line.text || '').slice(0, shownChars);
       if (shownChars >= len) {
         clearTimer();
-        if (promptEl) promptEl.textContent = idx === queue.length - 1 ? 'Tap to close ▾' : 'Tap to continue ▸';
+        if (promptEl) promptEl.textContent = promptText(true, idx === queue.length - 1);
         if (idx === queue.length - 1 && actionBtn) renderFrame();
       }
     }, 28);
@@ -162,18 +172,24 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     if (!active) return;
     if (ev.key === 'Escape') {
       ev.preventDefault();
+      ev.stopImmediatePropagation?.();
       close(true);
     } else if (ev.key === ' ' || ev.key === 'Enter') {
       ev.preventDefault();
+      ev.stopImmediatePropagation?.();
       advance();
     }
   }
 
   rootEl?.addEventListener('click', handleClick);
-  if (typeof window !== 'undefined') window.addEventListener('keydown', handleKey);
+  if (typeof window !== 'undefined') window.addEventListener('keydown', handleKey, true);
 
   return {
     isOpen: () => active,
+    justClosed: () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      return !active && closedAt > 0 && (now - closedAt) < 220;
+    },
     play(lines, { onDone = null, action = null } = {}) {
       if (!Array.isArray(lines) || !lines.length) {
         if (onDone) onDone({ skipped: false });
@@ -192,7 +208,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     destroy() {
       clearTimer();
       rootEl?.removeEventListener('click', handleClick);
-      if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKey);
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', handleKey, true);
     }
   };
 }

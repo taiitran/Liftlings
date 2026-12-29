@@ -1,7 +1,9 @@
 import { CELL, HUMAN_SHEET, MANA_SEED_DIRS, NPC_DIRECTIONS, NPC_FILES } from './humanSprites.js';
+import { LIFTLINGS_MANIFEST } from './liftlingSprites.js';
 
 // Physical atlas order is independent of party, encounter and Pokédex ordering.
-// Each pair of follower cells was quantized against its own 96px portrait.
+// Human characters use Mana Seed Demo 2.0 sheets; Liftlings load from the
+// swappable public/sprites/liftlings/manifest.json pack (zero runtime coupling).
 export const SHEETS = {
   followers: './followers.png',
   characters: HUMAN_SHEET,
@@ -13,23 +15,47 @@ export const STARTER_LINES = [
   ['cinder', 'flintuff', 'solram'],
   ['ripplet', 'tideroll', 'oceara']
 ];
-const starterRows = [0, 1, 2].flatMap(stage => STARTER_LINES.map((line, i) =>
-  [line[stage], `./${stage}${i}.png`]));
-const wildRows = [
-  'dewkit', 'dewmellow', 'thornip', 'bramblet', 'baskit', 'sunscutt',
-  'plumbit', 'pebblord', 'breezow', 'galewing', 'lumashell', 'lumaspire'
-].map(id => [id, `./wild/${id}.png`]);
 
 function cell(src, col, row, size, flip = false) {
   return { src, x: col * size, y: row * size, size, flip };
 }
 
-export const LIFTLINGS = Object.fromEntries([...starterRows, ...wildRows].map(([id, src], row) => {
-  const portrait = cell(src, 0, 0, 96);
-  const left = cell(SHEETS.followers, 0, row, 96);
-  const up = cell(SHEETS.followers, 1, row, 96);
-  return [id, { id, portrait, battle: portrait, facing: { down: portrait, left, right: { ...left, flip: true }, up } }];
-}));
+function liftlingCell(src, width, height, flip = false) {
+  return { src, x: 0, y: 0, size: 96, width, height, flip };
+}
+
+export const LIFTLINGS = Object.fromEntries(
+  Object.entries(LIFTLINGS_MANIFEST.species).map(([id, meta]) => {
+    const portrait = liftlingCell(meta.front, meta.width, meta.height, false);
+    const back = liftlingCell(meta.back, meta.backWidth || meta.width, meta.backHeight || meta.height, false);
+    const silhouette = liftlingCell(meta.silhouette, meta.width, meta.height, false);
+    const left = liftlingCell(meta.front, meta.width, meta.height, false);
+    const right = liftlingCell(meta.front, meta.width, meta.height, true);
+    const facing = meta.overworld
+      ? {
+          down: cell(meta.overworld, 0, 0, meta.overworldCellSize || 48, false),
+          up: cell(meta.overworld, 0, 1, meta.overworldCellSize || 48, false),
+          right: cell(meta.overworld, 0, 2, meta.overworldCellSize || 48, false),
+          left: cell(meta.overworld, 0, 3, meta.overworldCellSize || 48, false)
+        }
+      : { down: portrait, up: portrait, left, right };
+    return [id, {
+      id,
+      artSource: meta.artSource,
+      motionProfile: meta.motionProfile || 'bouncy',
+      element: meta.element || 'Leaf',
+      overworld: meta.overworld || null,
+      anchor: meta.anchor || { x: Math.round(meta.width / 2), y: meta.height },
+      menu: { src: meta.menu, ...(meta.menuFrameSize || { width: 24, height: 24 }), count: meta.frames?.menu || 2 },
+      frames: meta.frames || { front: 1, back: 1, menu: 2 },
+      portrait,
+      battle: portrait,
+      back,
+      silhouette,
+      facing
+    }];
+  })
+);
 
 // All human characters (Trainer, Rival, Professor Tansy, Dojo Master, Captain)
 // use real 36×36 Mana Seed Demo 2.0 sheets with dedicated art for all 4 directions (zero flip).

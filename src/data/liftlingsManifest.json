@@ -1,0 +1,1017 @@
+{
+  "pack": "liftlings-tuxemon-placeholder",
+  "schemaVersion": 1,
+  "count": 36,
+  "defaultMotionProfile": "bouncy",
+  "credits": "./sprites/liftlings/CREDITS.txt",
+  "species": {
+    "mossby": {
+      "id": "mossby",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/mossby_front.png",
+      "back": "./sprites/liftlings/mossby_back.png",
+      "menu": "./sprites/liftlings/mossby_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/mossby_silhouette.png",
+      "width": 29,
+      "height": 32,
+      "backWidth": 37,
+      "backHeight": 46,
+      "anchor": {
+        "x": 15,
+        "y": 32
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Leaf"
+    },
+    "mossbell": {
+      "id": "mossbell",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/mossbell_front.png",
+      "back": "./sprites/liftlings/mossbell_back.png",
+      "menu": "./sprites/liftlings/mossbell_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/mossbell_silhouette.png",
+      "width": 42,
+      "height": 48,
+      "backWidth": 63,
+      "backHeight": 49,
+      "anchor": {
+        "x": 21,
+        "y": 48
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Leaf"
+    },
+    "grovecrest": {
+      "id": "grovecrest",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/grovecrest_front.png",
+      "back": "./sprites/liftlings/grovecrest_back.png",
+      "menu": "./sprites/liftlings/grovecrest_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/grovecrest_silhouette.png",
+      "width": 38,
+      "height": 54,
+      "backWidth": 54,
+      "backHeight": 59,
+      "anchor": {
+        "x": 19,
+        "y": 54
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Leaf"
+    },
+    "cinder": {
+      "id": "cinder",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/cinder_front.png",
+      "back": "./sprites/liftlings/cinder_back.png",
+      "menu": "./sprites/liftlings/cinder_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/cinder_silhouette.png",
+      "width": 38,
+      "height": 48,
+      "backWidth": 36,
+      "backHeight": 39,
+      "anchor": {
+        "x": 19,
+        "y": 48
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Fire"
+    },
+    "flintuff": {
+      "id": "flintuff",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/flintuff_front.png",
+      "back": "./sprites/liftlings/flintuff_back.png",
+      "menu": "./sprites/liftlings/flintuff_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/flintuff_silhouette.png",
+      "width": 55,
+      "height": 44,
+      "backWidth": 57,
+      "backHeight": 30,
+      "anchor": {
+        "x": 28,
+        "y": 44
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Fire"
+    },
+    "solram": {
+      "id": "solram",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/solram_front.png",
+      "back": "./sprites/liftlings/solram_back.png",
+      "menu": "./sprites/liftlings/solram_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/solram_silhouette.png",
+      "width": 53,
+      "height": 58,
+      "backWidth": 48,
+      "backHeight": 55,
+      "anchor": {
+        "x": 27,
+        "y": 58
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Fire"
+    },
+    "ripplet": {
+      "id": "ripplet",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/ripplet_front.png",
+      "back": "./sprites/liftlings/ripplet_back.png",
+      "menu": "./sprites/liftlings/ripplet_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/ripplet_silhouette.png",
+      "width": 33,
+      "height": 39,
+      "backWidth": 36,
+      "backHeight": 38,
+      "anchor": {
+        "x": 17,
+        "y": 39
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Water"
+    },
+    "tideroll": {
+      "id": "tideroll",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/tideroll_front.png",
+      "back": "./sprites/liftlings/tideroll_back.png",
+      "menu": "./sprites/liftlings/tideroll_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/tideroll_silhouette.png",
+      "width": 45,
+      "height": 57,
+      "backWidth": 59,
+      "backHeight": 39,
+      "anchor": {
+        "x": 23,
+        "y": 57
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Water"
+    },
+    "oceara": {
+      "id": "oceara",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/oceara_front.png",
+      "back": "./sprites/liftlings/oceara_back.png",
+      "menu": "./sprites/liftlings/oceara_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/oceara_silhouette.png",
+      "width": 62,
+      "height": 55,
+      "backWidth": 52,
+      "backHeight": 49,
+      "anchor": {
+        "x": 31,
+        "y": 55
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Water"
+    },
+    "dewkit": {
+      "id": "dewkit",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/dewkit_front.png",
+      "back": "./sprites/liftlings/dewkit_back.png",
+      "menu": "./sprites/liftlings/dewkit_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/dewkit_silhouette.png",
+      "width": 58,
+      "height": 42,
+      "backWidth": 58,
+      "backHeight": 53,
+      "anchor": {
+        "x": 29,
+        "y": 42
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Water"
+    },
+    "dewmellow": {
+      "id": "dewmellow",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/dewmellow_front.png",
+      "back": "./sprites/liftlings/dewmellow_back.png",
+      "menu": "./sprites/liftlings/dewmellow_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/dewmellow_silhouette.png",
+      "width": 58,
+      "height": 46,
+      "backWidth": 58,
+      "backHeight": 34,
+      "anchor": {
+        "x": 29,
+        "y": 46
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Water"
+    },
+    "thornip": {
+      "id": "thornip",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/thornip_front.png",
+      "back": "./sprites/liftlings/thornip_back.png",
+      "menu": "./sprites/liftlings/thornip_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/thornip_silhouette.png",
+      "width": 46,
+      "height": 34,
+      "backWidth": 64,
+      "backHeight": 52,
+      "anchor": {
+        "x": 23,
+        "y": 34
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Leaf"
+    },
+    "bramblet": {
+      "id": "bramblet",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/bramblet_front.png",
+      "back": "./sprites/liftlings/bramblet_back.png",
+      "menu": "./sprites/liftlings/bramblet_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/bramblet_silhouette.png",
+      "width": 64,
+      "height": 59,
+      "backWidth": 64,
+      "backHeight": 61,
+      "anchor": {
+        "x": 32,
+        "y": 59
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Leaf"
+    },
+    "baskit": {
+      "id": "baskit",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/baskit_front.png",
+      "back": "./sprites/liftlings/baskit_back.png",
+      "menu": "./sprites/liftlings/baskit_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/baskit_silhouette.png",
+      "width": 37,
+      "height": 32,
+      "backWidth": 36,
+      "backHeight": 27,
+      "anchor": {
+        "x": 19,
+        "y": 32
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Fire"
+    },
+    "sunscutt": {
+      "id": "sunscutt",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/sunscutt_front.png",
+      "back": "./sprites/liftlings/sunscutt_back.png",
+      "menu": "./sprites/liftlings/sunscutt_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/sunscutt_silhouette.png",
+      "width": 64,
+      "height": 45,
+      "backWidth": 64,
+      "backHeight": 52,
+      "anchor": {
+        "x": 32,
+        "y": 45
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Fire"
+    },
+    "plumbit": {
+      "id": "plumbit",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/plumbit_front.png",
+      "back": "./sprites/liftlings/plumbit_back.png",
+      "menu": "./sprites/liftlings/plumbit_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/plumbit_silhouette.png",
+      "width": 32,
+      "height": 42,
+      "backWidth": 48,
+      "backHeight": 42,
+      "anchor": {
+        "x": 16,
+        "y": 42
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Stone"
+    },
+    "pebblord": {
+      "id": "pebblord",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/pebblord_front.png",
+      "back": "./sprites/liftlings/pebblord_back.png",
+      "menu": "./sprites/liftlings/pebblord_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/pebblord_silhouette.png",
+      "width": 63,
+      "height": 60,
+      "backWidth": 64,
+      "backHeight": 62,
+      "anchor": {
+        "x": 32,
+        "y": 60
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Stone"
+    },
+    "breezow": {
+      "id": "breezow",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/breezow_front.png",
+      "back": "./sprites/liftlings/breezow_back.png",
+      "menu": "./sprites/liftlings/breezow_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/breezow_silhouette.png",
+      "width": 37,
+      "height": 45,
+      "backWidth": 37,
+      "backHeight": 37,
+      "anchor": {
+        "x": 19,
+        "y": 45
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "flutter",
+      "element": "Gale"
+    },
+    "galewing": {
+      "id": "galewing",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/galewing_front.png",
+      "back": "./sprites/liftlings/galewing_back.png",
+      "menu": "./sprites/liftlings/galewing_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/galewing_silhouette.png",
+      "width": 64,
+      "height": 53,
+      "backWidth": 64,
+      "backHeight": 40,
+      "anchor": {
+        "x": 32,
+        "y": 53
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Gale"
+    },
+    "lumashell": {
+      "id": "lumashell",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/lumashell_front.png",
+      "back": "./sprites/liftlings/lumashell_back.png",
+      "menu": "./sprites/liftlings/lumashell_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/lumashell_silhouette.png",
+      "width": 51,
+      "height": 32,
+      "backWidth": 62,
+      "backHeight": 37,
+      "anchor": {
+        "x": 26,
+        "y": 32
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Glow"
+    },
+    "lumaspire": {
+      "id": "lumaspire",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/lumaspire_front.png",
+      "back": "./sprites/liftlings/lumaspire_back.png",
+      "menu": "./sprites/liftlings/lumaspire_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/lumaspire_silhouette.png",
+      "width": 40,
+      "height": 45,
+      "backWidth": 62,
+      "backHeight": 52,
+      "anchor": {
+        "x": 20,
+        "y": 45
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Glow"
+    },
+    "sproutdrake": {
+      "id": "sproutdrake",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/sproutdrake_front.png",
+      "back": "./sprites/liftlings/sproutdrake_back.png",
+      "menu": "./sprites/liftlings/sproutdrake_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/sproutdrake_silhouette.png",
+      "width": 32,
+      "height": 47,
+      "backWidth": 47,
+      "backHeight": 42,
+      "anchor": {
+        "x": 16,
+        "y": 47
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Leaf"
+    },
+    "fernwyrm": {
+      "id": "fernwyrm",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/fernwyrm_front.png",
+      "back": "./sprites/liftlings/fernwyrm_back.png",
+      "menu": "./sprites/liftlings/fernwyrm_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/fernwyrm_silhouette.png",
+      "width": 50,
+      "height": 52,
+      "backWidth": 32,
+      "backHeight": 50,
+      "anchor": {
+        "x": 25,
+        "y": 52
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Leaf"
+    },
+    "sylvancrest": {
+      "id": "sylvancrest",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/sylvancrest_front.png",
+      "back": "./sprites/liftlings/sylvancrest_back.png",
+      "menu": "./sprites/liftlings/sylvancrest_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/sylvancrest_silhouette.png",
+      "width": 54,
+      "height": 57,
+      "backWidth": 64,
+      "backHeight": 64,
+      "anchor": {
+        "x": 27,
+        "y": 57
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Leaf"
+    },
+    "emberling": {
+      "id": "emberling",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/emberling_front.png",
+      "back": "./sprites/liftlings/emberling_back.png",
+      "menu": "./sprites/liftlings/emberling_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/emberling_silhouette.png",
+      "width": 35,
+      "height": 37,
+      "backWidth": 27,
+      "backHeight": 28,
+      "anchor": {
+        "x": 18,
+        "y": 37
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "flutter",
+      "element": "Fire"
+    },
+    "pyreplume": {
+      "id": "pyreplume",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/pyreplume_front.png",
+      "back": "./sprites/liftlings/pyreplume_back.png",
+      "menu": "./sprites/liftlings/pyreplume_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/pyreplume_silhouette.png",
+      "width": 37,
+      "height": 43,
+      "backWidth": 41,
+      "backHeight": 35,
+      "anchor": {
+        "x": 19,
+        "y": 43
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "flutter",
+      "element": "Fire"
+    },
+    "solarwing": {
+      "id": "solarwing",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/solarwing_front.png",
+      "back": "./sprites/liftlings/solarwing_back.png",
+      "menu": "./sprites/liftlings/solarwing_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/solarwing_silhouette.png",
+      "width": 56,
+      "height": 47,
+      "backWidth": 51,
+      "backHeight": 59,
+      "anchor": {
+        "x": 28,
+        "y": 47
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Fire"
+    },
+    "rivetkit": {
+      "id": "rivetkit",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/rivetkit_front.png",
+      "back": "./sprites/liftlings/rivetkit_back.png",
+      "menu": "./sprites/liftlings/rivetkit_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/rivetkit_silhouette.png",
+      "width": 30,
+      "height": 43,
+      "backWidth": 38,
+      "backHeight": 32,
+      "anchor": {
+        "x": 15,
+        "y": 43
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Stone"
+    },
+    "ironscale": {
+      "id": "ironscale",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/ironscale_front.png",
+      "back": "./sprites/liftlings/ironscale_back.png",
+      "menu": "./sprites/liftlings/ironscale_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/ironscale_silhouette.png",
+      "width": 57,
+      "height": 56,
+      "backWidth": 41,
+      "backHeight": 33,
+      "anchor": {
+        "x": 29,
+        "y": 56
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Stone"
+    },
+    "ferricrest": {
+      "id": "ferricrest",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/ferricrest_front.png",
+      "back": "./sprites/liftlings/ferricrest_back.png",
+      "menu": "./sprites/liftlings/ferricrest_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/ferricrest_silhouette.png",
+      "width": 63,
+      "height": 62,
+      "backWidth": 60,
+      "backHeight": 43,
+      "anchor": {
+        "x": 32,
+        "y": 62
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Stone"
+    },
+    "mossimp": {
+      "id": "mossimp",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/mossimp_front.png",
+      "back": "./sprites/liftlings/mossimp_back.png",
+      "menu": "./sprites/liftlings/mossimp_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/mossimp_silhouette.png",
+      "width": 34,
+      "height": 40,
+      "backWidth": 41,
+      "backHeight": 53,
+      "anchor": {
+        "x": 17,
+        "y": 40
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Leaf"
+    },
+    "briarkin": {
+      "id": "briarkin",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/briarkin_front.png",
+      "back": "./sprites/liftlings/briarkin_back.png",
+      "menu": "./sprites/liftlings/briarkin_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/briarkin_silhouette.png",
+      "width": 51,
+      "height": 50,
+      "backWidth": 49,
+      "backHeight": 52,
+      "anchor": {
+        "x": 26,
+        "y": 50
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "stride",
+      "element": "Leaf"
+    },
+    "thornarch": {
+      "id": "thornarch",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/thornarch_front.png",
+      "back": "./sprites/liftlings/thornarch_back.png",
+      "menu": "./sprites/liftlings/thornarch_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/thornarch_silhouette.png",
+      "width": 62,
+      "height": 62,
+      "backWidth": 60,
+      "backHeight": 51,
+      "anchor": {
+        "x": 31,
+        "y": 62
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "grounded",
+      "element": "Leaf"
+    },
+    "duskgrub": {
+      "id": "duskgrub",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/duskgrub_front.png",
+      "back": "./sprites/liftlings/duskgrub_back.png",
+      "menu": "./sprites/liftlings/duskgrub_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/duskgrub_silhouette.png",
+      "width": 32,
+      "height": 37,
+      "backWidth": 28,
+      "backHeight": 48,
+      "anchor": {
+        "x": 16,
+        "y": 37
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "bouncy",
+      "element": "Glow"
+    },
+    "veilpupa": {
+      "id": "veilpupa",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/veilpupa_front.png",
+      "back": "./sprites/liftlings/veilpupa_back.png",
+      "menu": "./sprites/liftlings/veilpupa_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/veilpupa_silhouette.png",
+      "width": 24,
+      "height": 50,
+      "backWidth": 44,
+      "backHeight": 63,
+      "anchor": {
+        "x": 12,
+        "y": 50
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "float",
+      "element": "Glow"
+    },
+    "starflutter": {
+      "id": "starflutter",
+      "artSource": "tuxemon-placeholder",
+      "front": "./sprites/liftlings/starflutter_front.png",
+      "back": "./sprites/liftlings/starflutter_back.png",
+      "menu": "./sprites/liftlings/starflutter_menu.png",
+      "overworld": null,
+      "silhouette": "./sprites/liftlings/starflutter_silhouette.png",
+      "width": 49,
+      "height": 47,
+      "backWidth": 50,
+      "backHeight": 49,
+      "anchor": {
+        "x": 25,
+        "y": 47
+      },
+      "frames": {
+        "front": 1,
+        "back": 1,
+        "menu": 2
+      },
+      "menuFrameSize": {
+        "width": 24,
+        "height": 24
+      },
+      "motionProfile": "flutter",
+      "element": "Glow"
+    }
+  }
+}

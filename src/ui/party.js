@@ -5,6 +5,7 @@ import {
   TYPE_META,
   getDefenseMatchups,
   getEffectiveStats,
+  getEvolvedSpeciesId,
   getLiftlingDisplayName,
   getSpecies,
   isManualCompatible
@@ -34,6 +35,8 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
         const sp = getSpecies(inst.speciesId);
         const stats = getEffectiveStats(inst.speciesId, level);
         const isLead = idx === 0;
+        const canEvolve = !!sp.evolvesTo;
+        const evoReady = canEvolve && !inst.preventEvolution && getEvolvedSpeciesId(inst.speciesId, level) !== inst.speciesId;
         return `
           <section class="card party-card ${isLead ? 'active-card' : ''}">
             <div class="party-head">
@@ -42,6 +45,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
                 <div class="line wrap">
                   <strong>${esc(getLiftlingDisplayName(inst))}</strong>
                   ${isLead ? '<span class="pill accent">Lead</span>' : ''}
+                  ${inst.preventEvolution ? '<span class="pill" title="Evolution locked">Locked</span>' : ''}
                 </div>
                 <div class="meta-row">${sp.types.map(renderTypePill).join('')}<span class="pill">Lv.${level}</span></div>
                 <span class="small-note">HP ${stats.hp} · ${inst.activeMoves.length}/4 moves</span>
@@ -50,6 +54,8 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
             <div class="party-btns">
               ${isLead ? button('wardrobe:partner', 'Partner gear', 'btn sm') : ''}
               ${button(`psummary:${inst.uid}`, isLead ? 'Rename / Summary & Moves' : 'Summary & Moves', 'btn gold sm')}
+              ${evoReady ? button(`pevonow:${inst.uid}`, 'Evolve Now', 'btn gold sm') : ''}
+              ${canEvolve ? button(`pevolock:${inst.uid}`, inst.preventEvolution ? 'Unlock Evolution' : 'Prevent Evolution', 'btn sm') : ''}
               ${!isLead ? button(`plead:${inst.uid}`, 'Set Lead', 'btn sm') : ''}
               ${party.length > 1 ? button(`ppartyrem:${inst.uid}`, 'Bench', 'btn sm') : ''}
             </div>
@@ -101,6 +107,8 @@ function renderSummaryScreen(db, inst, level, { swapBenchMoveId = null } = {}) {
   const party = db.party || [];
   const isLead = party[0] === inst.uid;
   const inParty = party.includes(inst.uid);
+  const canEvolve = !!sp.evolvesTo;
+  const evoReady = canEvolve && !inst.preventEvolution && getEvolvedSpeciesId(inst.speciesId, level) !== inst.speciesId;
 
   const statRows = [
     ['HP', stats.hp, 140, '#4bc46f'],
@@ -129,8 +137,13 @@ function renderSummaryScreen(db, inst, level, { swapBenchMoveId = null } = {}) {
           <span class="pill">${esc(sp.name)}</span>
           <span class="pill">Lv.${level}</span>
           ${sp.types.map(renderTypePill).join('')}
+          ${inst.preventEvolution ? '<span class="pill">Evolution Locked</span>' : ''}
         </div>
-        ${!inParty && party.length < 4 ? button(`ppartyadd:${inst.uid}`, '+ Add to Active Party', 'btn sm') : ''}
+        <div class="party-btns tight" style="margin-top:8px">
+          ${!inParty && party.length < 4 ? button(`ppartyadd:${inst.uid}`, '+ Add to Active Party', 'btn sm') : ''}
+          ${evoReady ? button(`pevonow:${inst.uid}`, 'Evolve Now', 'btn gold sm') : ''}
+          ${canEvolve ? button(`pevolock:${inst.uid}`, inst.preventEvolution ? 'Unlock Evolution' : 'Prevent Evolution', 'btn sm') : ''}
+        </div>
       </div>
     </section>
 
