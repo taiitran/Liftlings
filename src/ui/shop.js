@@ -126,6 +126,7 @@ export function renderShopModal(db, activeTab = 'decor') {
     </div>
     ${body}
     <div class="actions wrap">
+      ${button('colosseum', 'Versus Colosseum', 'btn gold')}
       ${button('arena', 'Battle Arena', 'btn')}
       ${button('play', 'Meadow Match', 'btn')}
     </div>
@@ -134,13 +135,20 @@ export function renderShopModal(db, activeTab = 'decor') {
 }
 
 export function renderPlayHubModal(db) {
+  const col = db.colosseum || { bestStreak: 0, colosseumWins: 0 };
   return `
     <p>Cozy rest-day activities! Earn <strong>Hearts, Stickers, Manuals, and Camp Decor</strong> — never workout XP.</p>
     <section class="card active-card">
+      <h3>Versus Colosseum</h3>
+      <p>Multi-Liftling 5-round Gauntlet Boss Ladder &amp; Async Plaza Versus squad challenges!</p>
+      <div class="meta-row"><span class="pill accent">Streak: ${col.bestStreak || 0}/5</span><span class="pill">Wins: ${col.colosseumWins || 0}</span></div>
+      ${button('colosseum', 'Enter Versus Colosseum', 'btn gold wide')}
+    </section>
+    <section class="card">
       <h3>Battle Arena</h3>
       <p>Unlimited scaled turn-based matches. Win Hearts, Journal Stickers, and bonus Training Manuals!</p>
       <div class="meta-row"><span class="pill">Wins: ${db.arenaWins || 0}</span><span class="pill accent">♥ ${db.hearts || 0}</span></div>
-      ${button('arena', 'Enter Battle Arena', 'btn gold wide')}
+      ${button('arena', 'Enter Battle Arena', 'btn wide')}
     </section>
     <section class="card">
       <h3>Meadow Match</h3>

@@ -109,8 +109,10 @@ export const EFFECT_PALETTES = {
 };
 
 export function pickBattleBiome(battleState, regionTheme = 'verdant') {
+  const ctxBiome = battleState?.context?.biome;
+  if (ctxBiome && Object.hasOwn(BIOME_PALETTES, ctxBiome)) return ctxBiome;
   if (battleState?.mode === 'dojo') return 'dojo';
-  if (battleState?.mode === 'arena' || battleState?.context?.isArena || battleState?.mode === 'raid') return 'shrine';
+  if (battleState?.mode === 'arena' || battleState?.context?.isArena || battleState?.mode === 'raid' || battleState?.mode === 'colosseum') return 'shrine';
   const t = String(regionTheme || '').toLowerCase();
   if (t.includes('coast') || t.includes('gale') || t.includes('tide')) return 'coast';
   if (t.includes('cinder') || t.includes('ember') || t.includes('dojo')) return 'dojo';

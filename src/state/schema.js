@@ -24,7 +24,7 @@ import {
 } from '../data/raids.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 11;
+export const SAVE_SCHEMA_VERSION = 12;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -60,6 +60,32 @@ function sanitizeOverworldPos(rawPos) {
     'grove-camp': sanitizePosEntry(rawPos['grove-camp'], defaults['grove-camp']),
     island: sanitizePosEntry(rawPos.island, defaults.island),
     'grove-plaza': sanitizePosEntry(rawPos['grove-plaza'], defaults['grove-plaza'])
+  };
+}
+
+export function createDefaultColosseumState() {
+  return {
+    bestStreak: 0,
+    colosseumWins: 0,
+    gauntletClears: 0,
+    versusWins: 0,
+    trophyEarned: false
+  };
+}
+
+function sanitizeColosseumState(rawCol, rawRoot = {}) {
+  const defaults = createDefaultColosseumState();
+  const src = rawCol && typeof rawCol === 'object' && !Array.isArray(rawCol) ? rawCol : {};
+  const bestStreak = Math.min(5, sanitizeNonNegInt(src.bestStreak ?? rawRoot?.bestStreak, defaults.bestStreak));
+  const colosseumWins = sanitizeNonNegInt(src.colosseumWins ?? rawRoot?.colosseumWins, defaults.colosseumWins);
+  const gauntletClears = sanitizeNonNegInt(src.gauntletClears, defaults.gauntletClears);
+  const versusWins = sanitizeNonNegInt(src.versusWins, defaults.versusWins);
+  return {
+    bestStreak,
+    colosseumWins: Math.max(colosseumWins, gauntletClears + versusWins),
+    gauntletClears,
+    versusWins,
+    trophyEarned: !!(src.trophyEarned || gauntletClears > 0)
   };
 }
 
@@ -491,6 +517,7 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     campDecor: { owned: [], placed: [] },
     stickers: [],
     arenaWins: 0,
+    colosseum: createDefaultColosseumState(),
     plazaTitle: 'newcomer',
     unlockedTitles: ['newcomer'],
     raidState: createDefaultRaidState(),
@@ -543,6 +570,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     campDecor: sanitizeCampDecor(raw.campDecor),
     stickers: sanitizeStickers(raw.stickers),
     arenaWins: sanitizeNonNegInt(raw.arenaWins, 0),
+    colosseum: sanitizeColosseumState(raw.colosseum, raw),
     ...sanitizeTitles(raw.plazaTitle, raw.unlockedTitles),
     raidState: sanitizeRaidState(raw.raidState),
     devUnlockWardrobe: !!raw.devUnlockWardrobe
@@ -685,6 +713,7 @@ function saveFingerprint(save) {
     campDecor: s.campDecor,
     stickers: (s.stickers || []).slice().sort(),
     arenaWins: s.arenaWins || 0,
+    colosseum: s.colosseum || createDefaultColosseumState(),
     plazaTitle: s.plazaTitle || 'newcomer',
     unlockedTitles: (s.unlockedTitles || ['newcomer']).slice().sort(),
     raidStrikesCount: Object.values(s.raidState?.strikesByWeek || {}).reduce((a, b) => a + b, 0)
@@ -706,6 +735,9 @@ export function validateSaveBackup(raw, currentDb = null) {
   }
   if (raw.raidState != null && (typeof raw.raidState !== 'object' || Array.isArray(raw.raidState))) {
     errors.push('raidState must be an object.');
+  }
+  if (raw.colosseum != null && (typeof raw.colosseum !== 'object' || Array.isArray(raw.colosseum))) {
+    errors.push('colosseum must be an object.');
   }
   if (raw.unlockedTitles != null && !Array.isArray(raw.unlockedTitles)) {
     errors.push('unlockedTitles must be an array.');

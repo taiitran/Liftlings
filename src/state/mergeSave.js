@@ -161,6 +161,13 @@ export function mergeSaveProgress(older, newer) {
     customExercises: byId(older.customExercises, newer.customExercises),
     hearts: Math.max(older.hearts, newer.hearts),
     arenaWins: Math.max(older.arenaWins, newer.arenaWins),
+    colosseum: {
+      bestStreak: Math.max(older.colosseum?.bestStreak || 0, newer.colosseum?.bestStreak || 0),
+      colosseumWins: Math.max(older.colosseum?.colosseumWins || 0, newer.colosseum?.colosseumWins || 0),
+      gauntletClears: Math.max(older.colosseum?.gauntletClears || 0, newer.colosseum?.gauntletClears || 0),
+      versusWins: Math.max(older.colosseum?.versusWins || 0, newer.colosseum?.versusWins || 0),
+      trophyEarned: !!(older.colosseum?.trophyEarned || newer.colosseum?.trophyEarned)
+    },
     badges: mergeBadges(older.badges, newer.badges),
     seenStoryBeats: { ...older.seenStoryBeats, ...newer.seenStoryBeats },
     stickers: union(older.stickers, newer.stickers),

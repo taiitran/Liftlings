@@ -452,6 +452,7 @@ export function createGrovePlazaMap(titan = null) {
     { id: 'raid-shrine', type: 'raid-shrine', x: 7, y: 2, w: 2, h: 1, solid: true, titanType: titan?.type || 'Leaf' },
     { id: 'plaza-fountain', type: 'fountain', x: 7, y: 5, w: 2, h: 1, solid: true },
     { id: 'guild-board', type: 'guild-board', x: 3, y: 3, solid: true },
+    { id: 'colosseum-gate', type: 'plaza-gate', x: 12, y: 5, solid: true },
     { id: 'camp-gate', type: 'plaza-gate', x: 7, y: 9 },
     { id: 'lantern-nw', type: 'lantern', x: 6, y: 2 },
     { id: 'lantern-ne', type: 'lantern', x: 9, y: 2 },
@@ -480,6 +481,15 @@ export function createGrovePlazaMap(titan = null) {
       x: 3,
       y: 3,
       triggerTiles: [{ x: 3, y: 4 }, { x: 4, y: 3 }, { x: 2, y: 3 }]
+    },
+    {
+      id: 'colosseum-gate',
+      action: 'colosseum',
+      label: 'Colosseum',
+      title: 'Versus Colosseum',
+      x: 12,
+      y: 5,
+      triggerTiles: [{ x: 12, y: 6 }, { x: 11, y: 5 }, { x: 12, y: 4 }, { x: 13, y: 5 }]
     },
     {
       id: 'emote-spot',

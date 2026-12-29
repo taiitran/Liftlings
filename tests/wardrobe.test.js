@@ -5,7 +5,7 @@ import { ACCENTS, GEAR, HAIR, HAIR_COLORS, SKIN, appearance, legacyLook, publicA
 import { LIFTLINGS, trainerSprite } from '../src/data/sprites.js';
 import { buildProfilePayload, upsertPublicProfile } from '../src/net/sync.js';
 import { createPlazaSession, createPlazaStateReducer } from '../src/net/plaza.js';
-import { migrateSave, SAVE_KEY, validateSaveBackup } from '../src/state/schema.js';
+import { migrateSave, SAVE_KEY, SAVE_SCHEMA_VERSION, validateSaveBackup } from '../src/state/schema.js';
 import { getCampaign } from '../src/state/campaign.js';
 import { getLeadLiftling } from '../src/state/selectors.js';
 import { mergeSaveProgress } from '../src/state/mergeSave.js';
@@ -37,7 +37,7 @@ test('v7 style, accent, rival, story, workout and starter survive migration and 
       trainer: { name: 'Ari', title: 'keeper', style, accent }, rival: { name: 'Sol', archetype: 'monk' },
       story: { introComplete: true, claimed: { [CHAPTERS[0].id]: { at: 50 } } } };
     const db = migrateSave(raw);
-    assert.equal(db.schemaVersion, 11);
+    assert.equal(db.schemaVersion, SAVE_SCHEMA_VERSION);
     assert.equal(db.trainer.name, 'Ari');
     assert.equal(db.trainer.title, 'keeper');
     assert.equal(db.trainer.appearance.accentColor, accent);

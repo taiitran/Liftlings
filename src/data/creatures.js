@@ -435,7 +435,9 @@ export const STICKERS = [
   { id: 'manual-pro', name: 'Scholar', icon: 'star', desc: 'Taught a Training Manual move.' },
   { id: 'raid-first-strike', name: 'Titan Striker', icon: 'spark', desc: 'Landed your first weekly Co-op Raid Strike.' },
   { id: 'raid-co-op-regular', name: 'Guild Regular', icon: 'trophy', desc: 'Contributed 3 Raid Strikes against Roaming Titans.' },
-  { id: 'plaza-friend', name: 'Plaza Friend', icon: 'heart', desc: 'Sent a Cheer or emote to a fellow Trainer in Grove Plaza.' }
+  { id: 'plaza-friend', name: 'Plaza Friend', icon: 'heart', desc: 'Sent a Cheer or emote to a fellow Trainer in Grove Plaza.' },
+  { id: 'colosseum-champ', name: 'Colosseum Victor', icon: 'trophy', desc: 'Cleared all 5 rounds of the Versus Colosseum Gauntlet.' },
+  { id: 'versus-challenger', name: 'Plaza Duelist', icon: 'spark', desc: 'Won an Async Plaza Versus squad challenge.' }
 ];
 
 // Starter lines (3 stages: Lv.1, Lv.5, Lv.11) + 6 Region 1 wild families (2 stages: Lv.1, Lv.5)

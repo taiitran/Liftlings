@@ -312,6 +312,15 @@ export function renderDevDrawer(db, { enabled = false, open = false, selectedSpe
         <button type="button" class="btn sm wide" data-dev="btl:win">Instant Win Battle</button>
       </section>
 
+      <section class="dev-group">
+        <h4>Colosseum QA (Phase 6F)</h4>
+        <button type="button" class="btn gold sm wide" data-dev="col:lobby">Open Colosseum Lobby</button>
+        <div class="dev-grid-2">
+          <button type="button" class="btn sm" data-dev="col:gauntlet">Start Gauntlet</button>
+          <button type="button" class="btn sm" data-dev="col:boss">Skip to Boss Round</button>
+        </div>
+      </section>
+
       <section class="dev-group dev-danger-group">
         <button type="button" class="btn danger sm wide" data-dev="fullreset">Full Reset (Start Over)</button>
       </section>

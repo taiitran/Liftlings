@@ -64,6 +64,17 @@ import { createOverworldEngine } from './world/engine.js';
 import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
+import { renderColosseumLobby, renderGauntletIntermission } from './ui/colosseum.js';
+import {
+  GAUNTLET_TOTAL_ROUNDS,
+  applyGauntletReward,
+  buildGauntletRoundConfig,
+  buildVersusBattleConfig,
+  createFallbackVersusChallengers,
+  createGauntletRun,
+  fetchPlazaChallengers,
+  syncRunSquadFromBattle
+} from './data/colosseum.js';
 import { renderLevelUpMovePrompts, renderPartyModal } from './ui/party.js';
 import { renderPlayHubModal, renderShopModal } from './ui/shop.js';
 import { renderAccountModal, renderSyncStatus, renderWelcome, togglePasswordVisibility } from './ui/account.js';
@@ -163,6 +174,14 @@ let plazaOnlineCount = 1;
 let inspectingPeerId = null;
 let devIntroOverride = null;
 let devSelectedSpecies = null;
+let colosseumOverlay = null;
+let colosseumView = 'lobby'; // 'lobby' | 'intermission'
+let colosseumTab = 'gauntlet'; // 'gauntlet' | 'versus'
+let colosseumRun = null;
+let colosseumChallengers = [];
+let colosseumVersusSource = 'fallback';
+let colosseumLiveCount = 0;
+let colosseumLoading = false;
 
 const devRoot = document.createElement('div');
 devRoot.id = 'dev-root-host';
@@ -771,6 +790,10 @@ function closeBattleScreen({ triggerEvo = true } = {}) {
 function launchBattleScreen() {
   if (!battleState) return;
   if (pop.open) pop.close();
+  if (colosseumOverlay) {
+    colosseumOverlay.remove();
+    colosseumOverlay = null;
+  }
   if (battleScreen) {
     battleScreen.destroy();
     battleScreen = null;
@@ -781,6 +804,25 @@ function launchBattleScreen() {
     getDb: db,
     regionTheme: region()?.theme || 'verdant',
     onVictory: st => {
+      if (st.mode === 'colosseum' && st.context?.colosseumKind === 'gauntlet') {
+        const rd = Number(st.context.round || 1);
+        const isFinal = rd >= GAUNTLET_TOTAL_ROUNDS;
+        if (colosseumRun) {
+          syncRunSquadFromBattle(colosseumRun, st);
+          colosseumRun.cleared = isFinal;
+          if (!isFinal) colosseumRun.round = rd + 1;
+        }
+        const rw = store.recordColosseumProgress({ kind: 'gauntlet', round: rd, cleared: isFinal, outcome: 'won' });
+        battleRewards = rw;
+        camp();
+        return rw;
+      }
+      if (st.mode === 'colosseum' && st.context?.colosseumKind === 'versus') {
+        const rw = store.recordColosseumProgress({ kind: 'versus', outcome: 'won' });
+        battleRewards = rw;
+        camp();
+        return rw;
+      }
       const rw = store.recordBattleResult(st.mode, 'won');
       battleRewards = rw;
       camp();
@@ -796,8 +838,15 @@ function launchBattleScreen() {
     },
     onOutcomeAction: action => {
       const wasArena = activeState.mode === 'arena';
+      const wasGauntlet = activeState.mode === 'colosseum' && activeState.context?.colosseumKind === 'gauntlet';
+      const lostGauntlet = wasGauntlet && activeState.status === 'lost';
+      if (lostGauntlet && colosseumRun) colosseumRun.failed = true;
       closeBattleScreen({ triggerEvo: false });
-      if (action === 'party') {
+      if (action === 'colnext' && wasGauntlet && colosseumRun && !colosseumRun.cleared && !colosseumRun.failed) {
+        showGauntletIntermission();
+      } else if (action === 'colosseum') {
+        openColosseumLobby(activeState.context?.colosseumKind === 'versus' ? 'versus' : 'gauntlet');
+      } else if (action === 'party') {
         showParty();
       } else if (action === 'arena' && wasArena) {
         startBattle('arena', db().week);
@@ -810,6 +859,155 @@ function launchBattleScreen() {
     chime,
     notice
   });
+}
+
+function closeColosseumOverlay() {
+  if (colosseumOverlay) {
+    colosseumOverlay.remove();
+    colosseumOverlay = null;
+  }
+  document.body.classList.remove('prb-lock-scroll');
+}
+
+function renderColosseumOverlay(view = colosseumView) {
+  colosseumView = view;
+  if (pop.open) pop.close();
+  if (!colosseumOverlay) {
+    colosseumOverlay = document.createElement('div');
+    colosseumOverlay.id = 'colosseum-overlay';
+    colosseumOverlay.className = 'col-overlay';
+    colosseumOverlay.addEventListener('click', e => {
+      const act = e.target.closest('[data-col]');
+      if (!act || act.disabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const [cmd, arg] = String(act.dataset.col || '').split(':');
+      if (cmd === 'close') {
+        closeColosseumOverlay();
+      } else if (cmd === 'tab') {
+        colosseumTab = arg === 'versus' ? 'versus' : 'gauntlet';
+        renderColosseumOverlay('lobby');
+        if (colosseumTab === 'versus' && !colosseumChallengers.length) refreshPlazaChallengers();
+      } else if (cmd === 'refresh-versus') {
+        refreshPlazaChallengers();
+      } else if (cmd === 'start-gauntlet') {
+        startGauntletRun({ startRound: 1 });
+      } else if (cmd === 'resume-gauntlet') {
+        launchCurrentGauntletRound();
+      } else if (cmd === 'challenge') {
+        startVersusChallenge(arg);
+      } else if (cmd === 'reward') {
+        const res = applyGauntletReward(colosseumRun, arg);
+        if (res.ok) {
+          for (const it of res.grantItems || []) {
+            store.grantInventoryItem(it.id, it.qty);
+          }
+          chime([523, 659, 784]);
+          notice(`Picked ${res.reward.name}!`);
+          launchCurrentGauntletRound();
+        }
+      } else if (cmd === 'exit-run') {
+        colosseumTab = 'gauntlet';
+        renderColosseumOverlay('lobby');
+      }
+    });
+    document.body.appendChild(colosseumOverlay);
+  }
+  document.body.classList.add('prb-lock-scroll');
+  if (colosseumView === 'intermission' && colosseumRun) {
+    colosseumOverlay.innerHTML = renderGauntletIntermission(colosseumRun);
+  } else {
+    colosseumOverlay.innerHTML = renderColosseumLobby(db(), {
+      activeTab: colosseumTab,
+      challengers: colosseumChallengers.length ? colosseumChallengers : createFallbackVersusChallengers(db(), level()),
+      versusSource: colosseumVersusSource,
+      liveCount: colosseumLiveCount,
+      loadingVersus: colosseumLoading,
+      activeRun: colosseumRun,
+      playerLevel: level()
+    });
+  }
+}
+
+async function refreshPlazaChallengers() {
+  colosseumLoading = true;
+  if (colosseumOverlay && colosseumView === 'lobby' && colosseumTab === 'versus') {
+    renderColosseumOverlay('lobby');
+  }
+  const client = currentUser && !cloudSync.getState().needsLink ? getSupabaseClient() : null;
+  const res = await fetchPlazaChallengers({
+    client,
+    currentUserId: currentUser?.id || null,
+    db: db(),
+    playerLevel: level(),
+    online: isOnlineNow()
+  });
+  colosseumChallengers = res.challengers;
+  colosseumVersusSource = res.source;
+  colosseumLiveCount = res.liveCount;
+  colosseumLoading = false;
+  if (colosseumOverlay && colosseumView === 'lobby' && colosseumTab === 'versus') {
+    renderColosseumOverlay('lobby');
+  }
+}
+
+function openColosseumLobby(tab = 'gauntlet') {
+  if (db().pet === null) {
+    notice('Adopt a starter Liftling first!');
+    return;
+  }
+  colosseumTab = tab === 'versus' ? 'versus' : 'gauntlet';
+  if (!colosseumChallengers.length) {
+    colosseumChallengers = createFallbackVersusChallengers(db(), level());
+  }
+  renderColosseumOverlay('lobby');
+  if (colosseumTab === 'versus') refreshPlazaChallengers();
+}
+
+function showGauntletIntermission() {
+  if (!colosseumRun) return openColosseumLobby('gauntlet');
+  chime([523, 659, 784]);
+  renderColosseumOverlay('intermission');
+}
+
+function startGauntletRun({ startRound = 1 } = {}) {
+  const s = db();
+  const lv = level();
+  const playerTeam = buildPartyBattleTeam(s, lv);
+  if (!playerTeam.length) {
+    notice('Adopt a starter Liftling first!');
+    return;
+  }
+  colosseumRun = createGauntletRun({ playerTeam, playerLevel: lv, db: s, startRound });
+  launchCurrentGauntletRound();
+}
+
+function launchCurrentGauntletRound() {
+  if (!colosseumRun) return startGauntletRun({ startRound: 1 });
+  const cfg = buildGauntletRoundConfig(colosseumRun, db());
+  battleState = createBattle(cfg);
+  battleSubMenu = 'root';
+  battleRewards = null;
+  chime([520, 660]);
+  launchBattleScreen();
+}
+
+function startVersusChallenge(challengerId) {
+  const s = db();
+  const lv = level();
+  const list = colosseumChallengers.length ? colosseumChallengers : createFallbackVersusChallengers(s, lv);
+  const challenger = list.find(c => c.id === challengerId) || list[0];
+  const playerTeam = buildPartyBattleTeam(s, lv);
+  if (!playerTeam.length) {
+    notice('Adopt a starter Liftling first!');
+    return;
+  }
+  const cfg = buildVersusBattleConfig(challenger, lv);
+  battleState = createBattle({ ...cfg, playerTeam });
+  battleSubMenu = 'root';
+  battleRewards = null;
+  chime([520, 660]);
+  launchBattleScreen();
 }
 
 function renderBattleDialog() {
@@ -873,6 +1071,9 @@ function handleWorldInteract(interactable) {
       break;
     case 'raid':
       showRaidShrine();
+      break;
+    case 'colosseum':
+      openColosseumLobby('gauntlet');
       break;
     case 'account':
       showAccount({ reset: true });
@@ -981,6 +1182,7 @@ function camp() {
     + (isPlaza
       ? '<div class="plaza-hud-bar">'
         + '<span id="plaza-status-pill" class="pill">' + esc(plazaStatus()) + '</span>'
+        + '<button type="button" class="col-hud-btn" data-act="colosseum">⚔ Colosseum</button>'
         + '<button type="button" class="raid-mini-btn" data-act="raid">'
         + '<span>' + esc(weeklyTitan.name) + '</span>'
         + '<span class="raid-mini-track"><i id="plaza-boss-hp" style="width:' + bossPct + '%"></i></span>'
@@ -1077,7 +1279,7 @@ function camp() {
       trainerAccent: s.trainer.accent,
       rivalArchetype: s.rival.archetype,
       clearedCount: clears(),
-      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution,
+      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!colosseumOverlay,
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
       getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
       onPeerClick: peer => showInspectPeer(peer),
@@ -1694,6 +1896,18 @@ function handleDevAction(action) {
       }
       break;
     }
+    case 'col': {
+      devMode.setOpen(false);
+      if (db().pet === null) store.adoptStarter(0);
+      if (arg === 'lobby') {
+        openColosseumLobby('gauntlet');
+      } else if (arg === 'gauntlet') {
+        startGauntletRun({ startRound: 1 });
+      } else if (arg === 'boss') {
+        startGauntletRun({ startRound: GAUNTLET_TOTAL_ROUNDS });
+      }
+      break;
+    }
     case 'fullreset':
       devMode.setOpen(false);
       showFullResetConfirm();
@@ -2137,6 +2351,7 @@ function perform(a) {
       break;
     }
     case 'arena': startBattle('arena', db().week); break;
+    case 'colosseum': openColosseumLobby('gauntlet'); break;
     case 'btlmenu': battleSubMenu = id || 'root'; renderBattleDialog(); break;
     case 'btlmove': {
       if (!battleState) break;

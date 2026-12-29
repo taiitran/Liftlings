@@ -614,7 +614,10 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
       return { ok: false, guard: 'no-status', logs: [`${pActive.name} has no status conditions! You can't use that right now.`] };
     }
     if (id === 'groveTreat' && !state.allowBefriend) {
-      return { ok: false, guard: 'wild-only', logs: ['Grove Treats are only for wild encounters!'] };
+      const msg = (state.enemyTrainer || state.mode === 'colosseum' || state.mode === 'dojo' || state.mode === 'rival')
+        ? "You can't befriend another Trainer's Liftling!"
+        : 'Grove Treats are only for wild encounters!';
+      return { ok: false, guard: 'wild-only', logs: [msg] };
     }
   }
 

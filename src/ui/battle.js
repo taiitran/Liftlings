@@ -46,9 +46,10 @@ function renderStageChips(unit) {
   return chips.join('');
 }
 
-function renderPokeballDots(team = [], activeIdx = 0) {
-  return `<div class="prb-dots" aria-label="Squad remaining">${team.map((u, i) =>
-    `<span class="prb-dot ${u.fainted ? 'ko' : ''} ${i === activeIdx ? 'active' : ''}" title="${esc(u.name)}"></span>`
+function renderPokeballDots(team = [], activeIdx = 0, side = 'enemy') {
+  if (!Array.isArray(team) || !team.length) return '';
+  return `<div class="prb-dots ${side === 'player' ? 'is-player' : 'is-enemy'}" aria-label="${side === 'player' ? 'Your' : 'Opponent'} squad remaining">${team.map((u, i) =>
+    `<span class="prb-dot ${u.fainted ? 'ko' : 'alive'} ${i === activeIdx ? 'active' : ''}" title="${esc(u.name)}${u.fainted ? ' (KO)' : ''}"></span>`
   ).join('')}</div>`;
 }
 
@@ -80,13 +81,13 @@ function renderNameplate(unit, { side = 'enemy', displayHp = null, isTrial = fal
         </div>
         ${statusHtml ? `<div class="prb-plate-statuses">${statusHtml}</div>` : ''}
         ${isEnemy
-          ? `<div class="prb-plate-sub">${renderPokeballDots(team, activeIdx)}</div>`
-          : `<div class="prb-exp-row">
+          ? `<div class="prb-plate-sub">${renderPokeballDots(team, activeIdx, 'enemy')}</div>`
+          : `<div class="prb-plate-sub player-sub">${renderPokeballDots(team, activeIdx, 'player')}${isTrial ? '<span class="prb-trial-tag">No XP · Trial</span>' : ''}</div>
+            <div class="prb-exp-row">
               <span class="prb-exp-label">${isTrial ? 'TRIAL' : 'EXP'}</span>
               <div class="prb-exp-track">
                 <i class="prb-exp-fill ${isTrial ? 'trial' : ''}" style="width:${isTrial ? 100 : Math.max(6, Math.round(xpRatio * 100))}%"></i>
               </div>
-              ${isTrial ? '<span class="prb-trial-tag">No XP · Trial</span>' : ''}
             </div>`}
       </div>
       ${isEnemy ? `<div class="prb-type-dock right">${typesHtml}</div>` : ''}
@@ -242,8 +243,11 @@ function renderPackOverlay(state, db, cursor = 0, guardMsg = '') {
       id: 'groveTreat',
       name: 'Grove Treat',
       count: inv.groveTreat || 0,
-      desc: state.allowBefriend ? `Befriend wild foe (~${treatPct}% odds).` : 'Only usable on wild trail encounters.',
-      disabled: !state.allowBefriend || (inv.groveTreat || 0) <= 0
+      desc: state.allowBefriend
+        ? `Befriend wild foe (~${treatPct}% odds).`
+        : "You can't befriend another Trainer's Liftling!",
+      guarded: !state.allowBefriend && (inv.groveTreat || 0) > 0,
+      disabled: (inv.groveTreat || 0) <= 0
     }
   ];
 
@@ -258,7 +262,7 @@ function renderPackOverlay(state, db, cursor = 0, guardMsg = '') {
         ${items.map((it, idx) => `
           <button
             type="button"
-            class="prb-pack-slot ${idx === cursor ? 'is-selected' : ''}"
+            class="prb-pack-slot ${idx === cursor ? 'is-selected' : ''} ${it.guarded ? 'is-guarded' : ''}"
             data-act="btlitem:${esc(it.id)}"
             data-cursor-idx="${idx}"
             ${it.disabled ? 'disabled' : ''}
@@ -277,23 +281,49 @@ function renderPackOverlay(state, db, cursor = 0, guardMsg = '') {
 }
 
 function renderOutcomeBar(state, lastRewards) {
+  const colKind = state.context?.colosseumKind || null;
+  const isGauntlet = colKind === 'gauntlet';
+  const isVersus = colKind === 'versus';
+  const gRound = Number(state.context?.round || 1);
+  const gTotal = Number(state.context?.totalRounds || 5);
+  const hasNextGauntletRound = isGauntlet && state.status === 'won' && gRound < gTotal;
+
   let heading = 'Battle Complete';
   let sub = '';
   const rewardTags = [];
   if (state.status === 'won') {
-    heading = state.mode === 'dojo' ? 'Dojo Victory!' : state.mode === 'arena' ? 'Arena Trial Cleared!' : 'Victory!';
-    if (lastRewards?.hearts) rewardTags.push(`<span class="prb-reward-pill">♥ +${lastRewards.hearts} Heart${lastRewards.hearts > 1 ? 's' : ''}</span>`);
-    if (lastRewards?.sticker) rewardTags.push(`<span class="prb-reward-pill gold">★ New Sticker</span>`);
-    if (lastRewards?.manual) rewardTags.push(`<span class="prb-reward-pill gold">Manual Unlocked</span>`);
-    sub = state.mode === 'arena'
-      ? 'Rest-Day Trial complete — Hearts & Stickers earned (No XP).'
-      : 'Great tactics! Workout XP only comes from real-world sessions.';
+    if (hasNextGauntletRound) {
+      heading = `Round ${gRound}/${gTotal} Cleared!`;
+      sub = 'Pick a roguelike boost before advancing up the Colosseum Ladder!';
+      if (lastRewards?.hearts) rewardTags.push(`<span class="prb-reward-pill">♥ +${lastRewards.hearts} Heart${lastRewards.hearts > 1 ? 's' : ''}</span>`);
+    } else if (isGauntlet) {
+      heading = 'Colosseum Champion!';
+      sub = 'You conquered all 5 rounds of the Colosseum Gauntlet!';
+      if (lastRewards?.hearts) rewardTags.push(`<span class="prb-reward-pill">♥ +${lastRewards.hearts} Hearts</span>`);
+      if (lastRewards?.trophy) rewardTags.push(`<span class="prb-reward-pill gold">★ ${esc((lastRewards.tier || 'bronze').toUpperCase())} Trophy</span>`);
+      if (lastRewards?.sticker) rewardTags.push(`<span class="prb-reward-pill gold">★ New Sticker</span>`);
+    } else if (isVersus) {
+      heading = 'Versus Victory!';
+      sub = `You defeated ${state.context?.challengerName || state.enemyTrainer?.name || 'your challenger'}!`;
+      if (lastRewards?.hearts) rewardTags.push(`<span class="prb-reward-pill">♥ +${lastRewards.hearts} Heart${lastRewards.hearts > 1 ? 's' : ''}</span>`);
+      if (lastRewards?.sticker) rewardTags.push(`<span class="prb-reward-pill gold">★ New Sticker</span>`);
+    } else {
+      heading = state.mode === 'dojo' ? 'Dojo Victory!' : state.mode === 'arena' ? 'Arena Trial Cleared!' : 'Victory!';
+      if (lastRewards?.hearts) rewardTags.push(`<span class="prb-reward-pill">♥ +${lastRewards.hearts} Heart${lastRewards.hearts > 1 ? 's' : ''}</span>`);
+      if (lastRewards?.sticker) rewardTags.push(`<span class="prb-reward-pill gold">★ New Sticker</span>`);
+      if (lastRewards?.manual) rewardTags.push(`<span class="prb-reward-pill gold">Manual Unlocked</span>`);
+      sub = state.mode === 'arena'
+        ? 'Rest-Day Trial complete — Hearts & Stickers earned (No XP).'
+        : 'Great tactics! Workout XP only comes from real-world sessions.';
+    }
   } else if (state.status === 'befriended') {
     heading = 'New Friend Joined!';
     sub = `${getActiveUnit(state, 'enemy')?.name || 'Wild Liftling'} happily joined your Roster!`;
   } else if (state.status === 'lost') {
-    heading = 'Squad Tuckered Out!';
-    sub = 'Everyone heals right back up — zero penalties or lost badges.';
+    heading = isGauntlet ? `Fell on Round ${gRound}/${gTotal}` : 'Squad Tuckered Out!';
+    sub = isGauntlet
+      ? 'Everyone heals right back up! Your best streak is saved — zero penalties.'
+      : 'Everyone heals right back up — zero penalties or lost badges.';
   } else {
     heading = 'Stepped Back Safely';
     sub = 'Zero penalty for retreating. Come back anytime!';
@@ -307,17 +337,20 @@ function renderOutcomeBar(state, lastRewards) {
         ${rewardTags.length ? `<div class="prb-reward-row">${rewardTags.join('')}</div>` : ''}
       </div>
       <div class="prb-outcome-actions">
+        ${hasNextGauntletRound ? button('colnext', 'Choose Reward →', 'prb-action-btn gold') : ''}
+        ${!hasNextGauntletRound && (isGauntlet || isVersus) ? button('colosseum', 'Colosseum', 'prb-action-btn gold') : ''}
         ${state.status === 'befriended' ? button('party', 'Open Party', 'prb-action-btn gold') : ''}
-        ${state.status === 'lost' ? button('party', 'Move Bench', 'prb-action-btn gold') : ''}
+        ${state.status === 'lost' && !isGauntlet && !isVersus ? button('party', 'Move Bench', 'prb-action-btn gold') : ''}
         ${state.mode === 'arena' ? button('arena', 'Battle Again', 'prb-action-btn') : ''}
-        ${button('home', 'Back to Camp', state.status === 'won' || state.status === 'retreated' ? 'prb-action-btn gold' : 'prb-action-btn')}
+        ${button('home', 'Back to Camp', (!hasNextGauntletRound && !isGauntlet && !isVersus && (state.status === 'won' || state.status === 'retreated')) ? 'prb-action-btn gold' : 'prb-action-btn')}
       </div>
     </div>
   `;
 }
 
 function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = {}) {
-  const isTrial = state.mode === 'arena' || !!state.context?.isArena;
+  const isTrial = state.mode === 'arena' || !!state.context?.isArena || state.mode === 'colosseum';
+  const colKind = state.context?.colosseumKind || null;
   const waveTotal = Math.max(1, (state.enemyTeam || []).length);
   const waveIdx = Math.min(waveTotal, (state.enemyActiveIdx || 0) + 1);
   const inv = db?.inventory || { cloverDew: 0, warmTea: 0, groveTreat: 0 };
@@ -326,6 +359,12 @@ function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = 
   const capText = Number.isFinite(state.healItemCap)
     ? `${Math.max(0, state.healItemCap - state.healItemsUsed)}/${state.healItemCap}`
     : '∞';
+  const boostPct = Number(state.context?.attackBoostPct || 0);
+  const counterLabel = colKind === 'gauntlet'
+    ? `${state.context?.isBoss ? 'Boss' : 'Gauntlet'} ${state.context?.round || 1}/${state.context?.totalRounds || 5}`
+    : colKind === 'versus'
+      ? `Versus · ${state.context?.challengerName || state.enemyTrainer?.name || 'Opponent'}`
+      : `${isTrial ? 'Trial' : (state.title || 'Battle')} · ${waveIdx}/${waveTotal}`;
 
   return `
     <div class="prb-topstrip">
@@ -334,9 +373,10 @@ function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = 
         <span class="prb-hud-chip" title="Warm Tea remaining">Tea ×${inv.warmTea || 0}</span>
         ${state.allowBefriend ? `<span class="prb-hud-chip accent" title="Grove Treats">Treat ×${inv.groveTreat || 0}</span>` : ''}
         <span class="prb-hud-chip dim" title="Heal cap">Heals ${esc(capText)}</span>
+        ${boostPct > 0 ? `<span class="prb-hud-chip accent" title="Gauntlet ATK/SPA boost">ATK +${boostPct}%</span>` : ''}
       </div>
       <div class="prb-top-right">
-        <span class="prb-hud-chip wave">${isTrial ? 'Trial' : esc(state.title || 'Battle')} · ${waveIdx}/${waveTotal}</span>
+        <span class="prb-hud-chip wave">${esc(counterLabel)}</span>
         <span class="prb-hud-chip heart" title="Hearts">♥ ${hearts}${lastRewards?.hearts ? ` (+${lastRewards.hearts})` : ''}</span>
         <span class="prb-hud-chip gold" title="Stickers">★ ${stickers}</span>
         <button type="button" class="prb-pad-toggle ${showPad ? 'is-on' : ''}" data-btl-pad="toggle" aria-pressed="${!!showPad}" title="Toggle mobile virtual controls">
@@ -373,7 +413,7 @@ function renderVirtualPad() {
 export function renderBattleModal(state, db = {}, { subMenu = 'root', lastRewards = null } = {}) {
   const playerUnit = getActiveUnit(state, 'player');
   const enemyUnit = getActiveUnit(state, 'enemy');
-  const isTrial = state.mode === 'arena' || !!state.context?.isArena;
+  const isTrial = state.mode === 'arena' || !!state.context?.isArena || state.mode === 'colosseum';
   const enemySrc = resolveBattleSpriteSrc(enemyUnit?.speciesId, 'enemy');
   const playerSrc = resolveBattleSpriteSrc(playerUnit?.speciesId, 'player');
   const prompt = (state.log && state.log.length)
@@ -396,7 +436,7 @@ export function renderBattleModal(state, db = {}, { subMenu = 'root', lastReward
           ${renderNameplate(enemyUnit, { side: 'enemy', team: state.enemyTeam, activeIdx: state.enemyActiveIdx })}
           <div class="prb-static-sprite enemy"><img src="${esc(enemySrc)}" alt="${esc(enemyUnit?.name || 'Foe')}" draggable="false"></div>
           <div class="prb-static-sprite player"><img src="${esc(playerSrc)}" alt="${esc(playerUnit?.name || 'Partner')}" draggable="false"></div>
-          ${renderNameplate(playerUnit, { side: 'player', isTrial })}
+          ${renderNameplate(playerUnit, { side: 'player', isTrial, team: state.playerTeam, activeIdx: state.playerActiveIdx })}
         </div>
       </div>
       ${cmdHtml}
@@ -430,7 +470,7 @@ export function mountBattleScreen({
 }) {
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const biome = pickBattleBiome(battleState, regionTheme);
-  const isTrial = battleState.mode === 'arena' || !!battleState.context?.isArena;
+  const isTrial = battleState.mode === 'arena' || !!battleState.context?.isArena || battleState.mode === 'colosseum';
   const enemyInit = getActiveUnit(battleState, 'enemy');
   const playerInit = getActiveUnit(battleState, 'player');
 
@@ -541,7 +581,9 @@ export function mountBattleScreen({
     const padMenuBtn = menuPopover.querySelector('[data-qmenu="pad"]');
     if (padMenuBtn) padMenuBtn.textContent = showPad ? 'Hide Virtual Pad' : 'Show Virtual Pad';
 
-    const topKey = `${battleState.enemyActiveIdx}|${battleState.healItemsUsed}|${showPad}|${s.hearts}|${(s.stickers || []).length}|${s.inventory?.cloverDew}|${s.inventory?.warmTea}|${s.inventory?.groveTreat}|${lastRewards?.hearts || 0}`;
+    const eKoCount = (battleState.enemyTeam || []).filter(u => u.fainted).length;
+    const pKoCount = (battleState.playerTeam || []).filter(u => u.fainted).length;
+    const topKey = `${battleState.enemyActiveIdx}|${battleState.playerActiveIdx}|${eKoCount}|${pKoCount}|${battleState.healItemsUsed}|${showPad}|${s.hearts}|${(s.stickers || []).length}|${s.inventory?.cloverDew}|${s.inventory?.warmTea}|${s.inventory?.groveTreat}|${lastRewards?.hearts || 0}`;
     if (topKey !== lastUiKey.split('#')[0]) {
       topSlot.innerHTML = renderTopHudStrip(battleState, s, { showPad, lastRewards });
     }
@@ -556,7 +598,9 @@ export function mountBattleScreen({
       side: 'player',
       displayHp: displayPlayerHp,
       isTrial,
-      xpRatio: xpFraction()
+      xpRatio: xpFraction(),
+      team: battleState.playerTeam,
+      activeIdx: battleState.playerActiveIdx
     });
 
     const isCommand = snap.phase === 'command';
@@ -777,6 +821,7 @@ export function mountBattleScreen({
       if (step.side === 'enemy') {
         const nextEnemy = getActiveUnit(battleState, 'enemy');
         enemyUnitShown = nextEnemy;
+        enemyCaughtHidden = false;
         if (nextEnemy) getLiftlingImage(resolveBattleSpriteSrc(nextEnemy.speciesId, 'enemy'));
         faintTracker.resetUnit('enemy', nextEnemy?.uid || nextEnemy?.speciesId, { force: true });
         displayEnemyHp = nextEnemy?.hp ?? 0;
@@ -1077,7 +1122,10 @@ export function mountBattleScreen({
         return true;
       }
       if (snap.phase === 'outcome') {
-        onOutcomeAction('home');
+        const gNext = battleState.context?.colosseumKind === 'gauntlet'
+          && battleState.status === 'won'
+          && Number(battleState.context?.round || 1) < Number(battleState.context?.totalRounds || 5);
+        onOutcomeAction(gNext ? 'colnext' : 'home');
         return true;
       }
     }
@@ -1172,7 +1220,7 @@ export function mountBattleScreen({
       runItem(arg);
     } else if (cmd === 'btlretreat') {
       runRetreat();
-    } else if (cmd === 'home' || cmd === 'party' || cmd === 'arena') {
+    } else if (cmd === 'home' || cmd === 'party' || cmd === 'arena' || cmd === 'colosseum' || cmd === 'colnext') {
       onOutcomeAction(cmd);
     }
   });

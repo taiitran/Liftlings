@@ -945,6 +945,58 @@ export function createStore(storage = globalThis.localStorage) {
     return rewards;
   }
 
+  function recordColosseumProgress({ kind = 'gauntlet', round = 0, cleared = false, outcome = 'won' } = {}) {
+    db.colosseum ??= { bestStreak: 0, colosseumWins: 0, gauntletClears: 0, versusWins: 0, trophyEarned: false };
+    const rewards = { hearts: 0, sticker: null, trophy: false, tier: null };
+    if (outcome !== 'won') return rewards;
+
+    if (kind === 'gauntlet') {
+      const safeRound = Math.max(0, Math.min(5, Math.floor(Number(round) || 0)));
+      if (safeRound > (db.colosseum.bestStreak || 0)) {
+        db.colosseum.bestStreak = safeRound;
+      }
+      if (cleared) {
+        db.colosseum.gauntletClears = (db.colosseum.gauntletClears || 0) + 1;
+        db.colosseum.colosseumWins = (db.colosseum.colosseumWins || 0) + 1;
+        db.colosseum.bestStreak = 5;
+        db.colosseum.trophyEarned = true;
+        db.hearts = (db.hearts || 0) + 3;
+        rewards.hearts = 3;
+        rewards.trophy = true;
+        if (awardStickerInternal('colosseum-champ')) rewards.sticker = 'colosseum-champ';
+        db.badges ??= {};
+        db.badges.colosseum ??= {};
+        const clears = db.colosseum.gauntletClears;
+        const tiers = ['bronze', 'silver', 'gold', 'starlight'];
+        const tier = tiers[Math.max(0, Math.min(tiers.length - 1, clears - 1))];
+        rewards.tier = tier;
+        db.badges.colosseum['gauntlet-trophy'] = {
+          id: 'gauntlet-trophy',
+          name: 'Colosseum Trophy',
+          island: 'Versus Colosseum',
+          master: 'Colosseum Boss',
+          week: 1,
+          tier,
+          cycles: clears,
+          earnedAt: Date.now()
+        };
+      } else if (safeRound === 3) {
+        // Small milestone reward for pushing deep into the ladder (no XP)
+        db.hearts = (db.hearts || 0) + 1;
+        rewards.hearts = 1;
+      }
+      persist();
+    } else if (kind === 'versus') {
+      db.colosseum.versusWins = (db.colosseum.versusWins || 0) + 1;
+      db.colosseum.colosseumWins = (db.colosseum.colosseumWins || 0) + 1;
+      db.hearts = (db.hearts || 0) + 1;
+      rewards.hearts = 1;
+      if (awardStickerInternal('versus-challenger')) rewards.sticker = 'versus-challenger';
+      persist();
+    }
+    return rewards;
+  }
+
   function finishWorkout(id) {
     const d = db.drafts[id];
     if (!d || !totalSets(d)) return null;
@@ -1218,6 +1270,7 @@ export function createStore(storage = globalThis.localStorage) {
     buyShopItem,
     toggleDecorPlaced,
     recordBattleResult,
+    recordColosseumProgress,
     unlockTitle,
     setPlazaTitle,
     queueRaidStrike,
