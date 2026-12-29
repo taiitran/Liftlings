@@ -632,6 +632,7 @@ export function createOverworldEngine({
     pause,
     resume,
     setPartner,
+    triggerPartnerEmote: () => (!destroyed && !paused ? greetPartner() : false),
     getPosition: () => ({ x: player.x, y: player.y, dir: player.dir }),
     getNearby: nearby,
     getFollower: () => ({ x: follower.x, y: follower.y, dir: follower.dir, id: partner.id }),

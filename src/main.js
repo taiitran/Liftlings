@@ -98,8 +98,16 @@ import {
   renderRegionsModal,
   renderFrontierModal,
   renderSwapModal,
-  renderJournalModal
+  renderJournalModal,
+  renderResetSection
 } from './ui/modals.js';
+import {
+  buildDevEvolutionEntry,
+  createDevModeController,
+  getDevDialogueLines,
+  renderDevDrawer,
+  renderDevToggleSection
+} from './ui/devMode.js';
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
@@ -152,6 +160,33 @@ let plazaSession = null;
 let plazaMode = 'local';
 let plazaOnlineCount = 1;
 let inspectingPeerId = null;
+let devIntroOverride = null;
+let devSelectedSpecies = null;
+
+const devRoot = document.createElement('div');
+devRoot.id = 'dev-root-host';
+document.body.appendChild(devRoot);
+
+const devMode = createDevModeController({
+  storage: globalThis.sessionStorage,
+  location: globalThis.window?.location,
+  onChange: () => renderDevRoot()
+});
+
+function renderDevRoot() {
+  const st = devMode.getState();
+  if (!st.enabled) {
+    devRoot.innerHTML = '';
+    devRoot.hidden = true;
+    return;
+  }
+  devRoot.hidden = false;
+  devRoot.innerHTML = renderDevDrawer(db(), {
+    enabled: st.enabled,
+    open: st.open,
+    selectedSpeciesId: devSelectedSpecies
+  });
+}
 
 const db = () => store.getDb();
 const region = () => getActiveRegion(db());
@@ -258,13 +293,15 @@ function showIntro({ focusAdvance = false } = {}) {
   plazaSession = null;
   dialogue.close(true);
   const s = db();
-  const starterOnly = s.story.introComplete;
+  const starterOnly = devIntroOverride ? false : s.story.introComplete;
   intro ??= { step: 'welcome', line: 0, trainer: s.trainer, rival: s.rival, pet: null };
-  if (starterOnly) intro.step = 'starter';
-  app.innerHTML = renderIntro({ ...intro, existingStarter: s.pet, starterOnly });
+  if (devIntroOverride) intro.step = devIntroOverride;
+  else if (starterOnly) intro.step = 'starter';
+  app.innerHTML = renderIntro({ ...intro, existingStarter: devIntroOverride ? null : s.pet, starterOnly });
   window.scrollTo(0, 0);
   const focus = focusAdvance && intro.step === 'welcome' ? '[data-act="intronext"]' : '#creator-heading';
-  $(focus).focus({ preventScroll: true });
+  $(focus)?.focus({ preventScroll: true });
+  renderDevRoot();
 }
 
 function readCreatorFields(form) {
@@ -293,15 +330,25 @@ function saveCreator(form) {
     }
   } else {
     Object.assign(intro, { trainer, rival, pet, nickname });
-    if (step === 'trainer' || (step === 'rival' && db().pet === null)) {
+    if (step === 'trainer' || (step === 'rival' && (devIntroOverride || db().pet === null))) {
       intro.step = step === 'trainer' ? 'rival' : 'starter';
+      if (devIntroOverride) devIntroOverride = intro.step;
       showIntro();
+      return;
+    }
+    if (devIntroOverride && db().story.introComplete && db().pet !== null) {
+      const targetId = getStarterSpeciesId(pet, 0);
+      store.devSwitchActivePartner(targetId);
+      devIntroOverride = null;
+      chime([392, 494, 587, 784]);
+      render();
       return;
     }
     const saved = db().story.introComplete
       ? store.adoptStarter(pet, nickname)
       : store.updateIdentity(trainer, rival, { finishIntro: true, petIdx: pet, nickname });
     if (saved) {
+      devIntroOverride = null;
       chime([392, 494, 587, 784]);
       render();
       return;
@@ -993,18 +1040,19 @@ function camp() {
     });
     updateInteractBtnLabel();
   }
-
+  renderDevRoot();
 }
 
 function render() {
   if (loadingGuildSave) app.innerHTML = '<main class="guild-welcome"><div class="panel guild-welcome-panel" role="status">Checking your Guild save…</div></main>';
   else if (welcomeActive) app.innerHTML = renderWelcome(guild.getState(), guildOptions());
-  else if (!db().story.introComplete || db().pet === null) showIntro();
+  else if (devIntroOverride || !db().story.introComplete || db().pet === null) showIntro();
   else {
     intro = null;
     camp();
     if (!pop.open && !dialogue.isOpen()) flushPendingEvolutions();
   }
+  renderDevRoot();
 }
 
 function guide() {
@@ -1316,7 +1364,262 @@ function completeWorkout(id) {
 }
 
 function showJournal() {
-  dialog('Training journal', renderJournalModal(db(), region(), restoreState, pwa.getState()));
+  dialog('Training journal', renderJournalModal(db(), region(), restoreState, pwa.getState(), devMode.getState()));
+}
+
+function showResetMenu() {
+  dialog(
+    'Reset & Save Data',
+    renderResetSection()
+    + `<section class="card pwa-card"><h3>App Info</h3>${renderDevToggleSection(devMode.getState())}</section>`
+    + button('close', 'Back', 'btn wide')
+  );
+}
+
+function showResetPartnerConfirm() {
+  const lead = getLeadLiftling(db());
+  const curName = lead ? getLiftlingDisplayName(lead) : petName();
+  dialog(
+    'Choose New Partner?',
+    `<section class="card reset-card">
+      <p>This resets your active starter slot (currently <strong>${esc(curName)}</strong>) and opens <strong>Starter Selection</strong> right away.</p>
+      <p class="small-note">Your customized Trainer, Rival, and Wardrobe unlocks stay intact.</p>
+      <label class="checkline">
+        <input type="checkbox" id="reset-partner-xp">
+        <span>Also reset partner level &amp; workout XP back to Lv. 1</span>
+      </label>
+      <div class="reset-actions">
+        ${button('resetpartner:go', 'Yes, Choose New Partner', 'btn gold wide')}
+        ${button('close', 'Cancel', 'btn wide')}
+      </div>
+    </section>`
+  );
+}
+
+function showFullResetConfirm() {
+  dialog(
+    'Full Reset — Start Over?',
+    `<section class="card err-card reset-card">
+      <p><strong>This clears your Trainer, Rival, Partner, Field Guide, and progress.</strong></p>
+      <p class="small-note">Your browser save (<code>liftlings.v1</code>) will be wiped and you will return straight to Guild Enrollment (Step 1: Create your Trainer).</p>
+      <div class="reset-actions">
+        ${button('resetfull:go', 'Yes, Full Reset', 'btn danger wide')}
+        ${button('close', 'Cancel', 'btn wide')}
+      </div>
+    </section>`
+  );
+}
+
+function clearTransientUiState() {
+  activeEvolution?.destroy?.();
+  activeEvolution = null;
+  dialogue.close(true);
+  cur = null;
+  game = null;
+  battleState = null;
+  battleRewards = null;
+  battleSubMenu = 'root';
+  restoreState = null;
+  builderDraft = null;
+  pendingBeat = null;
+  levelUpPrompts = [];
+  partySelectedUid = null;
+  partySwapMoveId = null;
+  tcTab = null;
+  tcEditing = null;
+  tcBadgeId = null;
+  tcPolishKey = null;
+  swapIdx = null;
+  swapQuery = '';
+  inspectingPeerId = null;
+  devIntroOverride = null;
+}
+
+function performResetPartner(resetLevel = false) {
+  clearTransientUiState();
+  store.resetPartner({ resetLevel });
+  modalStack.reset();
+  if (pop.open) pop.close();
+  intro = { step: 'starter', line: 0, trainer: db().trainer, rival: db().rival, pet: null, nickname: '' };
+  render();
+  notice('Choose your new partner!');
+}
+
+function performFullReset() {
+  clearTransientUiState();
+  overworld?.destroy?.();
+  overworld = null;
+  plazaSession?.destroy?.();
+  plazaSession = null;
+  modalStack.reset();
+  if (pop.open) pop.close();
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem('liftlings.cloudSync');
+  } catch {}
+  try {
+    sessionStorage.removeItem(recoveryKey);
+  } catch {}
+  recoveryUser = null;
+  devSelectedSpecies = null;
+  store.fullReset();
+  welcomeActive = false;
+  intro = { step: 'trainer', line: 0, trainer: db().trainer, rival: db().rival, pet: null, nickname: '' };
+  render();
+  notice('All save data cleared. Start fresh!');
+}
+
+function devForceEvolution() {
+  if (pop.open) pop.close();
+  activeEvolution?.destroy?.();
+  activeEvolution = null;
+  const entry = buildDevEvolutionEntry(db());
+  chime([440, 523, 659, 880]);
+  activeEvolution = mountEvolutionCutscene({
+    entry,
+    onReveal: done => {
+      if (entry.applyToSave) {
+        store.discoverSpecies(done.toSpeciesId);
+      }
+      overworld?.setPartner?.({ speciesId: done.toSpeciesId, accessory: getLeadLiftling(db())?.accessory });
+      chime([523, 659, 784, 1046]);
+    },
+    onCancel: cancelled => {
+      overworld?.setPartner?.({ speciesId: cancelled.fromSpeciesId, accessory: getLeadLiftling(db())?.accessory });
+      chime([392, 330]);
+      notice(`Cancelled evolution — kept ${cancelled.nickname}!`);
+    },
+    onComplete: (done, meta = {}) => {
+      activeEvolution = null;
+      if (!meta.cancelled && entry.applyToSave) {
+        store.completePendingEvolution(done.uid);
+        store.devSwitchActivePartner(done.toSpeciesId);
+      }
+      devSelectedSpecies = getLeadLiftling(db())?.speciesId || devSelectedSpecies;
+      if (db().story.introComplete && db().pet !== null) camp();
+      renderDevRoot();
+    }
+  });
+}
+
+function handleDevAction(action) {
+  const [cmd, arg] = String(action || '').split(':');
+  switch (cmd) {
+    case 'toggle':
+      devMode.toggleOpen();
+      break;
+    case 'hide':
+      devMode.setEnabled(false);
+      notice('Dev Mode disabled.');
+      break;
+    case 'addlv': {
+      const n = Math.max(1, Number(arg) || 1);
+      const res = store.devAddLevels(n);
+      chime([523, 659]);
+      notice(`+${res.added} Lv → Lv.${res.level}${res.evolutions.length ? ` (${res.evolutions.length} evo ready!)` : ''}`);
+      if (db().story.introComplete && db().pet !== null) camp();
+      renderDevRoot();
+      if (!pop.open && !dialogue.isOpen()) flushPendingEvolutions();
+      break;
+    }
+    case 'jumpevo': {
+      const res = store.devJumpToEvoLevel();
+      if (!res.ok) {
+        notice(res.reason === 'max-stage' ? 'Active partner is already at max stage.' : res.reason === 'no-partner' ? 'Pick a partner first.' : `Already at Lv.${res.level} or higher.`);
+      } else {
+        chime([523, 659, 784]);
+        notice(`Jumped +${res.added} Lv → Lv.${res.level}!`);
+        if (db().story.introComplete && db().pet !== null) camp();
+        renderDevRoot();
+        if (!pop.open && !dialogue.isOpen()) flushPendingEvolutions();
+      }
+      break;
+    }
+    case 'forceevo':
+      devMode.setOpen(false);
+      devForceEvolution();
+      break;
+    case 'switchpartner': {
+      const sel = $('#dev-species-select')?.value || devSelectedSpecies || 'mossby';
+      devSelectedSpecies = sel;
+      const updated = store.devSwitchActivePartner(sel);
+      if (updated) {
+        chime([660, 880]);
+        notice(`Switched partner to ${getSpecies(sel).name}!`);
+        if (db().story.introComplete && db().pet !== null) {
+          camp();
+          overworld?.setPartner?.({ speciesId: sel, accessory: updated.accessory });
+        }
+        if (pop.open && modalStack.current === 'Field guide') guide();
+        renderDevRoot();
+      }
+      break;
+    }
+    case 'emote':
+      if (overworld?.triggerPartnerEmote?.()) {
+        chime([660, 880]);
+      } else {
+        notice('Open Grove Camp to trigger Following Partner emote!');
+      }
+      break;
+    case 'discoverall': {
+      const total = store.devDiscoverAll();
+      chime([523, 659, 784]);
+      notice(`Discovered all ${total} Liftlings!`);
+      if (pop.open && modalStack.current === 'Field guide') guide();
+      renderDevRoot();
+      break;
+    }
+    case 'resetdiscovery': {
+      const kept = store.devResetDiscovery();
+      chime([392, 330]);
+      notice(`Discovery reset (${kept.length} visible, rest are "???").`);
+      if (pop.open && modalStack.current === 'Field guide') guide();
+      renderDevRoot();
+      break;
+    }
+    case 'unlockwardrobe':
+      store.devUnlockAllWardrobe();
+      chime([523, 659, 784, 1046]);
+      notice('All Wardrobe items unlocked!');
+      if (pop.open && modalStack.current === 'Wardrobe & Gear') {
+        dialog('Wardrobe & Gear', renderWardrobe(db(), 'hat'));
+      }
+      renderDevRoot();
+      break;
+    case 'jump': {
+      modalStack.reset();
+      if (pop.open) pop.close();
+      dialogue.close(true);
+      if (arg === 'trainer' || arg === 'rival' || arg === 'starter') {
+        welcomeActive = false;
+        devIntroOverride = arg;
+        intro = { step: arg, line: 0, trainer: db().trainer, rival: db().rival, pet: db().pet, nickname: '' };
+        showIntro();
+      } else if (arg === 'grove-camp' || arg === 'grove-plaza') {
+        devIntroOverride = null;
+        if (db().pet === null) store.adoptStarter(0);
+        store.setActiveMap(arg, arg === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' });
+        welcomeActive = false;
+        render();
+        notice(`Jumped to ${arg === 'grove-plaza' ? 'Grove Plaza' : 'Grove Camp'}!`);
+      }
+      break;
+    }
+    case 'dlg': {
+      const lines = getDevDialogueLines(arg, db());
+      if (lines.length) {
+        if (pop.open) pop.close();
+        devMode.setOpen(false);
+        dialogue.play(lines);
+      }
+      break;
+    }
+    case 'fullreset':
+      devMode.setOpen(false);
+      showFullResetConfirm();
+      break;
+  }
 }
 
 function showRecord(id) {
@@ -1931,6 +2234,33 @@ function perform(a) {
     case 'fbacklog': workout(frontierKey(id), arg === 'short'); break;
     case 'frecord': showFrontierRecord(i); break;
     case 'journal': restoreState = null; showJournal(); break;
+    case 'resetmenu': showResetMenu(); break;
+    case 'resetpartner':
+      if (id === 'go') performResetPartner(!!$('#reset-partner-xp')?.checked);
+      else showResetPartnerConfirm();
+      break;
+    case 'resetfull':
+      if (id === 'go') performFullReset();
+      else showFullResetConfirm();
+      break;
+    case 'devver': {
+      const res = devMode.tapVersion();
+      if (res.unlocked && res.tapsLeft === 0) {
+        notice('Dev Mode toggle unlocked!');
+        if (modalStack.current === 'Training journal') showJournal();
+        else if (modalStack.current === 'Reset & Save Data') showResetMenu();
+      } else if (res.tapsLeft > 0 && res.tapsLeft <= 3) {
+        notice(`${res.tapsLeft} more ${res.tapsLeft === 1 ? 'tap' : 'taps'} to unlock Dev Mode`);
+      }
+      break;
+    }
+    case 'devtoggle': {
+      const next = devMode.toggleEnabled();
+      notice(next.enabled ? 'Dev Mode enabled!' : 'Dev Mode hidden.');
+      if (modalStack.current === 'Training journal') showJournal();
+      else if (modalStack.current === 'Reset & Save Data') showResetMenu();
+      break;
+    }
     case 'record': showRecord(id); break;
     case 'edit': {
       const x = s.logs[id]?.sets?.[arg];
@@ -2240,6 +2570,19 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.id === 'dev-species-select') {
+    devSelectedSpecies = t.value;
+    return;
+  }
+  if (t.dataset?.devCheck === 'preventevo') {
+    const lead = getLeadLiftling(db());
+    if (lead) {
+      store.setPreventEvolution(lead.uid, !!t.checked);
+      notice(t.checked ? `${getLiftlingDisplayName(lead)} will hold off evolving.` : `Evolution unlocked for ${getLiftlingDisplayName(lead)}!`);
+      renderDevRoot();
+    }
+    return;
+  }
   if (t.id === 'restore-file' && t.files?.[0]) {
     const text = await t.files[0].text();
     handleRestoreText(text);
@@ -2296,6 +2639,12 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.dpad-bar'
 window.addEventListener('blur', stopDpad);
 
 document.addEventListener('click', ev => {
+  const devBtn = ev.target.closest('[data-dev]');
+  if (devBtn) {
+    ev.stopPropagation();
+    handleDevAction(devBtn.dataset.dev);
+    return;
+  }
   const card = ev.target.closest('.region-tile');
   if (card && !ev.target.closest('.region-menu, summary, button, a, input, select')) {
     const details = card.querySelector(':scope > details:not(.region-menu)');
@@ -2464,6 +2813,12 @@ if (auth.configured()) {
 pwa.init();
 
 document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+    event.preventDefault();
+    const st = devMode.toggleEnabled();
+    notice(st.enabled ? 'Dev Mode QA Drawer ON (Ctrl/Cmd+Shift+D)' : 'Dev Mode hidden.');
+    return;
+  }
   if (event.key === 'Escape' && event.target.closest('[data-card-rename]')) {
     event.preventDefault();
     event.stopPropagation();

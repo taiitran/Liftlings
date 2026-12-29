@@ -334,7 +334,151 @@ export function createStore(storage = globalThis.localStorage) {
     const starter = createLiftlingInstance({ uid: 'starter-0', speciesId, level: lv, nickname });
     if (nickname.trim()) starter.nicknameEditedAt = Date.now();
     const discoveredSpecies = [...new Set([...(db.discoveredSpecies || []), speciesId])];
-    return { pet: petIdx, roster: [...db.roster, starter], party: db.party.length ? db.party : [starter.uid], discoveredSpecies };
+    const roster = [...db.roster.filter(r => r.uid !== starter.uid), starter];
+    const party = [starter.uid, ...db.party.filter(id => id !== starter.uid)].slice(0, 4);
+    return { pet: petIdx, roster, party, discoveredSpecies };
+  }
+
+  function resetPartner({ resetLevel = false } = {}) {
+    const leadUid = db.party?.[0] || null;
+    const removed = new Set(['starter-0']);
+    if (leadUid) removed.add(leadUid);
+    const roster = (db.roster || []).filter(r => !removed.has(r.uid));
+    const party = (db.party || []).filter(id => !removed.has(id));
+    const pendingEvolutions = resetLevel
+      ? []
+      : (db.pendingEvolutions || []).filter(e => !removed.has(e.uid));
+    const levelResetPatch = resetLevel
+      ? {
+          week: 0,
+          logs: {},
+          drafts: {},
+          refs: {},
+          past: [],
+          regionProgress: {},
+          frontierLogs: [],
+          frontierStamps: [],
+          badges: {}
+        }
+      : {};
+    return replaceDb({
+      ...db,
+      ...levelResetPatch,
+      pet: null,
+      roster,
+      party,
+      pendingEvolutions,
+      story: { ...db.story, introComplete: true }
+    });
+  }
+
+  function fullReset() {
+    try {
+      storage?.removeItem?.(SAVE_KEY);
+    } catch {
+      writeError = true;
+    }
+    db = createDefaultSave();
+    lastSaved = '';
+    writeError = false;
+    return db;
+  }
+
+  function devAddLevels(amount = 1) {
+    const steps = Math.max(1, Math.min(50, Math.floor(Number(amount) || 1)));
+    const allEvolutions = [];
+    const allMovePrompts = [];
+    const allAutoEquipped = [];
+    db.frontierLogs ??= [];
+    for (let i = 0; i < steps; i++) {
+      const oldLevel = getLevel(db);
+      const stamp = Date.now() + i;
+      db.frontierLogs.push({
+        id: `dev-lv-${stamp}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        frontierId: 'dev-qa',
+        title: 'QA Boost',
+        stamp: 'DEV',
+        short: true,
+        sets: {},
+        time: stamp,
+        dev: true
+      });
+      const newLevel = getLevel(db);
+      const info = applyLevelUpToRoster(oldLevel, newLevel);
+      allEvolutions.push(...info.evolutions);
+      allMovePrompts.push(...info.movePrompts);
+      allAutoEquipped.push(...info.autoEquipped);
+    }
+    persist();
+    return {
+      level: getLevel(db),
+      added: steps,
+      evolutions: allEvolutions,
+      movePrompts: allMovePrompts,
+      autoEquipped: allAutoEquipped
+    };
+  }
+
+  function devJumpToEvoLevel() {
+    const leadUid = db.party?.[0];
+    const lead = (db.roster || []).find(r => r.uid === leadUid) || db.roster?.[0];
+    if (!lead) return { ok: false, reason: 'no-partner' };
+    const sp = SPECIES[lead.speciesId];
+    if (!sp?.evolvesTo || sp.evolveLevel == null) return { ok: false, reason: 'max-stage' };
+    const currentLevel = getLevel(db);
+    if (currentLevel >= sp.evolveLevel) return { ok: false, reason: 'already-at-level', level: currentLevel };
+    const res = devAddLevels(sp.evolveLevel - currentLevel);
+    return { ok: true, targetSpeciesId: sp.evolvesTo, ...res };
+  }
+
+  function devSwitchActivePartner(speciesId) {
+    if (!speciesId || !SPECIES[speciesId]) return null;
+    const sp = SPECIES[speciesId];
+    const lv = getLevel(db);
+    db.roster ??= [];
+    db.party ??= [];
+    let lead = db.roster.find(r => r.uid === db.party[0]);
+    if (!lead) {
+      lead = createLiftlingInstance({ uid: 'starter-0', speciesId: sp.id, level: lv });
+      lead.accessory = 'none';
+      lead.accessoryEditedAt = 0;
+      db.roster.push(lead);
+      db.party = [lead.uid, ...db.party.filter(id => id !== lead.uid)].slice(0, 4);
+    } else {
+      const prevSp = SPECIES[lead.speciesId];
+      lead.speciesId = sp.id;
+      lead.abilityId = sp.abilityId;
+      if (!lead.nickname || lead.nickname === prevSp?.name) lead.nickname = sp.name;
+      const unlocked = createLiftlingInstance({ uid: lead.uid, speciesId: sp.id, level: lv }).unlockedMoves;
+      lead.unlockedMoves = [...new Set([...(lead.unlockedMoves || []), ...unlocked])];
+      if (!lead.activeMoves?.length) lead.activeMoves = unlocked.slice(-4);
+    }
+    if (sp.isStarter && [0, 1, 2].includes(sp.petIdx)) db.pet = sp.petIdx;
+    db.pendingEvolutions = (db.pendingEvolutions || []).filter(e => e.uid !== lead.uid);
+    discoverSpeciesInternal(sp.id);
+    persist();
+    return lead;
+  }
+
+  function devDiscoverAll() {
+    db.discoveredSpecies = Object.keys(SPECIES);
+    persist();
+    return db.discoveredSpecies.length;
+  }
+
+  function devResetDiscovery() {
+    const lead = (db.roster || []).find(r => r.uid === db.party?.[0]);
+    const starterId = [0, 1, 2].includes(db.pet) ? getStarterSpeciesId(db.pet, 0) : null;
+    const keepId = lead?.speciesId && SPECIES[lead.speciesId] ? lead.speciesId : starterId;
+    db.discoveredSpecies = keepId ? [keepId] : [];
+    persist();
+    return db.discoveredSpecies.slice();
+  }
+
+  function devUnlockAllWardrobe() {
+    db.devUnlockWardrobe = true;
+    persist();
+    return true;
   }
 
   function adoptStarter(petIdx, nickname = '') {
@@ -1038,6 +1182,14 @@ export function createStore(storage = globalThis.localStorage) {
     saveCustomRegion,
     deleteCustomRegion,
     adoptStarter,
+    resetPartner,
+    fullReset,
+    devAddLevels,
+    devJumpToEvoLevel,
+    devSwitchActivePartner,
+    devDiscoverAll,
+    devResetDiscovery,
+    devUnlockAllWardrobe,
     updateIdentity,
     buyGear,
     equipGear,

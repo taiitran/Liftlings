@@ -19,6 +19,12 @@ export function wardrobe(save) {
     purchases[id] = time;
     balance -= GEAR[id].cost;
   }
+  if (save.devUnlockWardrobe) {
+    for (const [id, item] of Object.entries(GEAR)) {
+      if (item.cost) purchases[id] = save.purchases?.[id] || 1;
+    }
+    return { balance, purchases, locks: {} };
+  }
   const locks = {};
   for (const [id, item] of Object.entries(GEAR)) {
     if (item.cost && !purchases[id]) locks[id] = 'Camp Shop · ' + item.cost + (item.cost === 1 ? ' Stamp' : ' Stamps');

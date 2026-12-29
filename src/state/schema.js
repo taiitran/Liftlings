@@ -493,7 +493,8 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     arenaWins: 0,
     plazaTitle: 'newcomer',
     unlockedTitles: ['newcomer'],
-    raidState: createDefaultRaidState()
+    raidState: createDefaultRaidState(),
+    devUnlockWardrobe: false
   };
 }
 
@@ -543,7 +544,8 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     stickers: sanitizeStickers(raw.stickers),
     arenaWins: sanitizeNonNegInt(raw.arenaWins, 0),
     ...sanitizeTitles(raw.plazaTitle, raw.unlockedTitles),
-    raidState: sanitizeRaidState(raw.raidState)
+    raidState: sanitizeRaidState(raw.raidState),
+    devUnlockWardrobe: !!raw.devUnlockWardrobe
   };
   const level = countVisitsFromSave(migrated) + 1;
   const isLegacy = (raw.schemaVersion || 1) < 11;

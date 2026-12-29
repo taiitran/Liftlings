@@ -5,8 +5,22 @@ import { REGION_THEMES } from '../data/plans/cartridge.js';
 import { PREMADE_REGIONS, getAllRegions } from '../data/plans/index.js';
 import { getRegionClears, frontierKey, periodLabel, dayOffset, totalSets, getCount } from '../state/selectors.js';
 import { button, esc, kin } from './kit.js';
+import { renderDevToggleSection } from './devMode.js';
 
 const PREMADE_IDS = new Set(PREMADE_REGIONS.map(r => r.id));
+
+export function renderResetSection() {
+  return `
+    <section class="card reset-card">
+      <h3>Reset &amp; Save Data</h3>
+      <p class="small-note">Every reset asks for confirmation first so you never wipe progress by accident.</p>
+      <div class="reset-actions">
+        ${button('resetpartner:confirm', 'Choose New Partner (Keep Trainer &amp; Rival)', 'btn sm wide')}
+        ${button('resetfull:confirm', 'Full Reset (Start Over)', 'btn danger sm wide')}
+      </div>
+    </section>
+  `;
+}
 
 export function renderRegionsModal(db) {
   const all = getAllRegions(db.customRegions);
@@ -92,7 +106,7 @@ export function renderSwapModal(exercise, currentName, query = '') {
   `;
 }
 
-export function renderJournalModal(db, region, restoreState = null, pwaState = null) {
+export function renderJournalModal(db, region, restoreState = null, pwaState = null, devState = null) {
   const visits = getCount(db);
   const fLogs = db.frontierLogs || [];
   const fStamps = db.frontierStamps || [];
@@ -115,6 +129,7 @@ export function renderJournalModal(db, region, restoreState = null, pwaState = n
         : (pwaState.showIosHint
           ? '<p class="small-note pwa-ios-hint">iOS Safari: tap Share → Add to Home Screen to install.</p>'
           : '')}
+      ${renderDevToggleSection(devState)}
     </section>
   ` : '';
 
@@ -195,6 +210,7 @@ export function renderJournalModal(db, region, restoreState = null, pwaState = n
     ` : ''}
     ${appStatusCard}
     ${restoreSection}
+    ${renderResetSection()}
     ${fLogs.length ? `
       <section class="card">
         <h3>Wild Frontier Expeditions (${fLogs.length})</h3>

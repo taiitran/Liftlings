@@ -221,6 +221,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
       ${button('guide', 'Field Guide', 'btn')}
       ${button('customize', 'Appearance &amp; Rival', 'btn')}
     </div>
+    ${button('resetmenu', 'Reset &amp; Save Data', 'btn wide sm')}
     ${button('home', 'Back to camp', 'btn wide')}
   `;
 }
