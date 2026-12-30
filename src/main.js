@@ -65,6 +65,13 @@ import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
 import { renderColosseumLobby, renderGauntletIntermission } from './ui/colosseum.js';
+import { createWorkoutDraft, renderWorkoutLoggerModal } from './ui/workoutLogger.js';
+import {
+  buildQaPresetWorkout,
+  calculateSessionTotals,
+  formatVolume
+} from './training/workoutLog.js';
+import { computePlayerTrainingPower } from './training/versusPower.js';
 import {
   GAUNTLET_TOTAL_ROUNDS,
   applyGauntletReward,
@@ -176,12 +183,17 @@ let devIntroOverride = null;
 let devSelectedSpecies = null;
 let colosseumOverlay = null;
 let colosseumView = 'lobby'; // 'lobby' | 'intermission'
-let colosseumTab = 'gauntlet'; // 'gauntlet' | 'versus'
+let colosseumTab = 'versus'; // 'versus' | 'gauntlet' | 'weekly'
+let colosseumSelectedId = null;
+let colosseumLeagueMode = 'open'; // 'open' | 'consistency'
 let colosseumRun = null;
 let colosseumChallengers = [];
 let colosseumVersusSource = 'fallback';
 let colosseumLiveCount = 0;
 let colosseumLoading = false;
+let workoutLoggerOverlay = null;
+let workoutDraft = null;
+let workoutReturnToColosseum = false;
 
 const devRoot = document.createElement('div');
 devRoot.id = 'dev-root-host';
@@ -799,6 +811,7 @@ function launchBattleScreen() {
     battleScreen = null;
   }
   const activeState = battleState;
+  let versusOutcomeRecorded = false;
   battleScreen = mountBattleScreen({
     battleState: activeState,
     getDb: db,
@@ -818,7 +831,13 @@ function launchBattleScreen() {
         return rw;
       }
       if (st.mode === 'colosseum' && st.context?.colosseumKind === 'versus') {
-        const rw = store.recordColosseumProgress({ kind: 'versus', outcome: 'won' });
+        versusOutcomeRecorded = true;
+        const rw = store.recordColosseumProgress({
+          kind: 'versus',
+          outcome: 'won',
+          challengerId: st.context?.challengerId || null,
+          challengerName: st.context?.challengerName || ''
+        });
         battleRewards = rw;
         camp();
         return rw;
@@ -839,13 +858,23 @@ function launchBattleScreen() {
     onOutcomeAction: action => {
       const wasArena = activeState.mode === 'arena';
       const wasGauntlet = activeState.mode === 'colosseum' && activeState.context?.colosseumKind === 'gauntlet';
+      const wasVersus = activeState.mode === 'colosseum' && activeState.context?.colosseumKind === 'versus';
       const lostGauntlet = wasGauntlet && activeState.status === 'lost';
+      if (wasVersus && !versusOutcomeRecorded && activeState.status === 'lost') {
+        versusOutcomeRecorded = true;
+        store.recordColosseumProgress({
+          kind: 'versus',
+          outcome: 'lost',
+          challengerId: activeState.context?.challengerId || null,
+          challengerName: activeState.context?.challengerName || ''
+        });
+      }
       if (lostGauntlet && colosseumRun) colosseumRun.failed = true;
       closeBattleScreen({ triggerEvo: false });
       if (action === 'colnext' && wasGauntlet && colosseumRun && !colosseumRun.cleared && !colosseumRun.failed) {
         showGauntletIntermission();
       } else if (action === 'colosseum') {
-        openColosseumLobby(activeState.context?.colosseumKind === 'versus' ? 'versus' : 'gauntlet');
+        openColosseumLobby(wasVersus ? 'versus' : 'gauntlet');
       } else if (action === 'party') {
         showParty();
       } else if (action === 'arena' && wasArena) {
@@ -866,7 +895,134 @@ function closeColosseumOverlay() {
     colosseumOverlay.remove();
     colosseumOverlay = null;
   }
-  document.body.classList.remove('prb-lock-scroll');
+  if (!workoutLoggerOverlay) document.body.classList.remove('prb-lock-scroll');
+}
+
+function closeWorkoutLogger({ returnToCol = workoutReturnToColosseum } = {}) {
+  if (workoutLoggerOverlay) {
+    workoutLoggerOverlay.remove();
+    workoutLoggerOverlay = null;
+  }
+  workoutDraft = null;
+  workoutReturnToColosseum = false;
+  if (returnToCol && db().pet !== null) {
+    openColosseumLobby('versus');
+    return;
+  }
+  if (!colosseumOverlay) document.body.classList.remove('prb-lock-scroll');
+}
+
+function syncWorkoutLoggerTotals() {
+  if (!workoutLoggerOverlay || !workoutDraft) return;
+  const totals = calculateSessionTotals(workoutDraft.exercises || []);
+  const tonEl = workoutLoggerOverlay.querySelector('#wl-live-tonnage');
+  const setsEl = workoutLoggerOverlay.querySelector('#wl-live-sets');
+  if (tonEl) tonEl.textContent = formatVolume(totals.tonnage);
+  if (setsEl) setsEl.textContent = String(totals.totalSets);
+  totals.exercises.forEach((ex, idx) => {
+    const rowEl = workoutLoggerOverlay.querySelector(`[data-wl-row-tonnage="${idx}"]`);
+    if (rowEl) {
+      rowEl.textContent = ex.mode === 'cardio'
+        ? `${ex.minutes || 20} min`
+        : ex.mode === 'bodyweight'
+          ? 'Bodyweight'
+          : formatVolume(ex.tonnage);
+    }
+  });
+}
+
+function renderWorkoutLogger() {
+  if (!workoutDraft) workoutDraft = createWorkoutDraft('push');
+  if (!workoutLoggerOverlay) {
+    workoutLoggerOverlay = document.createElement('div');
+    workoutLoggerOverlay.id = 'workout-logger-overlay';
+    workoutLoggerOverlay.className = 'col-overlay';
+    workoutLoggerOverlay.addEventListener('click', e => {
+      const btn = e.target.closest('[data-wl]');
+      if (!btn || btn.disabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const [cmd, arg] = String(btn.dataset.wl || '').split(':');
+      if (cmd === 'close') {
+        closeWorkoutLogger();
+      } else if (cmd === 'split') {
+        workoutDraft = createWorkoutDraft(arg);
+        renderWorkoutLogger();
+      } else if (cmd === 'add') {
+        const isCardio = arg === 'cardio';
+        workoutDraft.exercises.push(isCardio
+          ? { name: 'Conditioning', mode: 'cardio', minutes: 25, intensity: 'moderate', sets: 1, reps: 1, weight: 0 }
+          : { name: 'Accessory Lift', mode: 'weighted', sets: 3, reps: 10, weight: 95 });
+        renderWorkoutLogger();
+      } else if (cmd === 'remove') {
+        const idx = Number(arg);
+        if (workoutDraft.exercises.length > 1 && Number.isInteger(idx)) {
+          workoutDraft.exercises.splice(idx, 1);
+          renderWorkoutLogger();
+        }
+      } else if (cmd === 'save') {
+        const saved = store.addWorkoutLog(workoutDraft);
+        if (!saved) {
+          notice('Add at least one exercise to save.');
+          return;
+        }
+        colosseumChallengers = createFallbackVersusChallengers(db(), level());
+        chime([523, 659, 784]);
+        const capHint = saved.entry.capped ? ' (sanity cap applied)' : '';
+        notice(`Logged ${saved.entry.tonnage > 0 ? formatVolume(saved.entry.tonnage) : `${saved.entry.cardioMinutes} min`}!${capHint}`);
+        if (db().story.introComplete && db().pet !== null) camp();
+        const goBack = workoutReturnToColosseum;
+        closeWorkoutLogger({ returnToCol: goBack });
+        renderDevRoot();
+      }
+    });
+    workoutLoggerOverlay.addEventListener('input', e => {
+      const el = e.target;
+      const field = el.dataset?.wlField;
+      const idx = Number(el.dataset?.wlIdx);
+      if (!field || !Number.isInteger(idx) || !workoutDraft?.exercises?.[idx]) return;
+      const row = workoutDraft.exercises[idx];
+      if (field === 'name' || field === 'intensity') {
+        row[field] = el.value;
+      } else {
+        row[field] = el.value === '' ? '' : Number(el.value);
+      }
+      syncWorkoutLoggerTotals();
+    });
+    workoutLoggerOverlay.addEventListener('change', e => {
+      const el = e.target;
+      const field = el.dataset?.wlField;
+      const idx = Number(el.dataset?.wlIdx);
+      if (field === 'mode' && Number.isInteger(idx) && workoutDraft?.exercises?.[idx]) {
+        const row = workoutDraft.exercises[idx];
+        row.mode = el.value;
+        if (el.value === 'cardio') {
+          row.minutes = row.minutes || 25;
+          row.intensity = row.intensity || 'moderate';
+        } else if (el.value === 'bodyweight') {
+          row.sets = row.sets || 3;
+          row.reps = row.reps || 12;
+          row.weight = 0;
+        } else {
+          row.sets = row.sets || 3;
+          row.reps = row.reps || 10;
+          row.weight = row.weight || 95;
+        }
+        renderWorkoutLogger();
+      }
+    });
+    document.body.appendChild(workoutLoggerOverlay);
+  }
+  document.body.classList.add('prb-lock-scroll');
+  workoutLoggerOverlay.innerHTML = renderWorkoutLoggerModal(db(), workoutDraft, { leagueMode: colosseumLeagueMode });
+}
+
+function openWorkoutLogger({ split = 'push', returnToColosseum = false } = {}) {
+  workoutReturnToColosseum = !!returnToColosseum;
+  if (returnToColosseum && colosseumOverlay) closeColosseumOverlay();
+  if (pop.open) pop.close();
+  workoutDraft = createWorkoutDraft(split);
+  renderWorkoutLogger();
 }
 
 function renderColosseumOverlay(view = colosseumView) {
@@ -885,9 +1041,17 @@ function renderColosseumOverlay(view = colosseumView) {
       if (cmd === 'close') {
         closeColosseumOverlay();
       } else if (cmd === 'tab') {
-        colosseumTab = arg === 'versus' ? 'versus' : 'gauntlet';
+        colosseumTab = arg === 'gauntlet' ? 'gauntlet' : arg === 'weekly' ? 'weekly' : 'versus';
         renderColosseumOverlay('lobby');
         if (colosseumTab === 'versus' && !colosseumChallengers.length) refreshPlazaChallengers();
+      } else if (cmd === 'league') {
+        colosseumLeagueMode = arg === 'consistency' ? 'consistency' : 'open';
+        renderColosseumOverlay('lobby');
+      } else if (cmd === 'select') {
+        colosseumSelectedId = arg;
+        renderColosseumOverlay('lobby');
+      } else if (cmd === 'open-logger') {
+        openWorkoutLogger({ returnToColosseum: true });
       } else if (cmd === 'refresh-versus') {
         refreshPlazaChallengers();
       } else if (cmd === 'start-gauntlet') {
@@ -917,9 +1081,15 @@ function renderColosseumOverlay(view = colosseumView) {
   if (colosseumView === 'intermission' && colosseumRun) {
     colosseumOverlay.innerHTML = renderGauntletIntermission(colosseumRun);
   } else {
+    const list = colosseumChallengers.length ? colosseumChallengers : createFallbackVersusChallengers(db(), level());
+    if (!colosseumSelectedId || !list.some(c => c.id === colosseumSelectedId)) {
+      colosseumSelectedId = list[0]?.id || null;
+    }
     colosseumOverlay.innerHTML = renderColosseumLobby(db(), {
       activeTab: colosseumTab,
-      challengers: colosseumChallengers.length ? colosseumChallengers : createFallbackVersusChallengers(db(), level()),
+      challengers: list,
+      selectedChallengerId: colosseumSelectedId,
+      leagueMode: colosseumLeagueMode,
       versusSource: colosseumVersusSource,
       liveCount: colosseumLiveCount,
       loadingVersus: colosseumLoading,
@@ -951,13 +1121,13 @@ async function refreshPlazaChallengers() {
   }
 }
 
-function openColosseumLobby(tab = 'gauntlet') {
+function openColosseumLobby(tab = 'versus') {
   if (db().pet === null) {
     notice('Adopt a starter Liftling first!');
     return;
   }
-  colosseumTab = tab === 'versus' ? 'versus' : 'gauntlet';
-  if (!colosseumChallengers.length) {
+  colosseumTab = tab === 'gauntlet' ? 'gauntlet' : tab === 'weekly' ? 'weekly' : 'versus';
+  if (!colosseumChallengers.length || colosseumVersusSource === 'fallback') {
     colosseumChallengers = createFallbackVersusChallengers(db(), level());
   }
   renderColosseumOverlay('lobby');
@@ -1002,8 +1172,12 @@ function startVersusChallenge(challengerId) {
     notice('Adopt a starter Liftling first!');
     return;
   }
-  const cfg = buildVersusBattleConfig(challenger, lv);
-  battleState = createBattle({ ...cfg, playerTeam });
+  const cfg = buildVersusBattleConfig(challenger, lv, {
+    playerTeam,
+    db: s,
+    leagueMode: colosseumLeagueMode
+  });
+  battleState = createBattle(cfg);
   battleSubMenu = 'root';
   battleRewards = null;
   chime([520, 660]);
@@ -1073,7 +1247,7 @@ function handleWorldInteract(interactable) {
       showRaidShrine();
       break;
     case 'colosseum':
-      openColosseumLobby('gauntlet');
+      openColosseumLobby('versus');
       break;
     case 'account':
       showAccount({ reset: true });
@@ -1170,6 +1344,19 @@ function camp() {
     + '</div></section>'
 
     + (!isIsland && !isPlaza ? renderQuest(s) : '')
+    + (() => {
+      const tp = computePlayerTrainingPower(s, { leagueMode: colosseumLeagueMode });
+      return '<section class="panel training-strip" aria-label="7-day training snapshot">'
+        + '<div class="ts-info">'
+        + '<span class="ts-kicker">7-Day Versus Power</span>'
+        + '<span class="ts-metrics">' + tp.workouts7d + 'w · ' + esc(formatVolume(tp.volume7d)) + ' · PWR ' + tp.powerRating + '</span>'
+        + (tp.prSurge ? '<span class="ts-surge">★ PR Surge</span>' : '')
+        + '</div>'
+        + '<div class="ts-btns">'
+        + button('wlog', '+ Log Workout', 'btn gold sm')
+        + button('colosseum', '⚔ Colosseum', 'btn sm')
+        + '</div></section>';
+    })()
     + '<section class="panel world-shell" aria-label="Interactive pixel overworld">'
     + '<div class="world-top">'
     + '<span class="world-loc bit">' + esc(mapLabel) + '</span>'
@@ -1279,7 +1466,7 @@ function camp() {
       trainerAccent: s.trainer.accent,
       rivalArchetype: s.rival.archetype,
       clearedCount: clears(),
-      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!colosseumOverlay,
+      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!colosseumOverlay || !!workoutLoggerOverlay,
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
       getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
       onPeerClick: peer => showInspectPeer(peer),
@@ -1900,11 +2087,35 @@ function handleDevAction(action) {
       devMode.setOpen(false);
       if (db().pet === null) store.adoptStarter(0);
       if (arg === 'lobby') {
-        openColosseumLobby('gauntlet');
+        openColosseumLobby('versus');
       } else if (arg === 'gauntlet') {
         startGauntletRun({ startRound: 1 });
       } else if (arg === 'boss') {
         startGauntletRun({ startRound: GAUNTLET_TOTAL_ROUNDS });
+      }
+      break;
+    }
+    case 'trn': {
+      if (arg === 'push' || arg === 'legs') {
+        const preset = buildQaPresetWorkout(arg === 'legs' ? 'heavy-legs' : 'quick-push');
+        const res = store.addWorkoutLog(preset);
+        if (res) {
+          colosseumChallengers = createFallbackVersusChallengers(db(), level());
+          const pwr = computePlayerTrainingPower(db(), { leagueMode: colosseumLeagueMode });
+          chime([523, 659, 784]);
+          notice(`QA Logged ${arg === 'legs' ? 'Heavy Legs (28,000 lbs)' : 'Quick Push (12,000 lbs)'} · PWR ${pwr.powerRating}!`);
+          if (db().story.introComplete && db().pet !== null) camp();
+          if (colosseumOverlay && colosseumView === 'lobby') renderColosseumOverlay('lobby');
+          renderDevRoot();
+        }
+      } else if (arg === 'clear') {
+        const res = store.clearRecentWorkoutLogs({ days: 7 });
+        colosseumChallengers = createFallbackVersusChallengers(db(), level());
+        chime([392, 330]);
+        notice(`Cleared ${res.removed} recent workout log${res.removed === 1 ? '' : 's'} (7d = 0w).`);
+        if (db().story.introComplete && db().pet !== null) camp();
+        if (colosseumOverlay && colosseumView === 'lobby') renderColosseumOverlay('lobby');
+        renderDevRoot();
       }
       break;
     }
@@ -2351,7 +2562,8 @@ function perform(a) {
       break;
     }
     case 'arena': startBattle('arena', db().week); break;
-    case 'colosseum': openColosseumLobby('gauntlet'); break;
+    case 'wlog': openWorkoutLogger({ returnToColosseum: false }); break;
+    case 'colosseum': openColosseumLobby('versus'); break;
     case 'btlmenu': battleSubMenu = id || 'root'; renderBattleDialog(); break;
     case 'btlmove': {
       if (!battleState) break;

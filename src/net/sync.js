@@ -2,17 +2,19 @@ import { publicAppearance, gearFor } from '../data/wardrobe.js';
 import { GUILD_TITLES } from '../data/campaign.js';
 import { getPlazaTitleMeta, getWeeklyTitan, RAID_BOSS_MAX_HP, RAID_STRIKE_DAMAGE } from '../data/raids.js';
 import { SAVE_SCHEMA_VERSION } from '../state/schema.js';
-import { getCount, getLeadLiftling, getStage, getTotalBadges, getTrainerRank } from '../state/selectors.js';
+import { getCount, getLeadLiftling, getLevel, getStage, getTotalBadges, getTrainerRank } from '../state/selectors.js';
+import { buildTrainingSnapshot } from '../training/versusPower.js';
 import { getSupabaseClient, isOnlineNow } from './supabase.js';
 
 /**
- * Extracts public-to-authenticated Trainer Card fields (never workout logs or weights).
+ * Extracts public-to-authenticated Trainer Card fields (never raw workout logs or notes).
  */
 export function buildProfilePayload(db, userId) {
   const lead = getLeadLiftling(db);
   const rank = getTrainerRank(db);
   const title = db?.plazaTitle === 'newcomer' && GUILD_TITLES[db?.trainer?.title]
     || getPlazaTitleMeta(db?.plazaTitle).label;
+  const trainingSnapshot = buildTrainingSnapshot(db, { level: getLevel(db) });
   return {
     user_id: userId,
     trainer_name: String(db?.trainerName || 'Trainer').slice(0, 24),
@@ -25,7 +27,8 @@ export function buildProfilePayload(db, userId) {
     lead_variant: lead?.variant || 'default',
     badge_count: getTotalBadges(db),
     total_visits: getCount(db),
-    active_region_id: String(db?.activeRegionId || 'back-to-bodybuilding-v1').slice(0, 64)
+    active_region_id: String(db?.activeRegionId || 'back-to-bodybuilding-v1').slice(0, 64),
+    training_snapshot: trainingSnapshot
   };
 }
 
@@ -73,9 +76,13 @@ export async function upsertPublicProfile(userId, db, client = getSupabaseClient
     const payload = buildProfilePayload(db, userId);
     const write = fields => client.from('profiles').upsert(fields, { onConflict: 'user_id' });
     let { error } = await write(payload);
+    if (['PGRST204', '42703'].includes(error?.code) && /training_snapshot/i.test(error.message)) {
+      const { training_snapshot, ...withoutSnap } = payload;
+      ({ error } = await write(withoutSnap));
+    }
     if (['PGRST204', '42703'].includes(error?.code) && /appearance|partner_accessory/i.test(error.message)) {
       // Presence still carries the look while a project awaits the additive SQL.
-      const { appearance, partner_accessory, ...legacy } = payload;
+      const { appearance, partner_accessory, training_snapshot, ...legacy } = payload;
       ({ error } = await write(legacy));
     }
     return error ? { ok: false, error: error.message } : { ok: true };

@@ -81,8 +81,8 @@ function renderNameplate(unit, { side = 'enemy', displayHp = null, isTrial = fal
         </div>
         ${statusHtml ? `<div class="prb-plate-statuses">${statusHtml}</div>` : ''}
         ${isEnemy
-          ? `<div class="prb-plate-sub">${renderPokeballDots(team, activeIdx, 'enemy')}</div>`
-          : `<div class="prb-plate-sub player-sub">${renderPokeballDots(team, activeIdx, 'player')}${isTrial ? '<span class="prb-trial-tag">No XP · Trial</span>' : ''}</div>
+          ? `<div class="prb-plate-sub">${renderPokeballDots(team, activeIdx, 'enemy')}${unit.trainingPower?.workouts7d > 0 ? `<span class="prb-train-tag">PWR ${unit.trainingPower.powerRating}</span>` : ''}</div>`
+          : `<div class="prb-plate-sub player-sub">${renderPokeballDots(team, activeIdx, 'player')}${unit.trainingPower?.workouts7d > 0 ? `<span class="prb-train-tag is-player">${unit.trainingPower.prSurge ? 'PR Surge' : `HP+${unit.trainingPower.hpBonusPct}% ATK+${unit.trainingPower.atkBonusPct}%`}</span>` : isTrial ? '<span class="prb-trial-tag">No XP · Trial</span>' : ''}</div>
             <div class="prb-exp-row">
               <span class="prb-exp-label">${isTrial ? 'TRIAL' : 'EXP'}</span>
               <div class="prb-exp-track">
@@ -360,11 +360,26 @@ function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = 
     ? `${Math.max(0, state.healItemCap - state.healItemsUsed)}/${state.healItemCap}`
     : '∞';
   const boostPct = Number(state.context?.attackBoostPct || 0);
+  const vsCmp = state.context?.colosseumKind === 'versus' ? state.context?.trainingComparison : null;
+  const playerTrain = state.context?.playerPower || null;
   const counterLabel = colKind === 'gauntlet'
     ? `${state.context?.isBoss ? 'Boss' : 'Gauntlet'} ${state.context?.round || 1}/${state.context?.totalRounds || 5}`
     : colKind === 'versus'
       ? `Versus · ${state.context?.challengerName || state.enemyTrainer?.name || 'Opponent'}`
       : `${isTrial ? 'Trial' : (state.title || 'Battle')} · ${waveIdx}/${waveTotal}`;
+
+  let trainingBadgeHtml = '';
+  if (vsCmp && playerTrain) {
+    const delta = vsCmp.powerDelta || 0;
+    const edgeTxt = delta > 0 ? `+${delta} PWR Edge` : delta < 0 ? `${delta} PWR` : 'Even Match';
+    const boostLabel = playerTrain.prSurge
+      ? `PR Surge · ${edgeTxt}`
+      : playerTrain.workouts7d > 0
+        ? `Training Boost · ${edgeTxt}`
+        : `Untrained · ${edgeTxt}`;
+    const cls = playerTrain.prSurge || delta > 0 ? 'accent' : 'dim';
+    trainingBadgeHtml = `<span class="prb-hud-chip ${cls}" title="7-day workout scaling (${vsCmp.player.leagueMode === 'consistency' ? 'Consistency League' : 'Open Weight'})">${esc(boostLabel)}</span>`;
+  }
 
   return `
     <div class="prb-topstrip">
@@ -374,6 +389,7 @@ function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = 
         ${state.allowBefriend ? `<span class="prb-hud-chip accent" title="Grove Treats">Treat ×${inv.groveTreat || 0}</span>` : ''}
         <span class="prb-hud-chip dim" title="Heal cap">Heals ${esc(capText)}</span>
         ${boostPct > 0 ? `<span class="prb-hud-chip accent" title="Gauntlet ATK/SPA boost">ATK +${boostPct}%</span>` : ''}
+        ${trainingBadgeHtml}
       </div>
       <div class="prb-top-right">
         <span class="prb-hud-chip wave">${esc(counterLabel)}</span>

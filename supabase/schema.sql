@@ -26,6 +26,10 @@ alter table public.profiles
   add column if not exists appearance jsonb,
   add column if not exists partner_accessory text;
 
+-- Phase 6F.2. Rolling 7-day public training snapshot (no raw exercise logs).
+alter table public.profiles
+  add column if not exists training_snapshot jsonb;
+
 alter table public.profiles enable row level security;
 
 drop policy if exists "Authenticated users can read Plaza profiles" on public.profiles;

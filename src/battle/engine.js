@@ -82,8 +82,9 @@ export function computeDamage(attacker, defender, move, rng = Math.random) {
   const atkKey = isPhys ? 'atk' : 'spa';
   const defKey = isPhys ? 'def' : 'spdDef';
 
-  // Critical hit check (6.25% base + move.critBonus; Pebble Shell blocks crits)
-  const critChance = defender.abilityId === 'pebble-shell' ? 0 : (0.0625 + (move.critBonus || 0));
+  // Critical hit check (6.25% base + move.critBonus + PR Surge training bonus; Pebble Shell blocks crits)
+  const trainingCrit = Math.max(0, Math.min(0.15, Number(attacker.trainingCritBonus) || 0));
+  const critChance = defender.abilityId === 'pebble-shell' ? 0 : (0.0625 + (move.critBonus || 0) + trainingCrit);
   const crit = rng() < critChance;
   const critMult = crit ? 1.5 : 1;
 
@@ -134,6 +135,10 @@ export function computeDamage(attacker, defender, move, rng = Math.random) {
   const ralliedBonus = attacker.status === 'rallied';
   if (ralliedBonus) {
     dmg *= 1.3;
+  }
+  const trainingDmgMult = Number(attacker.trainingDmgMult);
+  if (Number.isFinite(trainingDmgMult) && trainingDmgMult > 1) {
+    dmg *= Math.min(1.2, trainingDmgMult);
   }
 
   return {

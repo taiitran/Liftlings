@@ -321,6 +321,15 @@ export function renderDevDrawer(db, { enabled = false, open = false, selectedSpe
         </div>
       </section>
 
+      <section class="dev-group">
+        <h4>Training &amp; Versus QA</h4>
+        <div class="dev-grid-2">
+          <button type="button" class="btn gold sm" data-dev="trn:push">+Log Quick Push (12,000 lbs)</button>
+          <button type="button" class="btn gold sm" data-dev="trn:legs">+Log Heavy Legs (28,000 lbs)</button>
+        </div>
+        <button type="button" class="btn sm wide" data-dev="trn:clear">Clear 7-Day Logs</button>
+      </section>
+
       <section class="dev-group dev-danger-group">
         <button type="button" class="btn danger sm wide" data-dev="fullreset">Full Reset (Start Over)</button>
       </section>

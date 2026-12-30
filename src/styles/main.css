@@ -1522,6 +1522,8 @@ body.prb-lock-scroll{overflow:hidden;overscroll-behavior:none}
   overflow:hidden;
 }
 .col-header{
+  position:static;top:auto;left:auto;right:auto;z-index:auto;
+  flex:none;
   display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
   padding:10px 14px;
   background:linear-gradient(180deg,#252b3d 0%,#1a1f2e 100%);
@@ -1546,6 +1548,7 @@ body.prb-lock-scroll{overflow:hidden;overscroll-behavior:none}
 .col-close-btn:hover{border-color:#ffe082;background:#3a4563}
 
 .col-tabs{
+  flex:none;
   display:grid;grid-template-columns:1fr 1fr;gap:6px;
   padding:8px 12px;background:#141722;border-bottom:2px solid #2b3246;
 }
@@ -1560,7 +1563,7 @@ body.prb-lock-scroll{overflow:hidden;overscroll-behavior:none}
   box-shadow:0 0 0 1.5px #ffe082;
 }
 
-.col-body{padding:12px;overflow-y:auto;display:grid;gap:12px}
+.col-body{flex:1 1 auto;min-height:0;padding:12px;padding-bottom:max(16px,env(safe-area-inset-bottom));overflow-y:auto;display:grid;gap:12px;align-content:start}
 
 .col-boss-banner{
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;
@@ -1716,4 +1719,212 @@ body.prb-lock-scroll{overflow:hidden;overscroll-behavior:none}
 @media (prefers-reduced-motion: reduce){
   .prb-next-arrow{animation:none}
   .prb-hp-fill{transition:none}
+}
+
+/* === Phase 6F.2: Workout-Powered Versus ("Tale of the Tape") & Log Workout Modal === */
+.col-tabs.is-three{grid-template-columns:1.15fr 1fr .95fr}
+.col-tab.is-soon{color:#a8b5cf;border-style:dashed;opacity:.88}
+.col-tab.is-soon.is-active{opacity:1;border-style:solid}
+
+.col-league-toggle{
+  display:inline-flex;padding:3px;gap:3px;border-radius:7px;
+  background:#121622;border:1.5px solid #3c4764;
+}
+.col-league-btn{
+  padding:6px 10px;min-height:30px;border-radius:5px;border:0;
+  background:transparent;color:#aebad1;
+  font:400 10.5px/1 bit,monospace;cursor:pointer;white-space:nowrap;
+}
+.col-league-btn.is-active{background:#d49e26;color:#171c28}
+.col-versus-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* Tale of the Tape side-by-side card */
+.col-tape-card{
+  display:grid;gap:10px;padding:12px;border-radius:9px;
+  background:linear-gradient(135deg,#232b42 0%,#1d2335 50%,#2d2130 100%);
+  border:2px solid #c9383c;
+  box-shadow:inset 0 0 0 1px rgba(255,224,130,.22);
+}
+.col-tape-top{
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:10px;align-items:center;
+}
+.col-tape-side{display:flex;align-items:center;gap:9px;min-width:0}
+.col-tape-side.is-right{justify-content:flex-end;text-align:right}
+.col-tape-id{min-width:0;display:grid;gap:2px}
+.col-tape-id.is-right{justify-items:end}
+.col-tape-id strong{font:700 14.5px/1.15 round,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.col-tape-id small{font:400 10px/1.2 bit,monospace;color:#ffd97d}
+.col-portrait-box.is-you{width:62px;height:62px;border-color:#4fd1a5}
+.col-portrait-box.is-foe{width:62px;height:62px;border-color:#df5a67}
+
+.col-tape-vs{display:grid;justify-items:center;gap:3px;padding:0 4px}
+.col-tape-vs-badge{
+  padding:4px 9px;border-radius:5px;
+  background:#c9383c;border:2px solid #ffe082;color:#fff;
+  font:400 12px/1 bit,monospace;
+}
+.col-tape-h2h{font:400 9.5px/1.1 bit,monospace;color:#cfd9ec;white-space:nowrap}
+.col-tape-h2h b{color:#ffe082;font-weight:400}
+.col-league-tag{
+  padding:2px 6px;border-radius:4px;background:#141824;border:1px solid #495778;
+  font:400 8.5px/1 bit,monospace;color:#9fb0cf;text-transform:uppercase;
+}
+
+.col-tape-metrics{display:grid;gap:6px}
+.col-tape-row{
+  display:grid;grid-template-columns:86px minmax(0,1fr) 86px;gap:8px;align-items:center;
+}
+.col-tape-num{font:400 10.5px/1 bit,monospace;color:#cfd9ec;white-space:nowrap}
+.col-tape-num.right{text-align:right}
+.col-tape-num.is-win{color:#6af2b3}
+.col-tape-num.is-foe{color:#ff8f99}
+.col-tape-mid{display:grid;gap:3px}
+.col-tape-label{text-align:center;font:400 9px/1 bit,monospace;color:#9fb0cf;text-transform:uppercase}
+.col-tape-bars{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.col-tbar{height:8px;background:#111520;border:1px solid #3c4764;border-radius:3px;overflow:hidden;display:flex}
+.col-tbar.left{justify-content:flex-end}
+.col-tbar i{display:block;height:100%;background:#5f749c;transition:width .2s ease}
+.col-tbar i.is-win{background:linear-gradient(90deg,#2da86e,#6af2b3)}
+.col-tbar i.is-foe{background:linear-gradient(90deg,#ff8f99,#c9383c)}
+
+.col-tape-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,.1)}
+.col-edge-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.col-edge-pill{
+  padding:3px 7px;border-radius:4px;
+  background:#141824;border:1px solid #455270;color:#cfd9ec;
+  font:400 9.5px/1 bit,monospace;white-space:nowrap;
+}
+.col-edge-pill b{font-weight:400;opacity:.85}
+.col-edge-pill.is-you{background:#16382b;border-color:#4fd1a5;color:#b8ffde}
+.col-edge-pill.is-foe{background:#3f1e26;border-color:#df5a67;color:#ffc4ca}
+.col-edge-pill.is-surge{background:#3b2d14;border-color:#f0be40;color:#ffe999}
+
+.col-chal-card[role="button"]{cursor:pointer;transition:border-color .12s ease,transform .12s ease}
+.col-chal-card[role="button"]:hover{border-color:#93a9d6}
+.col-chal-card.is-selected{border-color:#ffe082;box-shadow:0 0 0 1.5px #ffe082;background:#2a3248}
+
+.col-weekly-preview{
+  display:grid;gap:10px;justify-items:start;padding:18px;border-radius:9px;
+  background:linear-gradient(135deg,#20273b 0%,#1a2232 100%);
+  border:2px dashed #5d6e96;
+}
+.col-weekly-preview h3{margin:0;font:400 18px/1.1 bit,monospace;color:#fff}
+.col-weekly-preview p{margin:0;max-width:560px;font:600 13px/1.45 round,sans-serif;color:#c3cfe4}
+.col-weekly-chips{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Battle HUD Training Boost tags */
+.prb-train-tag{
+  padding:1px 5px;border-radius:3px;
+  background:#2d253d;border:1px solid #8a73bd;color:#e5d9ff;
+  font:400 8px/1.2 bit,monospace;white-space:nowrap;
+}
+.prb-train-tag.is-player{background:#16382b;border-color:#4fd1a5;color:#c2ffe1}
+
+/* Grove Camp 7-Day Training Snapshot bar */
+.training-strip{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:8px 10px;
+}
+.ts-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.ts-kicker{font:400 9.5px/1 bit,monospace;color:#2b7547;text-transform:uppercase}
+.ts-metrics{font:700 12.5px/1.2 round,sans-serif;color:#24332a}
+.ts-surge{
+  padding:2px 6px;border-radius:999px;background:#fff0be;border:1.5px solid #c9941e;
+  font:400 9px/1 bit,monospace;color:#6e4b00;
+}
+.ts-btns{display:flex;align-items:center;gap:6px}
+
+/* Fast Workout Logger Modal */
+.wl-shell{width:min(760px,100%)}
+.wl-body{gap:10px}
+.wl-section{display:grid;gap:7px}
+.wl-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wl-add-btns{display:flex;gap:6px}
+.wl-label{font:400 10px/1.2 bit,monospace;color:#ffd97d;text-transform:uppercase}
+.wl-split-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.wl-split-chip{
+  display:grid;gap:3px;text-align:center;padding:8px 6px;min-height:46px;
+  border-radius:7px;background:#23293a;border:2px solid #3c4764;color:#dce5f5;
+  cursor:pointer;
+}
+.wl-split-chip strong{font:700 11.5px/1.1 round,sans-serif}
+.wl-split-chip small{font:400 8.5px/1 bit,monospace;color:#9fb0cf}
+.wl-split-chip.is-active{background:#342a1b;border-color:#ffe082;color:#fff6d6}
+.wl-split-chip.is-active small{color:#ffd97d}
+
+.wl-ex-list{display:grid;gap:7px}
+.wl-ex-row{
+  display:grid;gap:6px;padding:9px;border-radius:8px;
+  background:#222838;border:1.5px solid #3e4966;
+}
+.wl-ex-top{display:grid;grid-template-columns:minmax(0,1fr) 130px 32px;gap:6px;align-items:center}
+.wl-ex-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 94px;gap:6px;align-items:end}
+.wl-ex-nums.is-cardio{grid-template-columns:1fr 1fr 94px}
+.wl-ex-nums label{display:grid;gap:3px}
+.wl-ex-nums label span{font:400 8.5px/1 bit,monospace;color:#9fb0cf;text-transform:uppercase}
+.wl-input{
+  width:100%;min-width:0;padding:7px 8px;min-height:36px;border-radius:6px;
+  background:#131722;border:1.5px solid #475575;color:#f5f7fb;
+  font:700 13px/1.1 round,sans-serif;
+}
+.wl-input:focus{outline:none;border-color:#ffe082}
+.wl-rm-btn{
+  width:32px;height:36px;padding:0;border-radius:6px;border:1.5px solid #594452;
+  background:#2d2029;color:#ffadb5;font:700 13px/1 round,sans-serif;cursor:pointer;
+}
+.wl-rm-btn:disabled{opacity:.35;cursor:not-allowed}
+.wl-row-total{
+  display:grid;place-items:center end;min-height:36px;padding-right:2px;
+  font:400 10.5px/1.1 bit,monospace;color:#6af2b3;white-space:nowrap;
+}
+.wl-bw-pill{
+  display:grid;place-items:center;min-height:36px;border-radius:6px;
+  background:#1a2d27;border:1px solid #3c7d63;color:#a8f5d2;
+  font:400 9.5px/1 bit,monospace;
+}
+
+.wl-summary-bar{
+  display:grid;grid-template-columns:1.2fr .6fr 1.2fr;gap:8px;align-items:center;
+  padding:10px 12px;border-radius:8px;background:#141824;border:1.5px solid #495778;
+}
+.wl-sum-kicker{display:block;font:400 8.5px/1.2 bit,monospace;color:#9fb0cf;margin-bottom:3px}
+.wl-summary-bar strong{font:400 14px/1.1 bit,monospace;color:#ffe082}
+.wl-summary-bar small{display:block;font:600 10.5px/1.25 round,sans-serif;color:#aebad1;margin-top:2px}
+.wl-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+.wl-recent{display:grid;gap:6px;padding-top:6px;border-top:1px solid #2e364c}
+.wl-recent-list{display:grid;gap:4px}
+.wl-recent-item{
+  display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;
+  padding:5px 8px;border-radius:6px;background:#1b2030;border:1px solid #343e59;
+  font:600 11.5px/1.2 round,sans-serif;
+}
+.wl-rec-split{font:400 9px/1 bit,monospace;color:#ffd97d;text-transform:uppercase}
+.wl-rec-date{color:#9fb0cf}
+.wl-recent-item strong{font:400 10px/1 bit,monospace;color:#6af2b3}
+
+@media (max-width: 720px){
+  .col-tabs.is-three{grid-template-columns:1fr}
+  .col-tape-top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+  .col-portrait-box.is-you,.col-portrait-box.is-foe{width:46px;height:46px}
+  .col-tape-id strong{font-size:12px}
+  .col-tape-row{grid-template-columns:68px minmax(0,1fr) 68px;gap:5px}
+  .col-tape-num{font-size:9.5px}
+  .col-tape-foot{flex-direction:column;align-items:stretch}
+  .col-tape-foot .col-btn{width:100%}
+  .wl-split-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wl-ex-top{grid-template-columns:minmax(0,1fr) 106px 32px}
+  .wl-ex-nums{grid-template-columns:1fr 1fr 1fr}
+  .wl-row-total{grid-column:1 / -1;min-height:20px;place-items:center end}
+  .wl-summary-bar{grid-template-columns:1fr 1fr}
+  .wl-summary-bar > div:last-child{grid-column:1 / -1}
+}
+
+@media (orientation: landscape) and (max-height: 520px){
+  .col-tape-card{padding:8px;gap:6px}
+  .col-portrait-box.is-you,.col-portrait-box.is-foe{width:46px;height:46px}
+  .col-tape-metrics{gap:4px}
+  .wl-split-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .wl-split-chip{min-height:36px;padding:5px 4px}
 }

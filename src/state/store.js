@@ -26,6 +26,12 @@ import {
   makeVisitFingerprint
 } from '../data/raids.js';
 import {
+  SANITY_CAPS,
+  createWorkoutLogEntry,
+  sanitizeVersusRecords,
+  summarizeRollingWindow
+} from '../training/workoutLog.js';
+import {
   SAVE_KEY,
   BADGE_TIERS,
   VALID_DIRS,
@@ -945,9 +951,17 @@ export function createStore(storage = globalThis.localStorage) {
     return rewards;
   }
 
-  function recordColosseumProgress({ kind = 'gauntlet', round = 0, cleared = false, outcome = 'won' } = {}) {
+  function recordColosseumProgress({ kind = 'gauntlet', round = 0, cleared = false, outcome = 'won', challengerId = null, challengerName = '' } = {}) {
     db.colosseum ??= { bestStreak: 0, colosseumWins: 0, gauntletClears: 0, versusWins: 0, trophyEarned: false };
     const rewards = { hearts: 0, sticker: null, trophy: false, tier: null };
+
+    if (kind === 'versus' && challengerId && (outcome === 'won' || outcome === 'lost')) {
+      recordVersusResult({ challengerId, trainerName: challengerName, outcome, skipPersist: true });
+      if (outcome !== 'won') {
+        persist();
+        return rewards;
+      }
+    }
     if (outcome !== 'won') return rewards;
 
     if (kind === 'gauntlet') {
@@ -995,6 +1009,46 @@ export function createStore(storage = globalThis.localStorage) {
       persist();
     }
     return rewards;
+  }
+
+  function addWorkoutLog(entryInput = {}) {
+    const entry = createWorkoutLogEntry(entryInput);
+    if (!entry.exercises.length) return null;
+    db.workoutLogs = [...(db.workoutLogs || []), entry]
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .slice(-SANITY_CAPS.maxStoredLogs);
+    const snapshot = summarizeRollingWindow(db.workoutLogs);
+    db.trainingSnapshot = snapshot;
+    persist();
+    return { entry, snapshot };
+  }
+
+  function clearRecentWorkoutLogs({ days = 7, now = Date.now() } = {}) {
+    const cutoff = now - days * 24 * 60 * 60 * 1000;
+    const prevCount = (db.workoutLogs || []).length;
+    db.workoutLogs = (db.workoutLogs || []).filter(l => Number(l.timestamp) < cutoff);
+    const removed = prevCount - db.workoutLogs.length;
+    const snapshot = summarizeRollingWindow(db.workoutLogs, { now, days });
+    db.trainingSnapshot = snapshot;
+    persist();
+    return { removed, snapshot };
+  }
+
+  function recordVersusResult({ challengerId, trainerName = '', outcome = 'won', skipPersist = false } = {}) {
+    if (!challengerId || (outcome !== 'won' && outcome !== 'lost')) return null;
+    db.versusRecords = sanitizeVersusRecords(db.versusRecords);
+    const key = String(challengerId).slice(0, 80);
+    const cur = db.versusRecords[key] || { wins: 0, losses: 0, lastOutcome: null, lastAt: 0, trainerName: '' };
+    const next = {
+      wins: cur.wins + (outcome === 'won' ? 1 : 0),
+      losses: cur.losses + (outcome === 'lost' ? 1 : 0),
+      lastOutcome: outcome,
+      lastAt: Date.now(),
+      trainerName: String(trainerName || cur.trainerName || '').slice(0, 24)
+    };
+    db.versusRecords[key] = next;
+    if (!skipPersist) persist();
+    return next;
   }
 
   function finishWorkout(id) {
@@ -1271,6 +1325,9 @@ export function createStore(storage = globalThis.localStorage) {
     toggleDecorPlaced,
     recordBattleResult,
     recordColosseumProgress,
+    addWorkoutLog,
+    clearRecentWorkoutLogs,
+    recordVersusResult,
     unlockTitle,
     setPlazaTitle,
     queueRaidStrike,

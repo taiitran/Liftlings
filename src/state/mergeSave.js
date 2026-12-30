@@ -2,6 +2,7 @@ import { getEvolvedSpeciesId, SPECIES } from '../data/creatures.js';
 import { DEFAULT_REGION_ID } from '../data/plans/index.js';
 import { BADGE_TIERS, migrateSave } from './schema.js';
 import { getLevel, isFrontierKey } from './selectors.js';
+import { summarizeRollingWindow } from '../training/workoutLog.js';
 
 export function sameSave(left, right) {
   if (left === right) return true;
@@ -168,6 +169,22 @@ export function mergeSaveProgress(older, newer) {
       versusWins: Math.max(older.colosseum?.versusWins || 0, newer.colosseum?.versusWins || 0),
       trophyEarned: !!(older.colosseum?.trophyEarned || newer.colosseum?.trophyEarned)
     },
+    workoutLogs: byId(older.workoutLogs || [], newer.workoutLogs || [], entry => entry.id,
+      (a, b) => Number(a.timestamp) > Number(b.timestamp) ? a : b),
+    versusRecords: Object.fromEntries(
+      union(Object.keys(older.versusRecords || {}), Object.keys(newer.versusRecords || {})).map(id => {
+        const a = older.versusRecords?.[id] || { wins: 0, losses: 0, lastAt: 0, lastOutcome: null, trainerName: '' };
+        const b = newer.versusRecords?.[id] || { wins: 0, losses: 0, lastAt: 0, lastOutcome: null, trainerName: '' };
+        const latest = (b.lastAt || 0) >= (a.lastAt || 0) ? b : a;
+        return [id, {
+          wins: Math.max(a.wins || 0, b.wins || 0),
+          losses: Math.max(a.losses || 0, b.losses || 0),
+          lastOutcome: latest.lastOutcome || null,
+          lastAt: Math.max(a.lastAt || 0, b.lastAt || 0),
+          trainerName: latest.trainerName || a.trainerName || b.trainerName || ''
+        }];
+      })
+    ),
     badges: mergeBadges(older.badges, newer.badges),
     seenStoryBeats: { ...older.seenStoryBeats, ...newer.seenStoryBeats },
     stickers: union(older.stickers, newer.stickers),
@@ -200,5 +217,6 @@ export function mergeSaveProgress(older, newer) {
     const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
     return { ...entry, speciesId, nickname };
   });
+  merged.trainingSnapshot = summarizeRollingWindow(merged.workoutLogs || []);
   return migrateSave(merged);
 }

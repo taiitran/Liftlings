@@ -22,9 +22,14 @@ import {
   RAID_STRIKE_DAMAGE,
   ensureLocalBossForWeek
 } from '../data/raids.js';
+import {
+  sanitizeVersusRecords,
+  sanitizeWorkoutLogs,
+  summarizeRollingWindow
+} from '../training/workoutLog.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 12;
+export const SAVE_SCHEMA_VERSION = 13;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
@@ -518,6 +523,9 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     stickers: [],
     arenaWins: 0,
     colosseum: createDefaultColosseumState(),
+    workoutLogs: [],
+    trainingSnapshot: summarizeRollingWindow([]),
+    versusRecords: {},
     plazaTitle: 'newcomer',
     unlockedTitles: ['newcomer'],
     raidState: createDefaultRaidState(),
@@ -571,6 +579,9 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     stickers: sanitizeStickers(raw.stickers),
     arenaWins: sanitizeNonNegInt(raw.arenaWins, 0),
     colosseum: sanitizeColosseumState(raw.colosseum, raw),
+    workoutLogs: sanitizeWorkoutLogs(raw.workoutLogs),
+    trainingSnapshot: null,
+    versusRecords: sanitizeVersusRecords(raw.versusRecords),
     ...sanitizeTitles(raw.plazaTitle, raw.unlockedTitles),
     raidState: sanitizeRaidState(raw.raidState),
     devUnlockWardrobe: !!raw.devUnlockWardrobe
@@ -588,6 +599,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     pendingEvolutions: migrated.pendingEvolutions,
     isLegacy
   });
+  migrated.trainingSnapshot = summarizeRollingWindow(migrated.workoutLogs);
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
   migrated.trainerName = migrated.trainer.name;
   migrated.story = hydrateStory(raw.story, migrated, hasSaveProgress(migrated));
@@ -714,6 +726,10 @@ function saveFingerprint(save) {
     stickers: (s.stickers || []).slice().sort(),
     arenaWins: s.arenaWins || 0,
     colosseum: s.colosseum || createDefaultColosseumState(),
+    workoutLogs: (s.workoutLogs || []).map(l => `${l.id}:${l.date}:${l.split}:${l.tonnage}`).sort(),
+    versusRecords: Object.entries(s.versusRecords || {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, r]) => `${id}:${r.wins}-${r.losses}`),
     plazaTitle: s.plazaTitle || 'newcomer',
     unlockedTitles: (s.unlockedTitles || ['newcomer']).slice().sort(),
     raidStrikesCount: Object.values(s.raidState?.strikesByWeek || {}).reduce((a, b) => a + b, 0)
@@ -738,6 +754,12 @@ export function validateSaveBackup(raw, currentDb = null) {
   }
   if (raw.colosseum != null && (typeof raw.colosseum !== 'object' || Array.isArray(raw.colosseum))) {
     errors.push('colosseum must be an object.');
+  }
+  if (raw.workoutLogs != null && !Array.isArray(raw.workoutLogs)) {
+    errors.push('workoutLogs must be an array.');
+  }
+  if (raw.versusRecords != null && (typeof raw.versusRecords !== 'object' || Array.isArray(raw.versusRecords))) {
+    errors.push('versusRecords must be an object.');
   }
   if (raw.unlockedTitles != null && !Array.isArray(raw.unlockedTitles)) {
     errors.push('unlockedTitles must be an array.');

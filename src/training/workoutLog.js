@@ -1,0 +1,359 @@
+// Phase 6F.2: Fast Workout & Weight Logger core module.
+// Pure module — zero DOM dependencies, zero ctx.getImageData().
+
+export const WORKOUT_SPLITS = [
+  { id: 'push', label: 'Push', bonus: '+ATK', desc: 'Chest, shoulders & triceps' },
+  { id: 'pull', label: 'Pull', bonus: '+SP.ATK / SP.DEF', desc: 'Back, rear delts & biceps' },
+  { id: 'legs', label: 'Legs', bonus: '+HP / DEF', desc: 'Quads, glutes, hamstrings & calves' },
+  { id: 'full', label: 'Full Body', bonus: 'Balanced', desc: 'Total-body compound work' },
+  { id: 'cardio', label: 'Cardio / Conditioning', bonus: '+SPD', desc: 'Runs, intervals, sleds & circuits' }
+];
+
+export const VALID_SPLIT_IDS = WORKOUT_SPLITS.map(s => s.id);
+
+export const INTENSITY_LEVELS = [
+  { id: 'easy', label: 'Easy', mult: 0.75, eqVolumePerMin: 70 },
+  { id: 'moderate', label: 'Moderate', mult: 1.0, eqVolumePerMin: 110 },
+  { id: 'hard', label: 'Hard', mult: 1.35, eqVolumePerMin: 155 }
+];
+
+// Anti-cheat sanity caps so fake million-pound lifts can't distort Versus.
+export const SANITY_CAPS = {
+  maxWeightLb: 1500,
+  maxRepsPerSet: 100,
+  maxSetsPerExercise: 20,
+  maxExercisesPerSession: 16,
+  maxCardioMinutes: 180,
+  maxCountedSessionsPerDay: 2,
+  maxStoredLogs: 180,
+  maxExerciseNameLen: 48
+};
+
+export const SPLIT_TEMPLATES = {
+  push: [
+    { name: 'Bench Press', mode: 'weighted', sets: 4, reps: 8, weight: 135 },
+    { name: 'Overhead Press', mode: 'weighted', sets: 3, reps: 10, weight: 85 }
+  ],
+  pull: [
+    { name: 'Bent-Over Row', mode: 'weighted', sets: 4, reps: 8, weight: 135 },
+    { name: 'Lat Pulldown', mode: 'weighted', sets: 3, reps: 12, weight: 100 }
+  ],
+  legs: [
+    { name: 'Back Squat', mode: 'weighted', sets: 4, reps: 8, weight: 185 },
+    { name: 'Romanian Deadlift', mode: 'weighted', sets: 3, reps: 10, weight: 155 }
+  ],
+  full: [
+    { name: 'Goblet Squat', mode: 'weighted', sets: 3, reps: 10, weight: 65 },
+    { name: 'Dumbbell Press', mode: 'weighted', sets: 3, reps: 10, weight: 45 },
+    { name: 'Cable Row', mode: 'weighted', sets: 3, reps: 10, weight: 80 }
+  ],
+  cardio: [
+    { name: 'Brisk Run / Bike', mode: 'cardio', minutes: 30, intensity: 'moderate', sets: 1, reps: 1, weight: 0 }
+  ]
+};
+
+export function localDateKey(tsOrDate = Date.now()) {
+  const dt = tsOrDate instanceof Date ? tsOrDate : new Date(tsOrDate);
+  if (!Number.isFinite(dt.getTime())) return localDateKey(Date.now());
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function normalizeSplitId(rawSplit = 'push') {
+  const s = String(rawSplit || '').trim().toLowerCase();
+  if (s === 'cardio / conditioning' || s === 'conditioning') return 'cardio';
+  if (s === 'full body' || s === 'fullbody' || s === 'full-body') return 'full';
+  return VALID_SPLIT_IDS.includes(s) ? s : 'full';
+}
+
+export function getSplitMeta(splitId) {
+  const id = normalizeSplitId(splitId);
+  return WORKOUT_SPLITS.find(s => s.id === id) || WORKOUT_SPLITS[0];
+}
+
+export function clampNum(val, min, max, fallback = min) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function sanitizeExerciseEntry(raw = {}) {
+  const mode = raw.mode === 'cardio' ? 'cardio' : raw.mode === 'bodyweight' ? 'bodyweight' : 'weighted';
+  const name = String(raw.name || (mode === 'cardio' ? 'Conditioning' : mode === 'bodyweight' ? 'Bodyweight Move' : 'Lift'))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SANITY_CAPS.maxExerciseNameLen) || 'Exercise';
+
+  if (mode === 'cardio') {
+    const minutes = Math.round(clampNum(raw.minutes, 1, SANITY_CAPS.maxCardioMinutes, 20));
+    const intensityObj = INTENSITY_LEVELS.find(lv => lv.id === raw.intensity) || INTENSITY_LEVELS[1];
+    const eqSets = Math.max(1, Math.min(10, Math.round(minutes / 10)));
+    const eqVolume = Math.round(minutes * intensityObj.eqVolumePerMin);
+    return {
+      name,
+      mode: 'cardio',
+      minutes,
+      intensity: intensityObj.id,
+      sets: eqSets,
+      reps: 1,
+      weight: 0,
+      tonnage: 0,
+      effectiveVolume: eqVolume,
+      capped: Number(raw.minutes) > SANITY_CAPS.maxCardioMinutes
+    };
+  }
+
+  const rawSets = Number(raw.sets);
+  const rawReps = Number(raw.reps);
+  const rawWeight = Number(raw.weight);
+  const sets = Math.round(clampNum(rawSets, 1, SANITY_CAPS.maxSetsPerExercise, 1));
+  const reps = Math.round(clampNum(rawReps, 1, SANITY_CAPS.maxRepsPerSet, 1));
+
+  if (mode === 'bodyweight') {
+    const bwVolume = Math.round(sets * reps * 25); // credit steady bodyweight effort
+    return {
+      name,
+      mode: 'bodyweight',
+      sets,
+      reps,
+      weight: 0,
+      tonnage: 0,
+      effectiveVolume: bwVolume,
+      capped: rawSets > SANITY_CAPS.maxSetsPerExercise || rawReps > SANITY_CAPS.maxRepsPerSet
+    };
+  }
+
+  const weight = Math.round(clampNum(rawWeight, 0, SANITY_CAPS.maxWeightLb, 0) * 10) / 10;
+  const tonnage = Math.round(sets * reps * weight);
+  return {
+    name,
+    mode: 'weighted',
+    sets,
+    reps,
+    weight,
+    tonnage,
+    effectiveVolume: tonnage,
+    capped:
+      rawSets > SANITY_CAPS.maxSetsPerExercise ||
+      rawReps > SANITY_CAPS.maxRepsPerSet ||
+      rawWeight > SANITY_CAPS.maxWeightLb
+  };
+}
+
+export function calculateSessionTotals(exercises = []) {
+  let tonnage = 0;
+  let effectiveVolume = 0;
+  let totalSets = 0;
+  let totalReps = 0;
+  let cardioMinutes = 0;
+  let capped = false;
+  const clean = [];
+
+  for (const raw of (Array.isArray(exercises) ? exercises : []).slice(0, SANITY_CAPS.maxExercisesPerSession)) {
+    const ex = sanitizeExerciseEntry(raw);
+    clean.push(ex);
+    tonnage += ex.tonnage;
+    effectiveVolume += ex.effectiveVolume;
+    totalSets += ex.sets;
+    totalReps += ex.mode === 'cardio' ? 0 : ex.sets * ex.reps;
+    if (ex.mode === 'cardio') cardioMinutes += ex.minutes || 0;
+    if (ex.capped) capped = true;
+  }
+
+  return {
+    exercises: clean,
+    tonnage: Math.round(tonnage),
+    effectiveVolume: Math.round(effectiveVolume),
+    totalSets,
+    totalReps,
+    cardioMinutes,
+    capped
+  };
+}
+
+export function createWorkoutLogEntry({
+  split = 'push',
+  exercises = [],
+  note = '',
+  timestamp = Date.now(),
+  dateKey = null,
+  id = null
+} = {}) {
+  const safeTs = Number.isFinite(Number(timestamp)) && Number(timestamp) > 0 ? Number(timestamp) : Date.now();
+  const safeSplit = normalizeSplitId(split);
+  const totals = calculateSessionTotals(exercises);
+  return {
+    id: id || `wl-${safeTs}-${Math.random().toString(36).slice(2, 7)}`,
+    date: typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : localDateKey(safeTs),
+    timestamp: safeTs,
+    split: safeSplit,
+    note: String(note || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+    exercises: totals.exercises,
+    tonnage: totals.tonnage,
+    effectiveVolume: totals.effectiveVolume,
+    totalSets: totals.totalSets,
+    totalReps: totals.totalReps,
+    cardioMinutes: totals.cardioMinutes,
+    capped: totals.capped
+  };
+}
+
+export function sanitizeWorkoutLogs(rawLogs) {
+  if (!Array.isArray(rawLogs)) return [];
+  const out = [];
+  for (const item of rawLogs) {
+    if (!item || typeof item !== 'object') continue;
+    const exercises = Array.isArray(item.exercises) ? item.exercises : [];
+    if (!exercises.length && !Number(item.tonnage) && !Number(item.cardioMinutes)) continue;
+    const clean = createWorkoutLogEntry({
+      id: typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 64) : undefined,
+      split: item.split,
+      exercises: exercises.length ? exercises : [{ name: 'Session', mode: 'weighted', sets: 1, reps: 1, weight: Number(item.tonnage) || 0 }],
+      note: item.note,
+      timestamp: item.timestamp,
+      dateKey: item.date
+    });
+    out.push(clean);
+  }
+  return out
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(-SANITY_CAPS.maxStoredLogs);
+}
+
+export function sanitizeVersusRecords(rawRecords) {
+  const out = {};
+  if (!rawRecords || typeof rawRecords !== 'object' || Array.isArray(rawRecords)) return out;
+  for (const [id, rec] of Object.entries(rawRecords)) {
+    if (!id || !rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+    const wins = Number.isFinite(Number(rec.wins)) && Number(rec.wins) >= 0 ? Math.floor(Number(rec.wins)) : 0;
+    const losses = Number.isFinite(Number(rec.losses)) && Number(rec.losses) >= 0 ? Math.floor(Number(rec.losses)) : 0;
+    out[String(id).slice(0, 80)] = {
+      wins,
+      losses,
+      lastOutcome: rec.lastOutcome === 'won' || rec.lastOutcome === 'lost' ? rec.lastOutcome : null,
+      lastAt: Number.isFinite(Number(rec.lastAt)) && Number(rec.lastAt) > 0 ? Number(rec.lastAt) : 0,
+      trainerName: String(rec.trainerName || '').slice(0, 24)
+    };
+  }
+  return out;
+}
+
+export function createEmptySplitCounts() {
+  return { push: 0, pull: 0, legs: 0, full: 0, cardio: 0 };
+}
+
+/**
+ * Computes the rolling 7-day training summary (plus previous 7-day block for PR Surge),
+ * enforcing the daily cap of `SANITY_CAPS.maxCountedSessionsPerDay` sessions/calendar day.
+ */
+export function summarizeRollingWindow(workoutLogs = [], { now = Date.now(), days = 7 } = {}) {
+  const safeNow = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recentCutoff = safeNow - days * dayMs;
+  const prevCutoff = safeNow - days * 2 * dayMs;
+
+  const sorted = (Array.isArray(workoutLogs) ? workoutLogs : [])
+    .filter(l => l && Number.isFinite(Number(l.timestamp)) && Number(l.timestamp) >= prevCutoff && Number(l.timestamp) <= safeNow + dayMs)
+    .slice()
+    .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+
+  const recentByDay = new Map();
+  const prevByDay = new Map();
+
+  for (const log of sorted) {
+    const ts = Number(log.timestamp);
+    const key = typeof log.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(log.date) ? log.date : localDateKey(ts);
+    const bucket = ts >= recentCutoff ? recentByDay : prevByDay;
+    const arr = bucket.get(key) || [];
+    arr.push(log);
+    bucket.set(key, arr);
+  }
+
+  const aggregate = (byDayMap) => {
+    let workouts = 0;
+    let rawTonnage = 0;
+    let effectiveVolume = 0;
+    let totalSets = 0;
+    let cardioMinutes = 0;
+    let ignoredForCap = 0;
+    const splitCounts = createEmptySplitCounts();
+
+    for (const dayLogs of byDayMap.values()) {
+      const counted = dayLogs.slice(0, SANITY_CAPS.maxCountedSessionsPerDay);
+      ignoredForCap += Math.max(0, dayLogs.length - counted.length);
+      for (const l of counted) {
+        workouts += 1;
+        rawTonnage += Math.max(0, Number(l.tonnage) || 0);
+        effectiveVolume += Math.max(0, Number(l.effectiveVolume ?? l.tonnage) || 0);
+        totalSets += Math.max(0, Number(l.totalSets) || 0);
+        cardioMinutes += Math.max(0, Number(l.cardioMinutes) || 0);
+        const sp = normalizeSplitId(l.split);
+        splitCounts[sp] = (splitCounts[sp] || 0) + 1;
+      }
+    }
+
+    return {
+      workouts,
+      rawTonnage: Math.round(rawTonnage),
+      volume: Math.round(effectiveVolume),
+      totalSets,
+      cardioMinutes,
+      splitCounts,
+      daysActive: byDayMap.size,
+      ignoredForCap
+    };
+  };
+
+  const cur = aggregate(recentByDay);
+  const prev = aggregate(prevByDay);
+  const latestTs = (Array.isArray(workoutLogs) ? workoutLogs : []).reduce(
+    (max, l) => Math.max(max, Number.isFinite(Number(l?.timestamp)) ? Number(l.timestamp) : 0),
+    0
+  );
+
+  return {
+    workouts7d: cur.workouts,
+    tonnage7d: cur.rawTonnage,
+    volume7d: cur.volume,
+    sets7d: cur.totalSets,
+    cardioMinutes7d: cur.cardioMinutes,
+    daysActive7d: cur.daysActive,
+    splitCounts: cur.splitCounts,
+    ignoredForDailyCap: cur.ignoredForCap,
+    prevWorkouts7d: prev.workouts,
+    prevVolume7d: prev.volume,
+    updatedAt: latestTs
+  };
+}
+
+export function buildQaPresetWorkout(kind = 'quick-push', now = Date.now()) {
+  if (kind === 'heavy-legs') {
+    // 28,000 lbs exact: Squat 4x10x350 (14,000) + Leg Press 4x10x350 (14,000)
+    return createWorkoutLogEntry({
+      split: 'legs',
+      note: 'QA Heavy Legs preset',
+      timestamp: now,
+      exercises: [
+        { name: 'Back Squat', mode: 'weighted', sets: 4, reps: 10, weight: 350 },
+        { name: 'Leg Press', mode: 'weighted', sets: 4, reps: 10, weight: 350 }
+      ]
+    });
+  }
+  // 12,000 lbs exact: Bench 4x10x200 (8,000) + Incline DB 4x10x100 (4,000)
+  return createWorkoutLogEntry({
+    split: 'push',
+    note: 'QA Quick Push preset',
+    timestamp: now,
+    exercises: [
+      { name: 'Bench Press', mode: 'weighted', sets: 4, reps: 10, weight: 200 },
+      { name: 'Incline Press', mode: 'weighted', sets: 4, reps: 10, weight: 100 }
+    ]
+  });
+}
+
+export function formatVolume(num = 0) {
+  const n = Math.max(0, Math.round(Number(num) || 0));
+  return `${n.toLocaleString('en-US')} lbs`;
+}

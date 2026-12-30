@@ -11,6 +11,14 @@ import {
 import { createBattleUnit } from '../battle/engine.js';
 import { publicAppearance } from './wardrobe.js';
 import { isOnlineNow } from '../net/supabase.js';
+import {
+  applyTrainingPowerToUnit,
+  compareTrainingPower,
+  computePlayerTrainingPower,
+  computeTrainingPower,
+  normalizeLeagueMode,
+  normalizeTrainingSnapshot
+} from '../training/versusPower.js';
 
 export const GAUNTLET_TOTAL_ROUNDS = 5;
 
@@ -318,14 +326,19 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
     getEvolvedSpeciesId('breezow', lv),
     getEvolvedSpeciesId('plumbit', Math.max(1, lv - 1))
   ];
+  const playerPower = computePlayerTrainingPower(db, { leagueMode: 'open' });
+  const rivalWorkouts = playerPower.workouts7d > 0 ? Math.max(1, Math.min(6, playerPower.workouts7d)) : 3;
+  const rivalVolume = playerPower.volume7d > 0 ? Math.round(playerPower.volume7d * 0.95) : 24500;
+  const rivalSets = playerPower.sets7d > 0 ? Math.max(12, Math.round(playerPower.sets7d * 0.95)) : 26;
 
   return [
     {
       id: 'guild-rival',
       source: 'guild',
       trainerName: `Rival ${rivalName}`,
-      trainerRank: 'Sparring Rival',
+      trainerRank: 'Matched Rival',
       plazaTitle: 'Guild Challenger',
+      profileTag: 'Matched Rival',
       portrait: 'rival',
       appearance: db?.rival?.appearance || null,
       archetype: db?.rival?.archetype || 'sprinter',
@@ -333,14 +346,53 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
       badgeCount: Math.max(1, Object.keys(db?.badges || {}).length),
       totalVisits: lv,
       biome: 'grove',
+      trainingSnapshot: normalizeTrainingSnapshot({
+        workouts7d: rivalWorkouts,
+        volume7d: rivalVolume,
+        tonnage7d: rivalVolume,
+        sets7d: rivalSets,
+        cardioMinutes7d: 25,
+        splitCounts: { push: 1, pull: 1, legs: 1, full: 0, cardio: 0 },
+        prevVolume7d: Math.round(rivalVolume * 1.05)
+      }),
       squad: rivalSquad.map((spId, idx) => ({ speciesId: spId, level: Math.max(1, lv - (idx === 2 ? 1 : 0)) }))
+    },
+    {
+      id: 'guild-wren',
+      source: 'guild',
+      trainerName: 'Scout Wren',
+      trainerRank: 'Light Week',
+      plazaTitle: 'Daisy Lake',
+      profileTag: 'Light Week',
+      portrait: 'master',
+      appearance: null,
+      archetype: null,
+      tier: 'Warm-Up',
+      badgeCount: 2,
+      totalVisits: Math.max(1, lv - 1),
+      biome: 'grove',
+      trainingSnapshot: normalizeTrainingSnapshot({
+        workouts7d: 2,
+        volume7d: 14400,
+        tonnage7d: 14400,
+        sets7d: 18,
+        cardioMinutes7d: 35,
+        splitCounts: { push: 0, pull: 0, legs: 0, full: 1, cardio: 1 },
+        prevVolume7d: 16000
+      }),
+      squad: [
+        { speciesId: getEvolvedSpeciesId('dewkit', Math.max(1, lv - 1)), level: Math.max(1, lv - 1) },
+        { speciesId: getEvolvedSpeciesId('thornip', Math.max(1, lv - 1)), level: Math.max(1, lv - 1) },
+        { speciesId: getEvolvedSpeciesId('breezow', Math.max(1, lv - 1)), level: Math.max(1, lv - 1) }
+      ]
     },
     {
       id: 'guild-rowan',
       source: 'guild',
       trainerName: 'Master Rowan',
-      trainerRank: 'Dojo Master',
+      trainerRank: 'Steady Lifter',
       plazaTitle: 'Bramble Pass',
+      profileTag: 'Steady Lifter',
       portrait: 'master',
       appearance: null,
       archetype: null,
@@ -348,6 +400,15 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
       badgeCount: 6,
       totalVisits: lv + 6,
       biome: 'dojo',
+      trainingSnapshot: normalizeTrainingSnapshot({
+        workouts7d: 4,
+        volume7d: 34500,
+        tonnage7d: 34500,
+        sets7d: 34,
+        cardioMinutes7d: 20,
+        splitCounts: { push: 1, pull: 2, legs: 1, full: 0, cardio: 0 },
+        prevVolume7d: 31000
+      }),
       squad: [
         { speciesId: getEvolvedSpeciesId('thornip', lv), level: lv },
         { speciesId: getEvolvedSpeciesId('plumbit', lv), level: lv },
@@ -358,8 +419,9 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
       id: 'guild-captain',
       source: 'guild',
       trainerName: 'Captain Ilex',
-      trainerRank: 'Harbor Captain',
+      trainerRank: 'Heavy Lifter',
       plazaTitle: 'Lantern Watch',
+      profileTag: 'Heavy Lifter',
       portrait: 'captain',
       appearance: null,
       archetype: null,
@@ -367,28 +429,19 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
       badgeCount: 9,
       totalVisits: lv + 12,
       biome: 'coast',
+      trainingSnapshot: normalizeTrainingSnapshot({
+        workouts7d: 5,
+        volume7d: 56200,
+        tonnage7d: 56200,
+        sets7d: 44,
+        cardioMinutes7d: 15,
+        splitCounts: { push: 2, pull: 1, legs: 2, full: 0, cardio: 0 },
+        prevVolume7d: 51000
+      }),
       squad: [
         { speciesId: getEvolvedSpeciesId('ripplet', lv), level: lv },
         { speciesId: getEvolvedSpeciesId('breezow', lv), level: lv },
         { speciesId: getEvolvedSpeciesId('baskit', lv), level: Math.max(1, lv + 1) }
-      ]
-    },
-    {
-      id: 'guild-wren',
-      source: 'guild',
-      trainerName: 'Scout Wren',
-      trainerRank: 'Trail Scout',
-      plazaTitle: 'Daisy Lake',
-      portrait: 'master',
-      appearance: null,
-      archetype: null,
-      tier: 'Warm-Up',
-      badgeCount: 2,
-      totalVisits: Math.max(1, lv - 1),
-      biome: 'grove',
-      squad: [
-        { speciesId: getEvolvedSpeciesId('dewkit', Math.max(1, lv - 1)), level: Math.max(1, lv - 1) },
-        { speciesId: getEvolvedSpeciesId('thornip', Math.max(1, lv - 1)), level: Math.max(1, lv - 1) }
       ]
     }
   ];
@@ -396,6 +449,7 @@ export function createFallbackVersusChallengers(db = {}, playerLevel = 1) {
 
 export function mapPlazaProfileToChallenger(row = {}, playerLevel = 1) {
   const lv = Math.max(1, Math.floor(Number(playerLevel) || 1));
+  const rawSnap = row.training_snapshot && typeof row.training_snapshot === 'object' ? row.training_snapshot : null;
   const rawLead = typeof row.lead_species_id === 'string' && SPECIES[row.lead_species_id]
     ? row.lead_species_id
     : 'mossby';
@@ -403,24 +457,45 @@ export function mapPlazaProfileToChallenger(row = {}, playerLevel = 1) {
   const badgeCount = Number.isFinite(Number(row.badge_count)) ? Number(row.badge_count) : 0;
   const tier = badgeCount >= 6 ? 'Expert' : badgeCount >= 3 ? 'Tough' : 'Balanced';
   const diffLv = tier === 'Expert' ? lv : Math.max(1, lv);
+  const appearance = rawSnap?.trainerSpriteConfig
+    ? publicAppearance(rawSnap.trainerSpriteConfig)
+    : (row.appearance ? publicAppearance(row.appearance) : null);
+
+  const squad = Array.isArray(rawSnap?.squad) && rawSnap.squad.length
+    ? rawSnap.squad.slice(0, 3).map((s, idx) => ({
+      speciesId: SPECIES[s?.speciesId] ? s.speciesId : (idx === 0 ? rawLead : getEvolvedSpeciesId(trio[idx] || 'baskit', diffLv)),
+      level: Math.max(1, Math.floor(Number(s?.level) || diffLv))
+    }))
+    : trio.map((spId, idx) => ({
+      speciesId: idx === 0 ? rawLead : getEvolvedSpeciesId(spId, diffLv),
+      level: Math.max(1, diffLv - (idx === 2 ? 1 : 0))
+    }));
+
+  const fallbackWorkouts = Math.min(4, Math.max(0, Math.round((Number(row.total_visits) || 0) % 5)));
+  const trainingSnapshot = normalizeTrainingSnapshot(rawSnap || {
+    workouts7d: fallbackWorkouts,
+    volume7d: fallbackWorkouts * 9500,
+    tonnage7d: fallbackWorkouts * 9500,
+    sets7d: fallbackWorkouts * 8,
+    splitCounts: { push: fallbackWorkouts > 0 ? 1 : 0, pull: 0, legs: fallbackWorkouts > 1 ? 1 : 0, full: 0, cardio: 0 }
+  });
 
   return {
     id: `plaza-${String(row.user_id || 'peer')}`,
     source: 'plaza',
-    trainerName: String(row.trainer_name || 'Plaza Trainer').slice(0, 24),
+    trainerName: String(rawSnap?.displayName || row.trainer_name || 'Plaza Trainer').slice(0, 24),
     trainerRank: String(row.trainer_rank || 'Rookie').slice(0, 32),
     plazaTitle: String(row.plaza_title || 'Grove Newcomer').slice(0, 32),
+    profileTag: trainingSnapshot.workouts7d >= 5 ? 'Heavy Lifter' : trainingSnapshot.workouts7d >= 3 ? 'Steady Lifter' : 'Light Week',
     portrait: 'trainer',
-    appearance: row.appearance ? publicAppearance(row.appearance) : null,
+    appearance,
     archetype: 'sprinter',
     tier,
     badgeCount,
     totalVisits: Number.isFinite(Number(row.total_visits)) ? Number(row.total_visits) : 0,
     biome: 'shrine',
-    squad: trio.map((spId, idx) => ({
-      speciesId: idx === 0 ? rawLead : getEvolvedSpeciesId(spId, diffLv),
-      level: Math.max(1, diffLv - (idx === 2 ? 1 : 0))
-    }))
+    trainingSnapshot,
+    squad
   };
 }
 
@@ -438,12 +513,16 @@ export async function fetchPlazaChallengers({
 
   if (client && online && typeof client.from === 'function') {
     try {
-      let query = client
-        .from('profiles')
-        .select('user_id, trainer_name, trainer_rank, plaza_title, lead_species_id, lead_stage, appearance, badge_count, total_visits')
-        .limit(limit);
-      if (currentUserId) query = query.neq('user_id', currentUserId);
-      const { data, error: qErr } = await query;
+      const runSelect = async (cols) => {
+        let query = client.from('profiles').select(cols).limit(limit);
+        if (currentUserId) query = query.neq('user_id', currentUserId);
+        return query;
+      };
+      let res = await runSelect('user_id, trainer_name, trainer_rank, plaza_title, lead_species_id, lead_stage, appearance, badge_count, total_visits, training_snapshot');
+      if (res?.error && ['PGRST204', '42703'].includes(res.error.code) && /training_snapshot/i.test(res.error.message || '')) {
+        res = await runSelect('user_id, trainer_name, trainer_rank, plaza_title, lead_species_id, lead_stage, appearance, badge_count, total_visits');
+      }
+      const { data, error: qErr } = res || {};
       if (qErr) {
         error = qErr.message;
       } else if (Array.isArray(data)) {
@@ -475,20 +554,54 @@ export async function fetchPlazaChallengers({
   };
 }
 
-export function buildVersusBattleConfig(challenger, playerLevel = 1, { matchSquadCount = null } = {}) {
-  const c = challenger || createFallbackVersusChallengers({}, playerLevel)[0];
+export function buildVersusBattleConfig(challenger, playerLevel = 1, {
+  matchSquadCount = null,
+  playerTeam = null,
+  playerPower = null,
+  db = {},
+  leagueMode = 'open'
+} = {}) {
+  const mode = normalizeLeagueMode(leagueMode);
+  const c = challenger || createFallbackVersusChallengers(db, playerLevel)[0];
+  const resolvedPlayerPower = playerPower || computePlayerTrainingPower(db, { leagueMode: mode });
+  const resolvedEnemyPower = computeTrainingPower(c.trainingSnapshot || {}, { leagueMode: mode });
+  const comparison = compareTrainingPower(resolvedPlayerPower, resolvedEnemyPower);
+
   let squadSpec = Array.isArray(c.squad) && c.squad.length ? c.squad.slice() : [{ speciesId: 'mossby', level: playerLevel }];
   if (matchSquadCount && matchSquadCount >= 1) {
     squadSpec = squadSpec.slice(0, Math.max(1, Math.min(3, matchSquadCount)));
   }
-  const enemyTeam = squadSpec.map((entry, idx) =>
-    makeScaledUnit(entry.speciesId, entry.level || playerLevel, `col-vs-${c.id}`, idx, 'enemy')
-  );
+  const enemyTeam = squadSpec.map((entry, idx) => {
+    const baseLv = Math.max(1, Math.floor((entry.level || playerLevel) + resolvedEnemyPower.levelBonus));
+    const unit = makeScaledUnit(entry.speciesId, baseLv, `col-vs-${c.id}`, idx, 'enemy');
+    return applyTrainingPowerToUnit(unit, resolvedEnemyPower);
+  });
+
+  const scaledPlayerTeam = Array.isArray(playerTeam)
+    ? playerTeam.map(u => {
+      const boostedUnit = resolvedPlayerPower.levelBonus > 0
+        ? createBattleUnit(
+          {
+            uid: u.uid,
+            speciesId: u.speciesId,
+            nickname: u.name,
+            activeMoves: u.moves,
+            abilityId: u.abilityId,
+            variant: u.variant
+          },
+          u.level + resolvedPlayerPower.levelBonus,
+          'player'
+        )
+        : u;
+      return applyTrainingPowerToUnit(boostedUnit, resolvedPlayerPower);
+    })
+    : undefined;
 
   return {
     mode: 'colosseum',
     title: `Versus · ${c.trainerName}`,
-    subtitle: `${c.source === 'plaza' ? 'Async Plaza' : 'Guild Challenger'} · ${c.tier}`,
+    subtitle: `${c.source === 'plaza' ? 'Async Plaza' : 'Guild Challenger'} · ${mode === 'consistency' ? 'Consistency' : 'Open Weight'}`,
+    ...(scaledPlayerTeam ? { playerTeam: scaledPlayerTeam } : {}),
     enemyTeam,
     enemyTrainer: {
       name: c.trainerName,
@@ -505,7 +618,11 @@ export function buildVersusBattleConfig(challenger, playerLevel = 1, { matchSqua
       challengerId: c.id,
       challengerName: c.trainerName,
       challengerSource: c.source,
-      biome: c.biome || 'shrine'
+      biome: c.biome || 'shrine',
+      leagueMode: mode,
+      playerPower: resolvedPlayerPower,
+      enemyPower: resolvedEnemyPower,
+      trainingComparison: comparison
     }
   };
 }
