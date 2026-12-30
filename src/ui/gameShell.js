@@ -1,16 +1,18 @@
-import { SPAWN_HUB } from '../world/maps.js';
+import { STORY_MAPS } from '../world/maps.js';
 import { CONTROL_MODES, directionFromAxes } from '../world/controls.js';
 import { renderVirtualPad } from './battle.js';
 import { button, esc, icon, renderTrainerAvatar, tool } from './kit.js';
 
-export function renderGameShell(trainer, zone, { plazaHud = '', plazaEmotes = '', pwaBadges = '', fullscreen = false } = {}) {
+export function renderGameShell(trainer, zone, {
+  zoneDisplay = zone, plazaHud = '', plazaEmotes = '', pwaBadges = '', fullscreen = false, interactionPrompt = false
+} = {}) {
   return `
     <main class="game-shell" aria-label="Liftlings overworld">
       <canvas id="world-canvas" aria-label="${esc(zone)} overworld map"></canvas>
       <div class="game-hud">
         <button type="button" data-act="card" class="trainer-pill" aria-label="Open Trainer Card">
           ${renderTrainerAvatar(trainer)}
-          <span><strong>${esc(trainer.name)}</strong><small>${esc(zone)}</small></span>
+          <span><strong>${esc(trainer.name)}</strong><small>${esc(zoneDisplay)}</small></span>
           <span class="trainer-crown-slot" aria-hidden="true"></span>
         </button>
         <nav aria-label="Game actions">
@@ -24,6 +26,9 @@ export function renderGameShell(trainer, zone, { plazaHud = '', plazaEmotes = ''
       ${plazaHud}
       ${plazaEmotes}
       <div id="world-controls"></div>
+      ${interactionPrompt ? `<div id="world-interaction" hidden>
+        <span data-prompt-label></span><kbd class="interaction-button">A / Space</kbd><kbd class="interaction-tap">Tap</kbd>
+      </div>` : ''}
     </main>`;
 }
 
@@ -38,9 +43,10 @@ export function renderPauseMenu(mapId, quest = '') {
       ${button('certificates', 'Certificates')}
       ${button('settings', 'Settings')}
       ${button('wlog', 'Workout Lab')}
-      ${mapId !== SPAWN_HUB ? button('sail:spawn-hub', 'Travel to Spawn Hub', 'btn gold') : button('sail:grove-camp', 'Grove Camp')}
-      ${button(mapId === 'island' ? 'sail:grove-camp' : 'sail:island', mapId === 'island' ? 'Return to Grove Camp' : 'Sail to Island')}
-      ${button('sail:grove-plaza', 'Grove Plaza')}
+      ${STORY_MAPS.includes(mapId) ? `
+        ${button('sail:spawn-hub', 'Travel to Spawn Hub', 'btn gold')}
+        ${button(mapId === 'island' ? 'sail:grove-camp' : 'sail:island', mapId === 'island' ? 'Return to Grove Camp' : 'Sail to Island')}
+        ${button('sail:grove-plaza', 'Grove Plaza')}` : ''}
       ${button('colosseum', 'Colosseum')}
       ${button('regions', 'Regions')}
       ${button('frontier', 'Wild Frontier')}

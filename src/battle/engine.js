@@ -15,6 +15,7 @@ import {
   getSpecies,
   getTypeMultiplier
 } from '../data/creatures.js';
+import { liftlingHealth } from '../state/liftlingCondition.js';
 
 export const STAT_STAGE_MIN = -4;
 export const STAT_STAGE_MAX = 4;
@@ -814,14 +815,21 @@ export function resolveTurn(state, playerAction, explicitEnemyAction = null) {
   return { ok: true, logs, events, preSnapshot };
 }
 
-export function buildPartyBattleTeam(db, level) {
+export function buildPartyBattleTeam(db, level, { carryCondition = false } = {}) {
   const roster = db.roster || [];
   const partyUids = (db.party || []).slice(0, 4);
   const picked = partyUids
     .map(uid => roster.find(r => r.uid === uid))
     .filter(Boolean);
   if (!picked.length && roster.length) picked.push(roster[0]);
-  return picked.map(inst => createBattleUnit(inst, level, 'player'));
+  const team = picked.map(inst => {
+    const unit = createBattleUnit(inst, level, 'player');
+    return carryCondition ? { ...unit, ...liftlingHealth(db, unit.uid, unit.maxHp) } : unit;
+  });
+  const ready = carryCondition ? team.findIndex(unit => !unit.fainted) : -1;
+  // Use the first healthy lead while keeping fainted members in their usual party order.
+  if (ready > 0) team.unshift(...team.splice(ready, 1));
+  return team;
 }
 
 export function buildWildEncounter(region, weekIdx, playerLevel, rng = Math.random) {

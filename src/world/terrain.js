@@ -1,5 +1,6 @@
 import { MAP_PALETTES, T, TILE_SIZE as S } from './maps.js';
 import { landmarkFrame, shadow } from './sprites.js';
+import { paintInteriorFloor } from './interiorArt.js';
 
 function rect(ctx, color, x, y, w, h) {
   ctx.fillStyle = color;
@@ -100,6 +101,10 @@ function grove(ctx, map, atlas, p) {
 export function terrainLayer(atlas, map) {
   const p = MAP_PALETTES[map.theme];
   return atlas('ground', map.cols * S, map.rows * S, ctx => {
+    if (map.indoor) {
+      paintInteriorFloor(ctx, map);
+      return;
+    }
     tiles(map, (id, x, y, gx, gy) => {
       if (id === T.PIER || id === T.BRIDGE) pier(ctx, x, y, p);
       else if (id === T.STONE) cobbles(ctx, x, y, p);
@@ -134,6 +139,7 @@ export function terrainLayer(atlas, map) {
 }
 
 export function createAmbience(map, p, atlas) {
+  if (map.indoor) return () => {};
   const flowers = [], blades = [], ripples = [];
   tiles(map, (id, x, y) => {
     if (id === T.FLOWER) flowers.push([x + 7, y + 3]);

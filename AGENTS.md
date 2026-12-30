@@ -20,7 +20,7 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
   - **Workout Lab:** Fast, practical gym tracker supporting preset/custom programs, weighted lifts (`Sets × Reps × Weight`), bodyweight/cardio logging, and anti-cheat sanity caps.
   - **Story Mode (Rest-Day & Cardio Friendly):** Standalone RPG campaign playable anytime without punishing missed workout days or decaying levels. Existing Region 1 data/starters stay intact and playable until Milestone 3 migrates them into the 8-Gym *Road to Mr. Olympia* circuit.
   - **Multiplayer Plaza (Fitathlon & Creature PvP):** Fitathlon explicitly rewards real workouts, weight lifted, total volume, and cardio across customizable rulesets (with an optional *Relative PR* fair-play toggle alongside *Open Weight*).
-- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 14`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
+- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 15`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
 - **Full-Screen, Mobile-First & Zero Canvas Readbacks:** Design for edge-to-edge full-screen play (`100dvw × 100dvh`, safe-area aware, `imageSmoothingEnabled = false`), large touch targets, `prefers-reduced-motion` support, and **ZERO runtime `ctx.getImageData()` calls** anywhere in the codebase (keeps Brave Shields canvas farbling safe).
 
 ## 3. Engineering & Verification Loop
@@ -61,6 +61,8 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
 
 - `src/ui/gameShell.js` wraps the full-screen camera and reuses the battle pad for D-Pad and Joystick modes. The Pause Menu opens existing overlays. `src/world/maps.js` defines Spawn Hub entrances and Grove Camp's return gate. Legacy saves keep their saved zone. `public/landmark-variants.png` contains offline terrain palettes in map palette order (tree, pine, shrub columns) and raid shrine tints in the final row.
 - Schema v14 adds the control preference and private custom routines. Merge routines by ID and edit timestamp, retaining deletion records so a stale device cannot restore a deleted routine. Workout Lab uses the existing workout logs, preserves history for lifetime totals, and publishes only the existing rolling training summary to public profiles.
+- Milestone 1.5 adds `workout_lab_interior` and `multiplayer_plaza_interior`. Define exact doorway thresholds and southbound Exit Mats in `src/world/maps.js`. The overworld drives movement and follower placement, and `src/world/transitions.js` handles the iris and Story warp. Keep arrival tiles outside thresholds and respect reduced motion.
+- Schema v15 stores the last safe Story position and facing, active Workout Lab program, and Story squad condition. Merge each by its own edit timestamp. Physical lab stations and the HUD shortcut share the existing workout logger. Recovery clears HP loss and status for the active squad.
 
 
 <!-- agy-fast:swarm-cli:start -->

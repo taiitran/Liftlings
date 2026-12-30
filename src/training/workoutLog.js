@@ -72,6 +72,36 @@ export const WORKOUT_PROGRAM_PRESETS = [
 
 export const MAX_ROUTINE_NAME = 48;
 
+function isProgramId(id) {
+  return WORKOUT_PROGRAM_PRESETS.some(program => program.id === id)
+    || (typeof id === 'string' && /^routine-[\w-]{1,56}$/.test(id));
+}
+
+export function sanitizeActiveWorkoutProgram(raw) {
+  return {
+    id: isProgramId(raw?.id) ? raw.id : 'ppl',
+    updatedAt: Math.max(0, Number.isFinite(raw?.updatedAt) ? raw.updatedAt : 0)
+  };
+}
+
+export function todaysWorkout(db, now = Date.now()) {
+  const id = db.activeWorkoutProgram?.id;
+  const routine = db.workoutRoutines?.find(item => item.id === id && !item.deleted);
+  const preset = WORKOUT_PROGRAM_PRESETS.find(program => program.id === id) || WORKOUT_PROGRAM_PRESETS[0];
+  const program = routine || preset;
+  const sessions = routine ? [{ ...routine, split: 'full' }] : preset.sessions;
+  const today = localDateKey(now);
+  const log = (db.workoutLogs || []).findLast(entry => entry.programId === program.id && entry.date <= today);
+  const completedToday = log?.date === today;
+  const index = log ? (log.programSession + Number(!completedToday)) % sessions.length : 0;
+  const session = sessions[index];
+  return {
+    ...session, programId: program.id, programSession: index,
+    programName: sessions.length > 1 ? `${program.name} · ${session.name}` : program.name,
+    completedToday, weeklyGoal: sessions.length > 1 ? sessions.length : 3
+  };
+}
+
 export function sanitizeWorkoutRoutine(raw) {
   if (!raw || typeof raw.id !== 'string' || !/^routine-[\w-]{1,56}$/.test(raw.id)) return null;
   const updatedAt = Math.max(0, Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0);
@@ -232,7 +262,9 @@ export function createWorkoutLogEntry({
   timestamp = Date.now(),
   dateKey = null,
   id = null,
-  programName = ''
+  programName = '',
+  programId = null,
+  programSession = 0
 } = {}) {
   const safeTs = Number.isFinite(Number(timestamp)) && Number(timestamp) > 0 ? Number(timestamp) : Date.now();
   const safeSplit = normalizeSplitId(split);
@@ -243,6 +275,7 @@ export function createWorkoutLogEntry({
     timestamp: safeTs,
     split: safeSplit,
     ...(typeof programName === 'string' && programName.trim() ? { programName: programName.trim().slice(0, MAX_ROUTINE_NAME) } : {}),
+    ...(isProgramId(programId) ? { programId, programSession: Math.floor(clampNum(programSession, 0, 2)) } : {}),
     note: String(note || '').replace(/\s+/g, ' ').trim().slice(0, 120),
     exercises: totals.exercises,
     tonnage: totals.tonnage,
@@ -268,6 +301,8 @@ export function sanitizeWorkoutLogs(rawLogs) {
         ? [{ name: 'Session', mode: 'weighted', sets: 1, reps: 1, weight: Number(item.tonnage) }]
         : [{ name: 'Conditioning', mode: 'cardio', minutes: item.cardioMinutes }],
       programName: item.programName,
+      programId: item.programId,
+      programSession: item.programSession,
       note: item.note,
       timestamp: item.timestamp,
       dateKey: item.date
@@ -291,6 +326,46 @@ export function summarizeWorkoutHistory(logs = [], now = Date.now()) {
     lifetimeVolume: logs.reduce((sum, log) => sum + log.tonnage, 0),
     volume7d: summarizeRollingWindow(logs, { now }).tonnage7d,
     streak
+  };
+}
+
+export function workoutProgress(logs = [], now = Date.now()) {
+  const records = new Map();
+  const volumeByDay = new Map();
+  let lifetimeVolume = 0;
+  for (const log of [...logs].sort((a, b) => a.timestamp - b.timestamp)) {
+    lifetimeVolume += log.tonnage;
+    volumeByDay.set(log.date, (volumeByDay.get(log.date) || 0) + log.tonnage);
+    for (const ex of log.exercises) {
+      if (ex.mode !== 'weighted' || ex.weight <= 0) continue;
+      const key = ex.name.toLowerCase();
+      const previous = records.get(key);
+      const setVolume = Math.round(ex.weight * ex.reps * 10) / 10;
+      const estimated1RM = ex.reps === 1 ? ex.weight : Math.round(ex.weight * (1 + ex.reps / 30) * 10) / 10;
+      const heaviest = Math.max(previous?.heaviest || 0, ex.weight);
+      const bestSetVolume = Math.max(previous?.bestSetVolume || 0, setVolume);
+      const best1RM = Math.max(previous?.estimated1RM || 0, estimated1RM);
+      const improved = !previous || heaviest > previous.heaviest || bestSetVolume > previous.bestSetVolume
+        || best1RM > previous.estimated1RM;
+      records.set(key, {
+        name: previous?.name || ex.name, heaviest, bestSetVolume, estimated1RM: best1RM,
+        recordDate: improved ? log.date : previous.recordDate
+      });
+    }
+  }
+  const daily = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() + i - 6);
+    const date = localDateKey(day);
+    return { date, volume: volumeByDay.get(date) || 0, trained: volumeByDay.has(date) };
+  });
+  const personalRecords = [...records.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    personalRecords, daily, lifetimeVolume,
+    volume7d: daily.reduce((total, day) => total + day.volume, 0),
+    daysTrained: daily.filter(day => day.trained).length,
+    recentRecords: personalRecords.filter(record => daily.some(day => day.date === record.recordDate))
+      .sort((a, b) => b.recordDate.localeCompare(a.recordDate)).slice(0, 3)
   };
 }
 

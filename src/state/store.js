@@ -1,6 +1,8 @@
 import { GEAR, SLOTS, legacyLook, rivalPreset, gearFor } from '../data/wardrobe.js';
 import { wardrobe } from './wardrobe.js';
 import { CONTROL_MODES } from '../world/controls.js';
+import { STORY_MAPS } from '../world/maps.js';
+import { sanitizeLiftlingCondition } from './liftlingCondition.js';
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { normalizeCartridge, validateCartridge } from '../data/plans/cartridge.js';
 import { findFrontierById } from '../data/frontier.js';
@@ -28,6 +30,7 @@ import {
 } from '../data/raids.js';
 import {
   createWorkoutLogEntry,
+  WORKOUT_PROGRAM_PRESETS,
   sanitizeWorkoutRoutine,
   sanitizeVersusRecords,
   summarizeRollingWindow
@@ -47,6 +50,7 @@ import {
   frontierIdFromKey,
   getActiveRegion,
   getLevel,
+  getPartyLiftlings,
   getRegionCycleCount,
   isRegionComplete,
   isWeekCleared,
@@ -1045,7 +1049,44 @@ export function createStore(storage = globalThis.localStorage) {
     if (!routine) return false;
     const deleted = { id, updatedAt: Math.max(Date.now(), routine.updatedAt + 1), deleted: true };
     const workoutRoutines = db.workoutRoutines.map(item => item.id === id ? deleted : item);
-    return replaceDb({ ...db, workoutRoutines });
+    const activeWorkoutProgram = db.activeWorkoutProgram.id === id
+      ? { id: 'ppl', updatedAt: Math.max(Date.now(), db.activeWorkoutProgram.updatedAt + 1) }
+      : db.activeWorkoutProgram;
+    return replaceDb({ ...db, workoutRoutines, activeWorkoutProgram });
+  }
+
+  function setActiveWorkoutProgram(id) {
+    if (!WORKOUT_PROGRAM_PRESETS.some(program => program.id === id)
+      && !db.workoutRoutines.some(program => program.id === id && !program.deleted)) return false;
+    if (db.activeWorkoutProgram.id === id) return true;
+    const updatedAt = Math.max(Date.now(), db.activeWorkoutProgram.updatedAt + 1);
+    return replaceDb({ ...db, activeWorkoutProgram: { id, updatedAt } });
+  }
+
+  function writeSquadCondition(updates) {
+    const liftlingCondition = { ...db.liftlingCondition };
+    let changed = false;
+    for (const { uid, ...condition } of updates) {
+      const before = sanitizeLiftlingCondition(liftlingCondition[uid]);
+      const after = sanitizeLiftlingCondition({
+        ...condition,
+        updatedAt: Math.max(Date.now(), before.updatedAt + 1)
+      });
+      if (after.hpLost === before.hpLost && after.fainted === before.fainted
+        && after.status === before.status && after.statusTurns === before.statusTurns) continue;
+      liftlingCondition[uid] = after;
+      changed = true;
+    }
+    return !changed || replaceDb({ ...db, liftlingCondition });
+  }
+
+  function recordSquadCondition(units) {
+    return writeSquadCondition(units.map(({ uid, maxHp, hp, fainted, status, statusTurns }) =>
+      ({ uid, hpLost: maxHp - hp, fainted, status, statusTurns })));
+  }
+
+  function recoverActiveSquad() {
+    return writeSquadCondition(getPartyLiftlings(db).map(({ uid }) => ({ uid })));
   }
 
   function clearRecentWorkoutLogs({ days = 7, now = Date.now() } = {}) {
@@ -1242,26 +1283,35 @@ export function createStore(storage = globalThis.localStorage) {
   function setActiveMap(mapId, pos = null) {
     if (!VALID_MAPS.includes(mapId)) return false;
     db.activeMap = mapId;
-    if (pos) {
-      db.overworldPos ??= {};
-      db.overworldPos[mapId] = {
-        x: Math.max(0, Math.min(31, Math.round(pos.x))),
-        y: Math.max(0, Math.min(31, Math.round(pos.y))),
-        dir: VALID_DIRS.includes(pos.dir) ? pos.dir : 'down'
-      };
-    }
+    if (pos) updateOverworldPos(mapId, pos.x, pos.y, pos.dir);
+    else trackStoryLocation(mapId, db.overworldPos[mapId]);
     return persist();
   }
 
-  function setOverworldPos(mapId, x, y, dir = 'down', persistNow = false) {
-    if (!VALID_MAPS.includes(mapId)) return false;
+  function trackStoryLocation(mapId, { x, y, dir }) {
+    if (db.activeMap !== mapId || !STORY_MAPS.includes(mapId)) return false;
+    const previous = db.lastStoryLocation;
+    if (previous?.mapId === mapId && previous.x === x && previous.y === y && previous.facing === dir) return false;
+    db.storyStarted = true;
+    db.lastStoryLocation = { mapId, x, y, facing: dir };
+    db.lastStoryLocationAt = Math.max(Date.now(), db.lastStoryLocationAt + 1);
+    return true;
+  }
+
+  function updateOverworldPos(mapId, x, y, dir) {
     db.overworldPos ??= {};
     db.overworldPos[mapId] = {
       x: Math.max(0, Math.min(31, Math.round(x))),
       y: Math.max(0, Math.min(31, Math.round(y))),
       dir: VALID_DIRS.includes(dir) ? dir : 'down'
     };
-    return persistNow ? persist() : true;
+    return trackStoryLocation(mapId, db.overworldPos[mapId]);
+  }
+
+  function setOverworldPos(mapId, x, y, dir = 'down', persistNow = false) {
+    if (!VALID_MAPS.includes(mapId)) return false;
+    const storyChanged = updateOverworldPos(mapId, x, y, dir);
+    return (persistNow || storyChanged) ? persist() : true;
   }
 
   function markStoryBeatSeen(beatKey) {
@@ -1354,6 +1404,9 @@ export function createStore(storage = globalThis.localStorage) {
     setControlMode,
     saveWorkoutRoutine,
     deleteWorkoutRoutine,
+    setActiveWorkoutProgram,
+    recordSquadCondition,
+    recoverActiveSquad,
     clearRecentWorkoutLogs,
     recordVersusResult,
     unlockTitle,

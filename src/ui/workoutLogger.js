@@ -13,12 +13,15 @@ import {
   getSplitMeta,
   normalizeSplitId,
   sanitizeExerciseEntry,
-  summarizeWorkoutHistory
+  summarizeWorkoutHistory,
+  todaysWorkout,
+  workoutProgress
 } from '../training/workoutLog.js';
 import { computePlayerTrainingPower } from '../training/versusPower.js';
 import { esc } from './kit.js';
 
 export const newWorkoutExercise = () => ({ name: '', mode: 'weighted', sets: 3, reps: 10, weight: 0 });
+const formatRecordWeight = weight => `${weight.toLocaleString('en-US', { maximumFractionDigits: 1 })} lbs`;
 
 export function createWorkoutDraft(split = 'push', session = null) {
   const safeSplit = normalizeSplitId(split);
@@ -26,6 +29,7 @@ export function createWorkoutDraft(split = 'push', session = null) {
   return {
     split: safeSplit,
     programName: session?.programName || '',
+    ...(session?.programId ? { programId: session.programId, programSession: session.programSession } : {}),
     note: '',
     exercises: template.map(ex => ({
       ...newWorkoutExercise(),
@@ -42,14 +46,59 @@ export function workoutProgramDraft(routines, programId, sessionIndex) {
   const session = preset?.sessions[sessionIndex];
   if (session) {
     const programName = preset.sessions.length > 1 ? `${preset.name} · ${session.name}` : preset.name;
-    return createWorkoutDraft(session.split, { ...session, programName });
+    return createWorkoutDraft(session.split, { ...session, programName, programId, programSession: sessionIndex });
   }
   const routine = routines.find(item => item.id === programId && !item.deleted);
-  return routine ? createWorkoutDraft('full', { ...routine, programName: routine.name }) : null;
+  return routine ? createWorkoutDraft('full', { ...routine, programName: routine.name, programId, programSession: 0 }) : null;
+}
+
+export function todaysWorkoutDraft(db, now) {
+  const session = todaysWorkout(db, now);
+  return createWorkoutDraft(session.split, session);
+}
+
+export function workoutStationView(action, db) {
+  switch (action) {
+    case 'lab-today': return { tab: 'today' };
+    case 'lab-coach': return { tab: 'programs' };
+    case 'lab-progress': return { tab: 'progress' };
+    case 'lab-lift': return { tab: 'log', draft: todaysWorkoutDraft(db) };
+    case 'lab-cardio': return { tab: 'log', draft: createWorkoutDraft('cardio') };
+    default: return null;
+  }
+}
+
+function renderToday(db) {
+  const logs = db.workoutLogs || [];
+  const session = todaysWorkout(db);
+  const { daily, daysTrained, recentRecords } = workoutProgress(logs);
+  const { streak, totalWorkouts } = summarizeWorkoutHistory(logs);
+  const milestone = Math.floor(totalWorkouts / 10) * 10 || 1;
+  const recentMilestone = daily.some(day => day.date === logs[milestone - 1]?.date);
+  return `
+    <section class="wl-program-card wl-section">
+      <h3>Today’s Scheduled Workout</h3>
+      <strong>${esc(session.programName)}</strong>
+      <ul>${session.exercises.map(ex => `<li>${esc(ex.name)} · ${ex.mode === 'cardio'
+        ? ex.minutes + ' min' : ex.sets + ' × ' + ex.reps}</li>`).join('')}</ul>
+      ${session.completedToday ? '<p>Today’s session is logged.</p>' : ''}
+      <div class="wl-program-actions"><button type="button" class="col-btn gold" data-wl="start-today">Start Today’s Workout</button></div>
+    </section>
+    <section class="wl-program-card wl-section">
+      <h3>What’s New</h3>
+      <p>Current streak · ${streak} ${streak === 1 ? 'day' : 'days'}</p>
+      <p>Weekly goal · ${daysTrained} / ${session.weeklyGoal} training days${daysTrained >= session.weeklyGoal ? ' · Goal reached' : ''}</p>
+      ${recentMilestone ? `<p>${milestone === 1 ? 'First workout logged' : milestone + ' workouts logged'}</p>` : ''}
+      ${recentRecords.length ? `<ul>${recentRecords.map(pr => `<li>New PR · ${esc(pr.name)} · heaviest ${formatRecordWeight(pr.heaviest)}</li>`).join('')}</ul>`
+        : totalWorkouts ? '' : '<p>Your first workout starts your training history.</p>'}
+    </section>`;
 }
 
 function renderPrograms(db, editor) {
   const routines = (db.workoutRoutines || []).filter(item => !item.deleted).sort((a, b) => a.name.localeCompare(b.name));
+  const activeId = todaysWorkout(db).programId;
+  const activate = id => id === activeId ? '<span class="wl-active-program">Active program</span>'
+    : `<button type="button" class="col-btn" data-wl="activate:${id}">Set active</button>`;
   return `
     <div class="wl-sec-head">
       <h3>Custom routines</h3>
@@ -64,6 +113,7 @@ function renderPrograms(db, editor) {
         <div class="wl-program-actions">
           <button type="button" class="col-btn gold" data-wl="program:${routine.id}" aria-label="Log ${esc(routine.name)}">Log workout</button>
           <button type="button" class="col-btn" data-wl="routine-edit:${routine.id}" aria-label="Edit ${esc(routine.name)}">Edit</button>
+          ${activate(routine.id)}
         </div>
       </section>
     `).join('')}
@@ -71,7 +121,7 @@ function renderPrograms(db, editor) {
     <div class="wl-program-grid">${WORKOUT_PROGRAM_PRESETS.map(program => `
       <section class="wl-program-card">
         <h4>${esc(program.name)}</h4>
-        <div class="wl-program-actions">${program.sessions.map((session, index) => `
+        <div class="wl-program-actions">${activate(program.id)}${program.sessions.map((session, index) => `
           <button type="button" class="col-btn" data-wl="program:${program.id}:${index}" aria-label="Log ${esc(program.name)}${program.sessions.length > 1 ? ' · ' + esc(session.name) : ''}">${esc(program.sessions.length === 1 ? 'Log workout' : session.name)}</button>
         `).join('')}</div>
       </section>
@@ -106,17 +156,10 @@ function renderRoutineEditor(editor) {
     </form>`;
 }
 
-function renderHistory(logs) {
+function renderHistory(logs, { summary = true } = {}) {
   const history = summarizeWorkoutHistory(logs);
-  const recent = logs.slice(-20).reverse();
-  return `
-    <div class="wl-summary-bar">
-      <div><span class="wl-sum-kicker">7-DAY VOLUME</span><strong>${formatVolume(history.volume7d)}</strong></div>
-      <div><span class="wl-sum-kicker">LIFETIME VOLUME</span><strong>${formatVolume(history.lifetimeVolume)}</strong></div>
-      <div><span class="wl-sum-kicker">CURRENT STREAK</span><strong>${history.streak} ${history.streak === 1 ? 'day' : 'days'}</strong></div>
-    </div>
-    <h3>Recent sessions <small>· ${history.totalWorkouts} total</small></h3>
-    ${recent.length ? recent.map(log => `
+  const entries = [...logs].reverse();
+  const renderEntry = log => `
       <details class="wl-program-card wl-history-entry">
         <summary>
           <strong>${esc(log.programName || getSplitMeta(log.split).label)}</strong>
@@ -125,7 +168,48 @@ function renderHistory(logs) {
         <ul>${log.exercises.map(ex => `<li>${esc(ex.name)} · ${ex.mode === 'cardio'
           ? ex.minutes + ' min' + (ex.distanceMiles ? ' · ' + ex.distanceMiles + ' mi' : '')
           : ex.sets + ' × ' + ex.reps + (ex.mode === 'weighted' ? ' × ' + ex.weight + ' lbs' : '')}</li>`).join('')}</ul>
-      </details>`).join('') : '<p class="wl-empty">Your sessions will appear here after you log a workout.</p>'}`;
+      </details>`;
+  return `
+    ${summary ? `<div class="wl-summary-bar">
+      <div><span class="wl-sum-kicker">7-DAY VOLUME</span><strong>${formatVolume(history.volume7d)}</strong></div>
+      <div><span class="wl-sum-kicker">LIFETIME VOLUME</span><strong>${formatVolume(history.lifetimeVolume)}</strong></div>
+      <div><span class="wl-sum-kicker">CURRENT STREAK</span><strong>${history.streak} ${history.streak === 1 ? 'day' : 'days'}</strong></div>
+    </div>` : ''}
+    <h3>Recent sessions <small>· ${history.totalWorkouts} total</small></h3>
+    ${entries.length ? entries.slice(0, 20).map(renderEntry).join('')
+      : '<p class="wl-empty">Your sessions will appear here after you log a workout.</p>'}
+    ${entries.length > 20 ? `<details class="wl-program-card wl-history-entry">
+      <summary>Earlier sessions (${entries.length - 20})</summary>
+      ${entries.slice(20).map(renderEntry).join('')}
+    </details>` : ''}`;
+}
+
+function renderProgress(logs) {
+  const { personalRecords, daily, lifetimeVolume, volume7d } = workoutProgress(logs);
+  const max = Math.max(1, ...daily.map(day => day.volume));
+  return `
+    <h3>PRs &amp; Progress</h3>
+    <div class="wl-summary-bar">
+      <div><span class="wl-sum-kicker">7-DAY VOLUME</span><strong>${formatVolume(volume7d)}</strong></div>
+      <div><span class="wl-sum-kicker">LIFETIME TONNAGE</span><strong>${formatVolume(lifetimeVolume)}</strong></div>
+    </div>
+    <section class="wl-program-card wl-section">
+      <h4>Daily lifting volume</h4>
+      <ul class="wl-volume-chart">
+        ${daily.map(day => `<li><span>${day.date.slice(5).replace('-', '/')}</span>
+          <meter min="0" max="${max}" value="${day.volume}" aria-label="${day.date} lifting volume"></meter>
+          <span>${formatVolume(day.volume)}</span></li>`).join('')}
+      </ul>
+    </section>
+    <h3>All-time lift records</h3>
+    ${personalRecords.length ? `<div class="wl-program-grid">${personalRecords.map(pr => `
+      <section class="wl-program-card wl-section">
+        <h4>${esc(pr.name)}</h4>
+        <p>Heaviest · ${formatRecordWeight(pr.heaviest)}<br>
+        Best set volume · ${formatRecordWeight(pr.bestSetVolume)}<br>
+        Estimated 1RM · ${formatRecordWeight(pr.estimated1RM)}</p>
+      </section>`).join('')}</div>` : '<p class="wl-empty">Log a weighted lift to set your first record.</p>'}
+    ${renderHistory(logs, { summary: false })}`;
 }
 
 export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('push'), { leagueMode = 'open', tab = 'log', editor = null } = {}) {
@@ -140,14 +224,19 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
         </div>
       </header>
       <nav class="col-tabs wl-tabs" aria-label="Workout Lab">
-        ${Object.entries({ programs: 'Programs', log: 'Log Workout', history: 'History' }).map(([id, label]) => `
+        ${Object.entries({ today: 'Today', programs: 'Programs', log: 'Log Workout', progress: 'Progress', history: 'History' }).map(([id, label]) => `
           <button type="button" class="col-tab ${tab === id ? 'is-active' : ''}" aria-pressed="${tab === id}" data-wl="tab:${id}">${label}</button>
         `).join('')}
       </nav>
       <div class="col-body wl-body">
         <div id="wl-status" role="status"></div>
-        ${tab === 'programs' ? renderPrograms(db, editor) : tab === 'history'
-          ? renderHistory(db.workoutLogs || []) : renderWorkoutLog(draft)}
+        ${{
+          today: () => renderToday(db),
+          programs: () => renderPrograms(db, editor),
+          history: () => renderHistory(db.workoutLogs || []),
+          progress: () => renderProgress(db.workoutLogs || []),
+          log: () => renderWorkoutLog(draft)
+        }[tab]()}
       </div>
     </div>`;
 }

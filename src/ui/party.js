@@ -2,6 +2,7 @@ import {
   ABILITIES,
   MANUALS,
   MOVES,
+  STATUS_META,
   TYPE_META,
   getDefenseMatchups,
   getEffectiveStats,
@@ -11,6 +12,7 @@ import {
   isManualCompatible
 } from '../data/creatures.js';
 import { getLevel, getPartyLiftlings } from '../state/selectors.js';
+import { liftlingHealth } from '../state/liftlingCondition.js';
 import { renderTypePill } from './battle.js';
 import { button, esc, partnerImage } from './kit.js';
 
@@ -34,6 +36,7 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
       ${party.map((inst, idx) => {
         const sp = getSpecies(inst.speciesId);
         const stats = getEffectiveStats(inst.speciesId, level);
+        const health = liftlingHealth(db, inst.uid, stats.hp);
         const isLead = idx === 0;
         const canEvolve = !!sp.evolvesTo;
         const evoReady = canEvolve && !inst.preventEvolution && getEvolvedSpeciesId(inst.speciesId, level) !== inst.speciesId;
@@ -48,7 +51,8 @@ export function renderPartyModal(db, { selectedUid = null, swapBenchMoveId = nul
                   ${inst.preventEvolution ? '<span class="pill" title="Evolution locked">Locked</span>' : ''}
                 </div>
                 <div class="meta-row">${sp.types.map(renderTypePill).join('')}<span class="pill">Lv.${level}</span></div>
-                <span class="small-note">HP ${stats.hp} · ${inst.activeMoves.length}/4 moves</span>
+                <span class="small-note">HP ${health.hp}/${stats.hp}${health.fainted ? ' · Fainted'
+                  : health.status ? ' · ' + STATUS_META[health.status].label : ''} · ${inst.activeMoves.length}/4 moves</span>
               </div>
             </div>
             <div class="party-btns">

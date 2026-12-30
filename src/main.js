@@ -59,7 +59,11 @@ import {
   createBattle,
   resolveTurn
 } from './battle/engine.js';
-import { createGroveCampMap, createGrovePlazaMap, createIslandMap, createSpawnHubMap, HUB_PORTAL_ROUTES, HUB_SPAWN, SPAWN_HUB } from './world/maps.js';
+import {
+  createGroveCampMap, createGrovePlazaMap, createInteriorMap, createIslandMap, createSpawnHubMap,
+  HUB_SPAWN, MULTIPLAYER_LOBBY, SPAWN_HUB, STORY_MAPS, WORKOUT_LAB
+} from './world/maps.js';
+import { playWorldWipe, resolvePortalDestination } from './world/transitions.js';
 import { readGamepadInput } from './world/controls.js';
 import { mountOverworldPad, renderControlModeSelector, renderGameShell, renderPauseMenu } from './ui/gameShell.js';
 import { createOverworldEngine } from './world/engine.js';
@@ -67,12 +71,15 @@ import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
 import { renderColosseumLobby, renderGauntletIntermission } from './ui/colosseum.js';
-import { createWorkoutDraft, newWorkoutExercise, renderWorkoutLoggerModal, workoutProgramDraft } from './ui/workoutLogger.js';
+import {
+  createWorkoutDraft, newWorkoutExercise, renderWorkoutLoggerModal, todaysWorkoutDraft, workoutProgramDraft, workoutStationView
+} from './ui/workoutLogger.js';
 import {
   buildQaPresetWorkout,
   calculateSessionTotals,
   formatVolume,
-  SANITY_CAPS
+  SANITY_CAPS,
+  todaysWorkout
 } from './training/workoutLog.js';
 import { computePlayerTrainingPower } from './training/versusPower.js';
 import {
@@ -138,7 +145,7 @@ const dialogueRoot = $('#dialogue-root');
 const store = createStore(globalThis.localStorage);
 const pwa = createPwaController({
   isProd: Boolean(import.meta.env?.PROD),
-  isBusy: () => cur != null || battleState != null || workoutLoggerOverlay != null,
+  isBusy: () => Boolean(worldTransition) || cur != null || battleState != null || workoutLoggerOverlay != null,
   onChange: () => syncPwaUi()
 });
 let intro = null;
@@ -153,6 +160,7 @@ let frontierMode = 'full';
 let restoreState = null;
 let builderDraft = null;
 let overworld = null;
+let worldTransition = null;
 const desktopControls = window.matchMedia('(any-pointer: fine)');
 let syncWorldControls = null;
 let pendingBeat = null;
@@ -622,7 +630,8 @@ function updateGuildForm() {
 
 const cloudSync = createCloudSync({
   store,
-  canApply: () => !battleState && !workoutLoggerOverlay && (!pop.open || (accountIsOpen() && !cur)),
+  canApply: () => !worldTransition && !overworld?.isEntering() && !battleState && !workoutLoggerOverlay
+    && (!pop.open || (accountIsOpen() && !cur)),
   onApply: () => {
     if (loadingGuildSave && hasSaveProgress(db())) loadingGuildSave = false;
     if (!welcomeActive) render();
@@ -866,6 +875,9 @@ function launchBattleScreen() {
       if (added) notice(`${getSpecies(speciesId).name} joined your ${added.addedToParty ? 'Party' : 'Roster'}!`);
       camp();
     },
+    onBattleResolved: st => {
+      if (st.context?.carryCondition) store.recordSquadCondition(st.playerTeam);
+    },
     onOutcomeAction: action => {
       const wasArena = activeState.mode === 'arena';
       const wasGauntlet = activeState.mode === 'colosseum' && activeState.context?.colosseumKind === 'gauntlet';
@@ -974,6 +986,20 @@ function onWorkoutLabClick(event) {
       break;
     case 'split':
       workoutDraft = createWorkoutDraft(arg);
+      break;
+    case 'start-today':
+      workoutDraft = todaysWorkoutDraft(db());
+      workoutTab = 'log';
+      focus = '[data-wl="tab:log"]';
+      scrollTop = 0;
+      break;
+    case 'activate':
+      if (!store.setActiveWorkoutProgram(arg)) {
+        workoutNotice('Could not set the active program on this device.');
+        return;
+      }
+      focus = '[data-wl="tab:programs"]';
+      feedback = 'Active program updated.';
       break;
     case 'program': {
       const draft = workoutProgramDraft(db().workoutRoutines, arg, Number(session));
@@ -1120,13 +1146,13 @@ function renderWorkoutLogger({ focus, scrollTop = 0 } = {}) {
   if (focus) workoutLoggerOverlay.querySelector(focus)?.focus();
 }
 
-function openWorkoutLogger({ returnToColosseum = false } = {}) {
+function openWorkoutLogger({ returnToColosseum = false, tab = returnToColosseum ? 'log' : 'programs', draft = null } = {}) {
   overworld?.cancelNavigation();
   workoutReturnToColosseum = returnToColosseum;
   if (colosseumOverlay) closeColosseumOverlay();
   if (pop.open) pop.close();
-  workoutTab = returnToColosseum ? 'log' : 'programs';
-  workoutDraft = createWorkoutDraft(returnToColosseum ? 'push' : 'freestyle');
+  workoutTab = tab;
+  workoutDraft = draft || createWorkoutDraft(returnToColosseum ? 'push' : 'freestyle');
   routineEditor = null;
   renderWorkoutLogger({ focus: `[data-wl="tab:${workoutTab}"]` });
 }
@@ -1300,9 +1326,14 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
   const s = db();
   const r = region();
   const lv = level();
-  const playerTeam = buildPartyBattleTeam(s, lv);
+  const carryCondition = STORY_MAPS.includes(s.activeMap) && mode !== 'arena' && !practice;
+  const playerTeam = buildPartyBattleTeam(s, lv, { carryCondition });
   if (!playerTeam.length) {
     notice('Adopt a starter Liftling first!');
+    return;
+  }
+  if (playerTeam.every(unit => unit.fainted)) {
+    notice('Your squad needs recovery. Visit the hydration bench in the Workout Lab.');
     return;
   }
   let config;
@@ -1314,7 +1345,8 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
   battleState = createBattle({
     ...config,
     mode,
-    playerTeam
+    playerTeam,
+    context: { ...config.context, carryCondition }
   });
   battleSubMenu = 'root';
   battleRewards = null;
@@ -1325,13 +1357,22 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
 function handleWorldInteract(interactable) {
   if (!interactable) return;
   chime([520]);
-  const route = Object.hasOwn(HUB_PORTAL_ROUTES, interactable.action) && HUB_PORTAL_ROUTES[interactable.action];
-  if (route) {
-    if (route.map) {
-      store.setActiveMap(route.map, route.pos);
-      camp();
-    } else if (route.overlay === 'workout-lab') openWorkoutLogger();
-    else if (route.overlay === 'colosseum') openColosseumLobby('versus');
+  if (interactable.action === 'lab-coach') {
+    const { programName } = todaysWorkout(db());
+    dialogue.play([{
+      portrait: 'coach', speaker: 'Coach',
+      text: `Welcome to the Workout Lab! Your active workout is ${programName}. Want to view your programs?`
+    }], {
+      choices: [
+        { label: 'Yes, view Programs', onSelect: () => openWorkoutLogger({ tab: 'programs' }) },
+        { label: 'Not right now' }
+      ]
+    });
+    return;
+  }
+  const station = workoutStationView(interactable.action, db());
+  if (station) {
+    openWorkoutLogger(station);
     return;
   }
   const s = db();
@@ -1363,7 +1404,15 @@ function handleWorldInteract(interactable) {
       showRaidShrine();
       break;
     case 'colosseum':
+    case 'plaza-colosseum':
       openColosseumLobby('versus');
+      break;
+    case 'lab-recovery':
+      if (store.recoverActiveSquad()) {
+        overworld?.celebrateRecovery();
+        chime([523, 659, 784, 1046]);
+        notice('Squad fully restored! Warm up with light sets, and take an easy walk on rest days.');
+      } else notice('Could not save your squad’s recovery on this device.');
       break;
     case 'account':
       showAccount({ reset: true });
@@ -1404,6 +1453,34 @@ function handleWorldInteract(interactable) {
   }
 }
 
+function worldMap(s, mapId, weeklyTitan = null) {
+  const r = region();
+  if (mapId === SPAWN_HUB) return createSpawnHubMap();
+  if (mapId === WORKOUT_LAB || mapId === MULTIPLAYER_LOBBY) return createInteriorMap(mapId);
+  if (mapId === 'grove-plaza') return createGrovePlazaMap(weeklyTitan);
+  if (mapId === 'island') return createIslandMap(r, getNextSessionInfo().w, s.rival.name);
+  return createGroveCampMap(getPlacedDecorIds(s), s.rival.name, r.theme);
+}
+
+function handleWorldTransition(portal, animation) {
+  const s = db();
+  const route = resolvePortalDestination(portal.id, s, mapId => worldMap(s, mapId, getWeeklyTitan()));
+  const storyIntro = portal.id === 'story-gate' && !s.storyStarted;
+  chime(animation.effect === 'warp' ? [440, 660, 880] : [440, 590]);
+  worldTransition = playWorldWipe(animation, {
+    swap() {
+      store.setActiveMap(route.map, route.pos);
+      camp();
+      return overworld?.screenPosition();
+    },
+    done() {
+      worldTransition = null;
+      if (storyIntro) playStoryBeat('welcome');
+      cloudSync.resumeDeferred();
+    }
+  });
+}
+
 function camp() {
   overworld?.destroy();
   overworld = null;
@@ -1418,11 +1495,9 @@ function camp() {
   const isIsland = s.activeMap === 'island';
   const isPlaza = s.activeMap === 'grove-plaza';
   const weeklyTitan = isPlaza ? getWeeklyTitan() : null;
-  const mapObj = s.activeMap === SPAWN_HUB ? createSpawnHubMap()
-    : isPlaza ? createGrovePlazaMap(weeklyTitan)
-      : isIsland ? createIslandMap(r, w, s.rival.name)
-        : createGroveCampMap(getPlacedDecorIds(s), s.rival.name, r.theme);
+  const mapObj = worldMap(s, s.activeMap, weeklyTitan);
   const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : mapObj.name;
+  const zoneDisplay = s.activeMap === WORKOUT_LAB ? 'Workout Lab' : s.activeMap === MULTIPLAYER_LOBBY ? 'Plaza Lobby' : mapLabel;
   let plazaHud = '';
   let plazaEmotes = '';
   if (isPlaza) {
@@ -1440,10 +1515,12 @@ function camp() {
       + '</div>';
   }
   app.innerHTML = renderGameShell(s.trainer, mapLabel, {
-    plazaHud, plazaEmotes, pwaBadges: renderPwaBadgesHtml(), fullscreen: Boolean(document.fullscreenElement)
+    zoneDisplay, plazaHud, plazaEmotes, pwaBadges: renderPwaBadgesHtml(),
+    fullscreen: Boolean(document.fullscreenElement), interactionPrompt: mapObj.id === WORKOUT_LAB
   }) + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
 
   const canvas = $('#world-canvas');
+  const interactionPrompt = $('#world-interaction');
   if (canvas) {
     if (isPlaza) {
       const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
@@ -1496,12 +1573,27 @@ function camp() {
         if (moved && isPlaza && plazaSession) plazaSession.broadcastMove(x, y, dir);
       },
       onInteract: handleWorldInteract,
+      onInteractionPrompt: text => {
+        if (!interactionPrompt) return;
+        interactionPrompt.querySelector('[data-prompt-label]').textContent = text ?? '';
+        interactionPrompt.hidden = !text;
+      },
+      onTransition: handleWorldTransition,
       onPartnerInteract: ({ speciesId, emote }) => {
         chime(emote === 'heart' ? [660, 880] : emote === 'note' ? [523, 659, 784] : [587, 880]);
         notice(buildPartnerStatusLine(speciesId, emote));
       }
     });
-    const updatePad = mountOverworldPad($('#world-controls'), overworld.setTouchDirection, handleWorldControl);
+    let dialogueDirection = null;
+    const updatePad = mountOverworldPad($('#world-controls'), dir => {
+      if (dialogue.hasChoices()) {
+        if (dir && dir !== dialogueDirection) dialogue.navigate(dir);
+        dialogueDirection = dir;
+      } else {
+        dialogueDirection = null;
+        overworld?.setTouchDirection(dir);
+      }
+    }, handleWorldControl);
     syncWorldControls = () => updatePad(controlMode());
     syncWorldControls();
   }
@@ -2338,6 +2430,7 @@ function startWorkoutWithRestCheck(id, modeArg) {
 }
 
 function perform(a) {
+  if (worldTransition || overworld?.isEntering()) return;
   const parts = a.split(':');
   const cmd = parts[0];
   const id = parts[1];
@@ -3152,11 +3245,17 @@ document.addEventListener('change', async e => {
 });
 
 function worldInputBlocked() {
-  return pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!battleScreen
+  return Boolean(worldTransition) || pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!battleScreen
     || !!colosseumOverlay || !!workoutLoggerOverlay || devMode.getState().open;
 }
 
 function handleWorldControl(action) {
+  if (worldTransition || overworld?.isEntering()) return;
+  if (dialogue.hasChoices()) {
+    if (action === 'confirm') dialogue.advance();
+    if (action === 'cancel') dialogue.close(true);
+    return;
+  }
   if (action === 'confirm') {
     if (!worldInputBlocked()) overworld?.interact();
     return;
@@ -3260,6 +3359,8 @@ window.addEventListener('storage', e => {
   const res = store.applyExternalStorage(e.newValue, cur);
   if (!res.ok) return notice('Ignored unreadable update from another tab.');
   if (res.preservedDraft) return notice('Updated from another tab. Active draft kept.');
+  worldTransition?.();
+  worldTransition = null;
   if (!accountIsOpen()) pop.close();
   cur = null;
   render();
@@ -3405,6 +3506,7 @@ pwa.init();
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
     event.preventDefault();
+    if (worldTransition || overworld?.isEntering()) return;
     const st = devMode.toggleEnabled();
     notice(st.enabled ? 'Dev Mode QA Drawer ON (Ctrl/Cmd+Shift+D)' : 'Dev Mode hidden.');
     return;

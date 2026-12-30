@@ -1,11 +1,11 @@
-import { canMoveTo, directionBetween, getFacingTile } from './maps.js';
+import { canMoveTo, directionBetween, getFacingTile, getPortalEntranceAt } from './maps.js';
 
 const BEHIND = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 export function findOpenFollowerTile(map, x, y, dir = 'down') {
   for (const d of [BEHIND[dir] || 'up', 'right', 'left', 'down', 'up']) {
     const tile = getFacingTile(x, y, d);
-    if (canMoveTo(map, tile.x, tile.y)) return tile;
+    if (canMoveTo(map, tile.x, tile.y) && !getPortalEntranceAt(map, tile.x, tile.y)) return tile;
   }
   return { x, y };
 }

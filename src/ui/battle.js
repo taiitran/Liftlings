@@ -480,6 +480,7 @@ export function mountBattleScreen({
   onVictory = () => null,
   onConsumeItem = () => {},
   onBefriend = () => null,
+  onBattleResolved = () => {},
   onOutcomeAction = () => {},
   onClose = () => {},
   chime = () => {},
@@ -959,6 +960,7 @@ export function mountBattleScreen({
   }
 
   function startTurnSequence(res, { nextPhase = 'command', pendingRewards = null } = {}) {
+    if (battleState.status !== 'active') onBattleResolved(battleState);
     turnAfterPhase = nextPhase;
     turnForcedSwitch = !!battleState.needsForcedSwitch;
     turnEndRewards = pendingRewards;
@@ -1159,6 +1161,7 @@ export function mountBattleScreen({
       u.fainted = true;
     }
     battleState.status = 'won';
+    onBattleResolved(battleState);
     const lastEnemy = getActiveUnit(battleState, 'enemy');
     enemyUnitShown = lastEnemy;
     hpTargetEnemy = 0; // Drains smoothly to 0 -> triggers strictly single-fire faint!

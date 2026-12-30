@@ -15,8 +15,8 @@ function portraitMarkup(portrait, { pet, stage, lead, accessory, rival, archetyp
       </svg>
     </div>`;
   }
-  if (['rival', 'master', 'professor', 'captain'].includes(portrait)) {
-    return `<div class="dlg-portrait">${npcAvatar(portrait, rival || archetype)}</div>`;
+  if (['rival', 'master', 'professor', 'captain', 'coach'].includes(portrait)) {
+    return `<div class="dlg-portrait">${npcAvatar(portrait === 'coach' ? 'band-ember' : portrait, rival || archetype)}</div>`;
   }
   return `<div class="dlg-portrait dlg-sign-ico">${icon('map', 34, '#216456')}</div>`;
 }
@@ -28,6 +28,8 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
   let timer = null;
   let onDoneCb = null;
   let actionBtn = null;
+  let choices = [];
+  let selected = 0;
   let active = false;
   let closedAt = 0;
 
@@ -58,17 +60,38 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     shownChars = 0;
     onDoneCb = null;
     actionBtn = null;
+    choices = [];
     active = false;
     closedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (rootEl) {
       rootEl.innerHTML = '';
       rootEl.hidden = true;
+      delete rootEl.dataset?.choices;
     }
     if (wasActive && cb) cb({ skipped });
   }
 
   function currentLine() {
     return queue[idx] || null;
+  }
+
+  function choicesReady() {
+    return choices.length && idx === queue.length - 1 && shownChars >= String(currentLine()?.text || '').length;
+  }
+
+  function choose(index) {
+    if (!choicesReady() || !choices[index]) return;
+    const { onSelect } = choices[index];
+    close(false);
+    onSelect?.();
+  }
+
+  function navigate(dir) {
+    if (!choicesReady()) return;
+    selected = (selected + (dir === 'up' || dir === 'left' ? -1 : 1) + choices.length) % choices.length;
+    const buttons = rootEl?.querySelectorAll('[data-dlg="choice"]');
+    buttons?.forEach((button, i) => button.dataset.selected = String(i === selected));
+    buttons?.[selected]?.focus({ preventScroll: true });
   }
 
   function renderFrame() {
@@ -81,6 +104,8 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
 
 
     rootEl.hidden = false;
+    if (choices.length) rootEl.dataset.choices = 'true';
+    else delete rootEl.dataset?.choices;
     rootEl.innerHTML = `
       <div class="dlg-box panel" role="dialog" aria-live="polite" aria-label="${esc(line.speaker || 'Dialogue')}">
         <div class="dlg-top">
@@ -101,7 +126,10 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
               ${isLast && doneTyping && actionBtn
                 ? `<button type="button" class="btn gold sm dlg-cta" data-dlg="cta">${esc(actionBtn.label)}</button>`
                 : ''}
-              <span class="dlg-prompt">${promptText(doneTyping, isLast)}</span>
+              ${choicesReady() ? `<div class="dlg-choices" role="group" aria-label="Programs">
+                ${choices.map((choice, i) => `<button type="button" class="btn sm" data-dlg="choice"
+                  data-choice="${i}" data-selected="${i === selected}">${esc(choice.label)}</button>`).join('')}
+              </div>` : `<span class="dlg-prompt">${promptText(doneTyping, isLast)}</span>`}
             </div>
           </div>
         </div>
@@ -129,7 +157,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
       if (shownChars >= len) {
         clearTimer();
         if (promptEl) promptEl.textContent = promptText(true, idx === queue.length - 1);
-        if (idx === queue.length - 1 && actionBtn) renderFrame();
+        if (idx === queue.length - 1 && (actionBtn || choices.length)) renderFrame();
       }
     }, 28);
   }
@@ -144,7 +172,8 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
       renderFrame();
       return;
     }
-    if (idx < queue.length - 1) {
+    if (choicesReady()) choose(selected);
+    else if (idx < queue.length - 1) {
       idx++;
       startTyping();
     } else {
@@ -159,25 +188,34 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
     const action = btn.dataset.dlg;
     if (action === 'skip') {
       close(true);
+    } else if (action === 'choice') {
+      choose(Number(btn.dataset.choice));
     } else if (action === 'cta') {
       const fn = actionBtn?.onClick;
       close(false);
       if (fn) fn();
-    } else {
+    } else if (!choicesReady()) {
       advance();
     }
   }
 
   function handleKey(ev) {
     if (!active) return;
-    if (ev.key === 'Escape') {
+    if (ev.key === 'Escape' || (choices.length && ['b', 'x'].includes(ev.key.toLowerCase()))) {
       ev.preventDefault();
       ev.stopImmediatePropagation?.();
       close(true);
+    } else if (choices.length && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation?.();
+      navigate(ev.key.slice(5).toLowerCase());
     } else if (ev.key === ' ' || ev.key === 'Enter') {
       ev.preventDefault();
       ev.stopImmediatePropagation?.();
-      advance();
+      if (choices.length && ev.repeat) return;
+      const button = ev.target?.closest?.('[data-dlg="choice"]');
+      if (button) choose(Number(button.dataset.choice));
+      else advance();
     }
   }
 
@@ -190,7 +228,7 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       return !active && closedAt > 0 && (now - closedAt) < 220;
     },
-    play(lines, { onDone = null, action = null } = {}) {
+    play(lines, { onDone = null, action = null, choices: options = [] } = {}) {
       if (!Array.isArray(lines) || !lines.length) {
         if (onDone) onDone({ skipped: false });
         return;
@@ -200,10 +238,14 @@ export function createDialogueController({ rootEl, getPet = () => ({ pet: 0, sta
       idx = 0;
       onDoneCb = onDone;
       actionBtn = action;
+      choices = options;
+      selected = 0;
       active = true;
       startTyping();
     },
     advance,
+    navigate,
+    hasChoices: () => active && choices.length > 0,
     close,
     destroy() {
       clearTimer();

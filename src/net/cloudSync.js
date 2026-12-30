@@ -13,6 +13,11 @@ function needsProgressMerge(local, cloud) {
     || local.trainer.appearanceEditedAt > cloud.trainer.appearanceEditedAt
     || local.rival.appearanceEditedAt > cloud.rival.appearanceEditedAt
     || local.settings.controlModeEditedAt > cloud.settings.controlModeEditedAt
+    || local.lastStoryLocationAt > cloud.lastStoryLocationAt
+    || (local.storyStarted && !cloud.storyStarted)
+    || local.activeWorkoutProgram.updatedAt > cloud.activeWorkoutProgram.updatedAt
+    || Object.entries(local.liftlingCondition).some(([uid, condition]) =>
+      condition.updatedAt > (cloud.liftlingCondition[uid]?.updatedAt || 0))
     || local.workoutRoutines.some(routine => {
       const other = cloud.workoutRoutines.find(item => item.id === routine.id);
       return !other || routine.updatedAt > other.updatedAt || (routine.updatedAt === other.updatedAt && routine.deleted && !other.deleted);

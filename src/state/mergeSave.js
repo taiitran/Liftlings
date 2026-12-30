@@ -143,6 +143,8 @@ export function mergeSaveProgress(older, newer) {
   for (const [key, count] of Object.entries(newer.raidState.strikesByWeek)) {
     strikesByWeek[key] = Math.max(count, strikesByWeek[key] || 0);
   }
+  const storyLocation = older.lastStoryLocation && (!newer.lastStoryLocation
+    || older.lastStoryLocationAt > newer.lastStoryLocationAt) ? older : newer;
   const merged = {
     ...older, ...newer,
     ...active,
@@ -152,9 +154,18 @@ export function mergeSaveProgress(older, newer) {
     purchases: Object.fromEntries(byId(Object.entries(older.purchases || {}), Object.entries(newer.purchases || {}),
       ([id]) => id, (a, b) => a[1] < b[1] ? a : b)),
     story: mergeStory(older.story, newer.story),
+    storyStarted: older.storyStarted || newer.storyStarted,
+    lastStoryLocation: storyLocation.lastStoryLocation,
+    lastStoryLocationAt: storyLocation.lastStoryLocationAt,
     settings: (older.settings?.controlModeEditedAt || 0) > (newer.settings?.controlModeEditedAt || 0)
       ? older.settings : newer.settings,
     workoutRoutines: sanitizeWorkoutRoutines([...(older.workoutRoutines || []), ...(newer.workoutRoutines || [])]),
+    activeWorkoutProgram: (older.activeWorkoutProgram?.updatedAt || 0) > (newer.activeWorkoutProgram?.updatedAt || 0)
+      ? older.activeWorkoutProgram : newer.activeWorkoutProgram,
+    liftlingCondition: Object.fromEntries(byId(
+      Object.entries(older.liftlingCondition || {}), Object.entries(newer.liftlingCondition || {}),
+      ([uid]) => uid, (a, b) => a[1].updatedAt > b[1].updatedAt ? a : b
+    )),
     regionProgress: regions,
     past,
     drafts: { ...active.drafts, ...splitDrafts(older.drafts, true), ...splitDrafts(newer.drafts, true) },

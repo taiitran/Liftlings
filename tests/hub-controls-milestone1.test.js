@@ -8,8 +8,8 @@ import { localDateKey, summarizeWorkoutHistory, WORKOUT_PROGRAM_PRESETS } from '
 import { createWorkoutDraft, workoutProgramDraft } from '../src/ui/workoutLogger.js';
 import { directionFromAxes, readGamepadInput } from '../src/world/controls.js';
 import {
-  canMoveTo, createGroveCampMap, createSpawnHubMap, findApproachPath, findPath,
-  getInteractableAt, getPortalEntranceAt, HUB_PORTAL_ROUTES, SPAWN_HUB
+  canMoveTo, createGroveCampMap, createInteriorMap, createSpawnHubMap, findApproachPath, findPath,
+  getInteractableAt, getPortalEntranceAt, HUB_PORTAL_ROUTES, MULTIPLAYER_LOBBY, SPAWN_HUB, WORKOUT_LAB
 } from '../src/world/maps.js';
 
 function storageFixture() {
@@ -57,8 +57,8 @@ test('Spawn Hub portals are reachable for tap interaction and walking, with a Gr
   const hub = createSpawnHubMap();
   const camp = createGroveCampMap();
   assert.equal(hub.interactables.length, 3);
-  assert.deepEqual(HUB_PORTAL_ROUTES['workout-lab'], { overlay: 'workout-lab' });
-  assert.deepEqual(HUB_PORTAL_ROUTES['multiplayer-plaza'], { overlay: 'colosseum' });
+  assert.equal(HUB_PORTAL_ROUTES['workout-lab'].map, WORKOUT_LAB);
+  assert.equal(HUB_PORTAL_ROUTES['multiplayer-plaza'].map, MULTIPLAYER_LOBBY);
   assert.equal(HUB_PORTAL_ROUTES['story-gate'].map, camp.id);
   assert.equal(HUB_PORTAL_ROUTES['hub-gate'].map, hub.id);
   for (const map of [hub, camp]) {
@@ -70,7 +70,7 @@ test('Spawn Hub portals are reachable for tap interaction and walking, with a Gr
       assert.deepEqual(findApproachPath(map, map.spawn.x, map.spawn.y, portal).at(-1), { x, y });
       const route = HUB_PORTAL_ROUTES[portal.id];
       if (route.map) {
-        const destination = route.map === hub.id ? hub : camp;
+        const destination = route.map === hub.id ? hub : route.map === camp.id ? camp : createInteriorMap(route.map);
         assert.equal(canMoveTo(destination, route.pos.x, route.pos.y), true);
       }
     }

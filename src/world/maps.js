@@ -15,10 +15,11 @@ export const T = {
   STONE: 6,
   WALL: 7,
   SAND: 8,
-  BRIDGE: 9
+  BRIDGE: 9,
+  STAFF_FLOOR: 10
 };
 
-export const SOLID_TILES = new Set([T.WATER, T.TREE, T.WALL]);
+export const SOLID_TILES = new Set([T.WATER, T.TREE, T.WALL, T.STAFF_FLOOR]);
 
 export const MAP_PALETTES = {
   verdant: {
@@ -134,13 +135,24 @@ export function createGrid(fill = T.GRASS) {
 
 export const SPAWN_HUB = 'spawn-hub';
 export const HUB_SPAWN = { x: 7, y: 8, dir: 'up' };
+export const WORKOUT_LAB = 'workout_lab_interior';
+export const MULTIPLAYER_LOBBY = 'multiplayer_plaza_interior';
+export const INTERIOR_SPAWN = { x: 7, y: 8, dir: 'up' };
+export const STORY_MAPS = ['grove-camp', 'island', 'grove-plaza'];
 
 export const HUB_PORTAL_ROUTES = {
-  'workout-lab': { overlay: 'workout-lab' },
-  'story-gate': { map: 'grove-camp', pos: { x: 1, y: 4, dir: 'right' } },
-  'multiplayer-plaza': { overlay: 'colosseum' },
-  'hub-gate': { map: SPAWN_HUB, pos: { x: 7, y: 5, dir: 'down' } }
+  'workout-lab': { map: WORKOUT_LAB, pos: INTERIOR_SPAWN },
+  'story-gate': { map: 'grove-camp', pos: { x: 1, y: 4, dir: 'right' }, effect: 'warp' },
+  'multiplayer-plaza': { map: MULTIPLAYER_LOBBY, pos: INTERIOR_SPAWN },
+  'workout-exit': { map: SPAWN_HUB, pos: { x: 4, y: 6, dir: 'down' } },
+  'plaza-exit': { map: SPAWN_HUB, pos: { x: 11, y: 6, dir: 'down' } },
+  'hub-gate': { map: SPAWN_HUB, pos: { x: 7, y: 4, dir: 'down' }, effect: 'warp' }
 };
+
+function threshold(id, label, x, y, direction) {
+  const entrance = { x, y };
+  return { id, action: id, label, x, y, entrance, direction, triggerTiles: [entrance] };
+}
 
 export function createSpawnHubMap() {
   const rows = 16;
@@ -158,22 +170,94 @@ export function createSpawnHubMap() {
   }
 
   const props = [
-    { id: 'workout-lab', type: 'hall', x: 2, y: 4, w: 4, h: 2, solid: true },
-    { id: 'story-gate', type: 'plaza-gate', x: 7, y: 3, solid: true },
-    { id: 'multiplayer-plaza', type: 'dojo', x: 10, y: 4, w: 4, h: 2, solid: true },
+    { id: 'workout-lab', type: 'hall', x: 2, y: 4, w: 4, h: 2, solid: true, door: { x: 4, y: 5 } },
+    { id: 'story-gate', type: 'plaza-gate', x: 7, y: 3, solid: true, door: { x: 7, y: 3 } },
+    { id: 'multiplayer-plaza', type: 'dojo', x: 10, y: 4, w: 4, h: 2, solid: true, door: { x: 11, y: 5 } },
     { type: 'lantern', x: 6, y: 4 },
     { type: 'lantern', x: 8, y: 4 },
     { type: 'fountain', x: 7, y: 11, solid: true }
   ];
   const interactables = [
-    { id: 'workout-lab', label: 'Workout Lab', x: 4, y: 5, entrance: { x: 4, y: 6 } },
-    { id: 'story-gate', label: 'Story Mode', x: 7, y: 3, entrance: { x: 7, y: 4 } },
-    { id: 'multiplayer-plaza', label: 'Multiplayer Plaza', x: 11, y: 5, entrance: { x: 11, y: 6 } }
-  ].map(portal => ({ ...portal, action: portal.id, triggerTiles: [portal.entrance] }));
+    threshold('workout-lab', 'Workout Lab', 4, 5),
+    threshold('story-gate', 'Story Mode', 7, 3),
+    threshold('multiplayer-plaza', 'Multiplayer Plaza', 11, 5)
+  ];
 
   return {
     id: SPAWN_HUB, name: 'Spawn Hub', theme: 'verdant',
     cols: MAP_COLS, rows, tiles, props, interactables, spawn: HUB_SPAWN
+  };
+}
+
+export function createInteriorMap(id) {
+  const workout = id === WORKOUT_LAB;
+  const tiles = createGrid(T.STONE);
+  paintRect(tiles, 0, 0, MAP_COLS, 1, T.WALL);
+  paintRect(tiles, 0, 0, 1, MAP_ROWS, T.WALL);
+  paintRect(tiles, MAP_COLS - 1, 0, 1, MAP_ROWS, T.WALL);
+  paintRect(tiles, 0, MAP_ROWS - 1, MAP_COLS, 1, T.WALL);
+  tiles[9][7] = T.STONE;
+
+  const props = [];
+  const interactables = [];
+  const furnish = (type, x, y, w = 1, h = 1, solid = true) => {
+    props.push({ type, x, y, w, h, solid });
+  };
+  const station = (id, label, type, x, y, w = 1, h = 1) => {
+    const prop = { id, type, x, y, w, h, solid: true };
+    props.push(prop);
+    interactables.push({ ...prop, label, action: id });
+  };
+  for (const x of [1, 14]) {
+    furnish('gym-plant', x, 1);
+    furnish('gym-plant', x, 8);
+  }
+  for (const x of [2, 7, 13]) furnish('gym-light', x, 0, 1, 1, false);
+  furnish('gym-exit-mat', 7, 9, 1, 1, false);
+
+  let coach;
+  if (workout) {
+    paintRect(tiles, 5, 1, 5, 1, T.WALL);
+    station('lab-today', 'Today’s Board', 'gym-board', 5, 2, 2);
+    station('lab-progress', 'PRs & Progress', 'gym-terminal', 8, 2, 2);
+    const cx = INTERIOR_SPAWN.x, cy = 5;
+    furnish('gym-counter-back', cx - 2, cy - 1, 5);
+    furnish('gym-counter', cx - 2, cy + 1, 5);
+    furnish('gym-counter-side', cx + 2, cy);
+    furnish('gym-counter-gate', cx - 2, cy);
+    paintRect(tiles, cx - 1, cy, 3, 1, T.STAFF_FLOOR);
+    const triggerTiles = [
+      { x: cx - 3, y: cy, dir: 'right' }, { x: cx + 3, y: cy, dir: 'left' }
+    ];
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      triggerTiles.push({ x, y: cy - 2, dir: 'down' }, { x, y: cy + 2, dir: 'up' });
+    }
+    coach = { id: 'lab-coach', type: 'coach', cx, x: cx, y: cy, dir: 'down', triggerTiles };
+    props.push(coach);
+    const hitTiles = triggerTiles.filter(tile => tile.dir !== 'right')
+      .map(({ x, y, dir }) => getFacingTile(x, y, dir));
+    interactables.push({
+      id: 'lab-coach', action: 'lab-coach', label: 'Coach · Programs', x: cx, y: cy, w: 1,
+      faceOnly: true, hitTiles, triggerTiles
+    });
+    station('lab-lift', 'Power Rack', 'gym-rack', 11, 3, 2, 2);
+    station('lab-cardio', 'Cardio · Treadmill', 'gym-cardio', 13, 7);
+    station('lab-recovery', 'Hydration & Recovery', 'gym-recovery', 1, 5, 2);
+    furnish('gym-bench', 13, 4);
+    furnish('gym-chalk', 13, 2);
+    furnish('decor-dumbbell-rack', 13, 3);
+  } else {
+    furnish('gym-counter', 6, 2, 3);
+    station('plaza-colosseum', 'Colosseum', 'captain', 7, 1);
+    Object.assign(interactables.at(-1), { x: 6, w: 3, h: 2 });
+    furnish('gym-bench', 3, 4, 2);
+    furnish('gym-bench', 11, 4, 2);
+  }
+  interactables.push(threshold(workout ? 'workout-exit' : 'plaza-exit', 'Exit Mat', 7, 9, 'down'));
+  return {
+    id, name: workout ? 'Workout Lab Interior' : 'Multiplayer Plaza Lobby', theme: 'verdant',
+    indoor: workout ? 'gym' : 'lobby', cols: MAP_COLS, rows: MAP_ROWS,
+    tiles, props, interactables, spawn: INTERIOR_SPAWN, ...(workout ? { coach } : {})
   };
 }
 
@@ -218,7 +302,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
   // Dirt paths connecting landmarks
   paintRect(tiles, 4, 4, 3, 1, T.PATH);
   paintRect(tiles, 7, 0, 1, 7, T.PATH);
-  tiles[4][1] = T.PATH;
+  paintRect(tiles, 0, 4, 2, 1, T.PATH);
   paintRect(tiles, 9, 4, 4, 1, T.PATH);
   paintRect(tiles, 10, 5, 2, 1, T.PATH);
 
@@ -237,7 +321,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
     { id: 'lantern-l', type: 'lantern', x: 6, y: 7 },
     { id: 'lantern-r', type: 'lantern', x: 8, y: 7 },
     { id: 'plaza-gate', type: 'plaza-gate', x: 7, y: 0 },
-    { id: 'hub-gate', type: 'plaza-gate', x: 0, y: 4 },
+    { id: 'hub-gate', type: 'plaza-gate', x: 0, y: 4, artSize: [48, 42] },
     { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: rivalName }
   ];
 
@@ -258,8 +342,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
 
   // Interactable tiles (walk up to & tap/interact, or tap directly to walk beside & interact)
   const interactables = [
-    { id: 'hub-gate', action: 'hub-gate', label: 'Spawn Hub', x: 0, y: 4,
-      entrance: { x: 1, y: 4 }, triggerTiles: [{ x: 1, y: 4 }] },
+    threshold('hub-gate', 'Spawn Hub', 0, 4),
     { id: 'tansy', action: 'professor', label: 'Tansy', title: 'Professor Tansy', x: 4, y: 5 },
     {
       id: 'training-hall',
@@ -587,13 +670,29 @@ export function isBlockedByProp(map, x, y) {
     if (!p.solid) continue;
     const w = p.w || 1;
     const h = p.h || 1;
-    if (x >= p.x && x < p.x + w && y >= p.y && y < p.y + h) return true;
+    if (x >= p.x && x < p.x + w && y >= p.y && y < p.y + h
+      && (p.door?.x !== x || p.door?.y !== y)) return true;
   }
   return false;
 }
 
 export function canMoveTo(map, x, y) {
   return isTileWalkable(map, x, y) && !isBlockedByProp(map, x, y);
+}
+
+export function coachApproach(coach, x, y) {
+  return coach?.triggerTiles.find(tile => tile.x === x && tile.y === y);
+}
+
+export function isCoachCounterCorner(coach, { x, y }) {
+  return Boolean(coach && Math.abs(x - coach.cx) === 2 && Math.abs(y - coach.y) === 1);
+}
+
+export function coachMeeting(coach, player) {
+  const approach = coachApproach(coach, player.x, player.y);
+  if (!approach || approach.dir !== player.dir) return null;
+  const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  return { x: Math.max(coach.cx - 1, Math.min(coach.cx + 1, player.x)), dir: opposite[player.dir] };
 }
 
 export function getFacingTile(x, y, dir) {
@@ -612,27 +711,68 @@ export function directionBetween(fromX, fromY, toX, toY) {
 }
 
 export function getInteractableAt(map, x, y) {
-  return (map.interactables || []).find(it => it.x === x && it.y === y) || null;
+  return (map.interactables || []).find(it => {
+    const pos = it.id === map.coach?.id ? map.coach : it;
+    return (x >= pos.x && x < pos.x + (it.w || 1) && y >= pos.y && y < pos.y + (it.h || 1))
+      || it.hitTiles?.some(tile => tile.x === x && tile.y === y);
+  }) || null;
 }
 
 export function getPortalEntranceAt(map, x, y) {
-  return map.interactables.find(it => it.entrance?.x === x && it.entrance?.y === y) || null;
+  return map.interactables?.find(it => it.entrance?.x === x && it.entrance?.y === y) || null;
+}
+
+export function getWorldTransition(map, { x, y, dir }, input) {
+  const tile = input === 'confirm' ? getFacingTile(x, y, dir) : { x, y };
+  const portal = getPortalEntranceAt(map, tile.x, tile.y);
+  return portal && (!portal.direction || portal.direction === dir) ? portal : null;
 }
 
 export function getNearbyInteractable(map, x, y, dir) {
+  const portal = getWorldTransition(map, { x, y, dir }, 'confirm');
+  if (portal) return portal;
+  const approach = coachApproach(map.coach, x, y);
+  if (approach && approach.dir === dir) {
+    return map.interactables.find(it => it.id === map.coach.id);
+  }
   const front = getFacingTile(x, y, dir);
+  if (isCoachCounterCorner(map.coach, front)) return null;
   const directFront = getInteractableAt(map, front.x, front.y);
-  if (directFront) return directFront;
+  if (directFront && !directFront.entrance && directFront.id !== map.coach?.id) return directFront;
 
   const standing = (map.interactables || []).find(it =>
-    (it.x === x && it.y === y) ||
-    (it.triggerTiles || []).some(t => t.x === x && t.y === y)
+    !it.entrance && !it.faceOnly && ((it.x === x && it.y === y) ||
+    (it.triggerTiles || []).some(t => t.x === x && t.y === y))
   );
   if (standing) return standing;
 
   // Adjacent check fallback
   for (const it of (map.interactables || [])) {
-    if (Math.abs(it.x - x) + Math.abs(it.y - y) === 1) return it;
+    const dx = Math.max(it.x - x, x - (it.x + (it.w || 1) - 1), 0);
+    const dy = Math.max(it.y - y, y - (it.y + (it.h || 1) - 1), 0);
+    if (!it.entrance && !it.faceOnly && dx + dy === 1) return it;
+  }
+  return null;
+}
+
+const WORKOUT_PROMPTS = new Map([
+  ['lab-coach', 'Talk · Coach (Programs)'],
+  ['lab-today', 'Check · Today’s Board'],
+  ['lab-progress', 'View · PRs & Progress'],
+  ['lab-lift', 'Log Lifts · Power Rack'],
+  ['lab-cardio', 'Log Cardio · Treadmill'],
+  ['lab-recovery', 'Heal · Hydration & Recovery'],
+  ['workout-exit', 'Exit · Spawn Hub']
+]);
+
+export function getWorkoutInteractionPrompt(map, { x, y, dir }) {
+  if (map.id !== WORKOUT_LAB) return null;
+  const front = getFacingTile(x, y, dir);
+  const target = getNearbyInteractable(map, x, y, dir);
+  if (!target) return null;
+  if (target.action === 'lab-coach' || target.entrance
+    || target === getInteractableAt(map, front.x, front.y)) {
+    return WORKOUT_PROMPTS.get(target.action) ?? null;
   }
   return null;
 }
@@ -666,6 +806,9 @@ export function findPath(map, startX, startY, goalX, goalY, maxNodes = 220) {
       const ny = cur.y + dy;
       const nk = key(nx, ny);
       if (cameFrom.has(nk) || !canMoveTo(map, nx, ny)) continue;
+      const portal = getPortalEntranceAt(map, nx, ny);
+      if (portal && (nx !== goalX || ny !== goalY
+        || (portal.direction && portal.direction !== directionBetween(cur.x, cur.y, nx, ny)))) continue;
       cameFrom.set(nk, cur);
       queue.push({ x: nx, y: ny });
     }
@@ -677,13 +820,9 @@ export function findApproachPath(map, startX, startY, interactable) {
   const candidates = (interactable.triggerTiles || [])
     .filter(t => canMoveTo(map, t.x, t.y));
   if (!candidates.length) {
-    const adj = [
-      { x: interactable.x, y: interactable.y + 1 },
-      { x: interactable.x, y: interactable.y - 1 },
-      { x: interactable.x - 1, y: interactable.y },
-      { x: interactable.x + 1, y: interactable.y }
-    ].filter(t => canMoveTo(map, t.x, t.y));
-    candidates.push(...adj);
+    const { x, y, w = 1, h = 1 } = interactable;
+    for (let dx = 0; dx < w; dx++) candidates.push({ x: x + dx, y: y - 1 }, { x: x + dx, y: y + h });
+    for (let dy = 0; dy < h; dy++) candidates.push({ x: x - 1, y: y + dy }, { x: x + w, y: y + dy });
   }
 
   let best = null;
