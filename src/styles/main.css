@@ -1923,13 +1923,20 @@ body:has(.game-shell) > .land { display: none; }
   margin: 0;
 }
 .game-pwa:not(:empty) + .plaza-hud-bar { top: calc(var(--game-top) + 94px); }
+.game-shell {
+  --world-controls-offset: 0px;
+  --world-prompt-offset: 0px;
+}
+.game-shell:has(#world-interaction:not([hidden])) { --world-prompt-offset: 48px; }
+.game-shell:has(#world-controls:is([data-control-mode="dpad"], [data-control-mode="joystick"])) {
+  --world-controls-offset: 143px;
+}
 .game-shell .plaza-emote-bar {
   position: absolute;
   left: 50%;
-  bottom: var(--game-bottom);
+  bottom: calc(var(--game-bottom) + var(--world-controls-offset) + var(--world-prompt-offset));
   transform: translateX(-50%);
 }
-.game-shell:has([data-control-mode="dpad"], [data-control-mode="joystick"]) .plaza-emote-bar { bottom: calc(var(--game-bottom) + 143px); }
 .game-shell .emote-pill { min-width: 44px; min-height: 44px; }
 body:has(.game-shell) #toast:not(:empty) { top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
 body:has(.game-shell) .dev-root.is-collapsed {
@@ -1944,7 +1951,7 @@ body:has(.game-shell) .dev-root.is-collapsed {
 #world-interaction {
   position: absolute;
   z-index: 12;
-  bottom: var(--game-bottom);
+  bottom: calc(var(--game-bottom) + var(--world-controls-offset));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1953,6 +1960,7 @@ body:has(.game-shell) .dev-root.is-collapsed {
   gap: 8px;
   width: max-content;
   max-width: calc(100% - var(--game-left) - var(--game-right));
+  min-height: 44px;
   padding: 6px 8px 6px 11px;
   border: 2px solid #56647b;
   border-radius: 8px;
@@ -1960,7 +1968,7 @@ body:has(.game-shell) .dev-root.is-collapsed {
   color: #fff5d9;
   font: 12px/1.3 bit, monospace;
   text-align: center;
-  pointer-events: none;
+  cursor: pointer;
 }
 #world-interaction kbd {
   flex: none;
@@ -1971,10 +1979,9 @@ body:has(.game-shell) .dev-root.is-collapsed {
   font: inherit;
 }
 #world-interaction[hidden], #world-interaction .interaction-tap { display: none; }
-.game-shell:has(#world-controls[data-control-mode="tap"]) .interaction-button { display: none; }
-.game-shell:has(#world-controls[data-control-mode="tap"]) .interaction-tap { display: inline; }
-.game-shell:has(#world-controls:is([data-control-mode="dpad"], [data-control-mode="joystick"])) #world-interaction {
-  bottom: calc(var(--game-bottom) + 143px);
+@media (pointer: coarse) {
+  .game-shell:has(#world-controls[data-control-mode="tap"]) .interaction-button { display: none; }
+  .game-shell:has(#world-controls[data-control-mode="tap"]) .interaction-tap { display: inline; }
 }
 #world-controls .prb-vpad {
   position: static;

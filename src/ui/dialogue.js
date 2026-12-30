@@ -1,4 +1,5 @@
 import { getStarterSpeciesId } from '../data/creatures.js';
+import { CHARACTERS } from '../data/sprites.js';
 import { esc, partnerImage, npcAvatar, icon } from './kit.js';
 
 function portraitMarkup(portrait, { pet, stage, lead, accessory, rival, archetype }) {
@@ -15,7 +16,7 @@ function portraitMarkup(portrait, { pet, stage, lead, accessory, rival, archetyp
       </svg>
     </div>`;
   }
-  if (['rival', 'master', 'professor', 'captain', 'coach'].includes(portrait)) {
+  if (portrait === 'rival' || portrait === 'coach' || Object.hasOwn(CHARACTERS, portrait)) {
     return `<div class="dlg-portrait">${npcAvatar(portrait === 'coach' ? 'band-ember' : portrait, rival || archetype)}</div>`;
   }
   return `<div class="dlg-portrait dlg-sign-ico">${icon('map', 34, '#216456')}</div>`;

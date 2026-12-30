@@ -4,7 +4,7 @@ import { renderVirtualPad } from './battle.js';
 import { button, esc, icon, renderTrainerAvatar, tool } from './kit.js';
 
 export function renderGameShell(trainer, zone, {
-  zoneDisplay = zone, plazaHud = '', plazaEmotes = '', pwaBadges = '', fullscreen = false, interactionPrompt = false
+  zoneDisplay = zone, plazaHud = '', plazaEmotes = '', pwaBadges = '', fullscreen = false
 } = {}) {
   return `
     <main class="game-shell" aria-label="Liftlings overworld">
@@ -26,9 +26,9 @@ export function renderGameShell(trainer, zone, {
       ${plazaHud}
       ${plazaEmotes}
       <div id="world-controls"></div>
-      ${interactionPrompt ? `<div id="world-interaction" hidden>
+      <button type="button" id="world-interaction" hidden>
         <span data-prompt-label></span><kbd class="interaction-button">A / Space</kbd><kbd class="interaction-tap">Tap</kbd>
-      </div>` : ''}
+      </button>
     </main>`;
 }
 

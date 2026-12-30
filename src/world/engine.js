@@ -10,13 +10,12 @@ import {
   getFacingTile,
   getInteractableAt,
   getNearbyInteractable,
-  getPortalEntranceAt,
   getWorldTransition,
-  getWorkoutInteractionPrompt,
+  formatInteractionPrompt,
   isCoachCounterCorner,
   HUB_PORTAL_ROUTES
 } from './maps.js';
-import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawPlaque, drawPortalPlaque, drawProp, spriteImage } from './sprites.js';
+import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
 import { drawInteriorProp } from './interiorArt.js';
 import { drawDeparture, durationForTransition } from './transitions.js';
 import { onDollLoad } from './doll.js';
@@ -99,9 +98,11 @@ export function createOverworldEngine({
   const rival = dressed(characterFor('rival', trainerStyle, trainerAccent, rivalArchetype), rivalAppearance);
   const trainer = dressed(characterFor('trainer', trainerStyle, trainerAccent), trainerAppearance);
   const sources = [landmarks, spriteImage(SHEETS.landmarkVariants), getLiftlingImage(partner.overworld || partner.portrait.src)].filter(Boolean);
+  const counterStaff = map.counterStaff || [];
+  const staffById = new Map(counterStaff.map(npc => [npc.id, npc]));
   const npcs = new Map();
   for (const prop of map.props) {
-    if (['rival', 'master', 'professor', 'captain', 'coach'].includes(prop.type)) {
+    if (staffById.has(prop.id) || ['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
       const npc = prop.type === 'rival' ? rival : characterFor(prop.type);
       npcs.set(prop, npc);
     }
@@ -161,40 +162,44 @@ export function createOverworldEngine({
   let conversationId = null;
   let departure = null;
   let recoveryUntil = 0;
-  let coachVisit = null;
+  let counterVisit = null;
 
-  function finishCoachVisit(target, dir) {
-    coachVisit = null;
-    map.coach.dir = dir;
+  function finishCounterVisit(target, npc, dir) {
+    counterVisit = null;
+    npc.dir = dir;
     onInteract(target);
   }
 
   function faceInteraction(target) {
-    if (target.id === map.coach?.id) {
-      const approach = coachApproach(map.coach, player.x, player.y);
+    const npc = staffById.get(target.id);
+    if (npc) {
+      const approach = coachApproach(npc, player.x, player.y);
       if (approach) player.dir = approach.dir;
     } else {
-      player.dir = directionBetween(player.x, player.y, target.x, target.y);
+      const { x, y, dir } = player;
+      const facing = [dir, 'up', 'down', 'left', 'right'].find(d => getNearbyInteractable(map, x, y, d) === target);
+      player.dir = facing || directionBetween(x, y, target.x, target.y);
     }
   }
 
   function interactWith(target) {
     if (target.entrance) return;
+    syncInteractionPrompt(true);
     path = [];
     pendingInteract = targetTile = null;
-    if (target.id === map.coach?.id) {
-      const coach = map.coach;
-      const meeting = coachMeeting(coach, player);
+    const npc = staffById.get(target.id);
+    if (npc) {
+      const meeting = coachMeeting(npc, player);
       if (!meeting) return;
       const { x, dir } = meeting;
       clearHeldControls();
-      if (motion?.matches || x === coach.x) {
-        coach.x = x;
-        finishCoachVisit(target, dir);
+      if (motion?.matches || x === npc.x) {
+        npc.x = x;
+        finishCounterVisit(target, npc, dir);
       } else {
-        coachVisit = { target, dir, fromX: coach.x, start: performance.now(), duration: Math.abs(x - coach.x) * 120 };
-        coach.dir = x > coach.x ? 'right' : 'left';
-        coach.x = x;
+        counterVisit = { target, npc, dir, fromX: npc.x, start: performance.now(), duration: Math.abs(x - npc.x) * 120 };
+        npc.dir = x > npc.x ? 'right' : 'left';
+        npc.x = x;
       }
       return;
     }
@@ -249,9 +254,9 @@ export function createOverworldEngine({
     return near;
   }
 
-  function syncInteractionPrompt() {
-    const prompt = player.moving || departure || coachVisit || isBlocked()
-      ? null : getWorkoutInteractionPrompt(map, player);
+  function syncInteractionPrompt(hide = false) {
+    const prompt = hide || player.moving || departure || counterVisit || isBlocked()
+      ? null : formatInteractionPrompt(nearby());
     if (prompt === lastPrompt) return;
     lastPrompt = prompt;
     onInteractionPrompt(prompt);
@@ -265,6 +270,7 @@ export function createOverworldEngine({
     if (!canMoveTo(map, nx, ny)) {
       onMove(player.x, player.y, player.dir, false);
       emitNearby();
+      syncInteractionPrompt();
       return false;
     }
 
@@ -296,6 +302,7 @@ export function createOverworldEngine({
     }
 
     player.moving = true;
+    syncInteractionPrompt();
     player.moveStart = performance.now();
     stride = stride === 1 ? 2 : 1;
     player.frame = stride;
@@ -310,6 +317,7 @@ export function createOverworldEngine({
     }
     onMove(player.x, player.y, player.dir, true);
     emitNearby();
+    syncInteractionPrompt();
   }
 
   function depart(portal) {
@@ -318,6 +326,7 @@ export function createOverworldEngine({
     clearHeldControls();
     const effect = HUB_PORTAL_ROUTES[portal.id].effect || 'door';
     departure = { effect, start: performance.now(), duration: durationForTransition(effect), portal };
+    syncInteractionPrompt();
     onTransition(portal, { ...departure, origin: screenPosition() });
   }
 
@@ -332,7 +341,7 @@ export function createOverworldEngine({
   }
 
   function moveDir(dir) {
-    if (isBlocked() || destroyed || coachVisit) return false;
+    if (isBlocked() || destroyed || counterVisit) return false;
     path = [];
     pendingInteract = null;
     targetTile = null;
@@ -341,6 +350,7 @@ export function createOverworldEngine({
       repeatAfter = performance.now() + 175;
       onMove(player.x, player.y, dir, false);
       emitNearby();
+      syncInteractionPrompt();
       return true;
     }
     if (dir === 'up') return startStep(0, -1, 'up');
@@ -351,21 +361,20 @@ export function createOverworldEngine({
   }
 
   function interact() {
-    if (isBlocked() || destroyed || coachVisit) return false;
+    if (isBlocked() || destroyed || counterVisit) return false;
     if (player.moving) return false;
-    if (isCoachCounterCorner(map.coach, getFacingTile(player.x, player.y, player.dir))) return false;
+    if (counterStaff.some(npc => isCoachCounterCorner(npc, getFacingTile(player.x, player.y, player.dir)))) return false;
     const near = nearby();
     if (!near || near.action === 'partner') return greetPartner();
     if (near.entrance) {
       return startStep(near.x - player.x, near.y - player.y, player.dir);
     }
-    if (near.id !== map.coach?.id) player.dir = directionBetween(player.x, player.y, near.x, near.y);
     interactWith(near);
     return true;
   }
 
   function handleCanvasTap(ev) {
-    if (getControlMode() !== 'tap' || isBlocked() || destroyed || coachVisit) return;
+    if (getControlMode() !== 'tap' || isBlocked() || destroyed || counterVisit) return;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const tapX = (ev.clientX - rect.left) / zoom + cameraX;
@@ -426,7 +435,8 @@ export function createOverworldEngine({
     }
 
     if (tappedInteract) {
-      const alreadyAt = tappedInteract.id === map.coach?.id ? coachApproach(map.coach, player.x, player.y)
+      const npc = staffById.get(tappedInteract.id);
+      const alreadyAt = npc ? coachApproach(npc, player.x, player.y)
         : ['up', 'down', 'left', 'right'].some(dir => {
         const tile = getFacingTile(player.x, player.y, dir);
         return getInteractableAt(map, tile.x, tile.y) === tappedInteract;
@@ -514,9 +524,9 @@ export function createOverworldEngine({
   }
 
   function update(now) {
-    if (coachVisit) {
-      if (now - coachVisit.start >= coachVisit.duration || motion?.matches) {
-        finishCoachVisit(coachVisit.target, coachVisit.dir);
+    if (counterVisit) {
+      if (now - counterVisit.start >= counterVisit.duration || motion?.matches) {
+        finishCounterVisit(counterVisit.target, counterVisit.npc, counterVisit.dir);
       }
       return;
     }
@@ -602,14 +612,14 @@ export function createOverworldEngine({
     const actor = (sprite, x, y, dir, frame = 0, offset = 0, anim = null) =>
       entities.push({ y, draw: () => drawActor(ctx, atlas, sprite, x, y, dir, reduced ? 0 : frame, offset, anim) });
 
-    const near = nearby();
     for (const prop of map.props) {
       const y = prop.y * TILE_SIZE;
       const npc = npcs.get(prop);
       if (npc) {
-        if (prop === map.coach) {
-          const t = coachVisit ? Math.max(0, Math.min(1, (now - coachVisit.start) / coachVisit.duration)) : 1;
-          const x = coachVisit ? coachVisit.fromX + (prop.x - coachVisit.fromX) * t : prop.x;
+        if (staffById.has(prop.id)) {
+          const visit = counterVisit?.npc === prop ? counterVisit : null;
+          const t = visit ? Math.max(0, Math.min(1, (now - visit.start) / visit.duration)) : 1;
+          const x = visit ? visit.fromX + (prop.x - visit.fromX) * t : prop.x;
           actor(npc, x * TILE_SIZE, y, prop.dir, t < 1 ? 1 + Math.floor(t * 6) : 0);
         } else {
           const talking = prop.id === conversationId && now < greetingUntil;
@@ -692,26 +702,9 @@ export function createOverworldEngine({
       particles: true
     });
     actor(trainer, px, py, player.dir, drift ? Math.min(6, 1 + Math.floor(drift * 5)) : humanStep, lift);
-    function drawIndoorPlaques() {
-      for (const station of map.interactables) {
-        if (station.entrance || !station.label) continue;
-        const bottom = station.y * TILE_SIZE - 17;
-        const center = (station.x + station.w / 2) * TILE_SIZE;
-        drawPlaque(ctx, center, bottom,
-          station.label, near?.id === station.id, logicalW);
-      }
-      if (near?.entrance && !departure) {
-        drawPlaque(ctx, (near.x + 1.7) * TILE_SIZE, (near.y + .6) * TILE_SIZE, near.label, true, logicalW);
-      }
-    }
     entities.sort((a, b) => a.y - b.y);
     for (const item of entities) item.draw();
 
-    for (const prop of map.props) {
-      if (!prop.door && prop.id !== 'hub-gate') continue;
-      const portal = getPortalEntranceAt(map, prop.door?.x ?? prop.x, prop.door?.y ?? prop.y);
-      if (portal) drawPortalPlaque(ctx, prop, portal, near?.id === portal.id, logicalW);
-    }
     if (departure && warp) {
       drawDeparture(ctx, departure, px, py + lift, progress, reduced);
       drawDeparture(ctx, departure, fx, fy + lift, progress, reduced);
@@ -721,18 +714,6 @@ export function createOverworldEngine({
       drawEmoteBubble(ctx, fx, fy, 'sparkle');
     }
 
-    // Show one contextual prompt, leaving the rest of the world unobscured.
-    if (map.indoor === 'lobby') {
-      drawIndoorPlaques();
-    } else if (!map.indoor && near && !near.entrance && near.action !== 'partner' && !player.moving) {
-      // Keep prompts away from both the player and their trailing partner.
-      const crowded = [player, follower].some(a => Math.abs(a.x - near.x) <= 1 && a.y <= near.y && near.y - a.y <= 2);
-      const side = near.y < 2 || (crowded && near.y >= map.rows - 2);
-      const below = !side && crowded;
-      const labelX = near.x + (side ? (near.x > map.cols / 2 ? -2 : 2) : 0);
-      const labelY = (near.y + (side ? 1.2 : below ? 2 : 0)) * TILE_SIZE - (below || side ? 0 : 7);
-      drawFloatingTag(ctx, labelX * TILE_SIZE, labelY, near.label, true);
-    }
     for (const peer of peers) {
       const { x, y } = walks.get(peer.id);
       drawFloatingTag(ctx, x, y, peer.trainerName);
@@ -768,7 +749,7 @@ export function createOverworldEngine({
     update(now);
     if (destroyed) return;
     draw(now);
-    if (map.indoor === 'gym') syncInteractionPrompt();
+    syncInteractionPrompt();
     rafId = requestAnimationFrame(loop);
   }
 
@@ -819,6 +800,7 @@ export function createOverworldEngine({
   window.addEventListener('pageshow', onPageShow);
 
   emitNearby();
+  syncInteractionPrompt();
   draw(performance.now());
   if (!(typeof document !== 'undefined' && document.hidden)) {
     rafId = requestAnimationFrame(loop);
@@ -841,6 +823,7 @@ export function createOverworldEngine({
       path = [];
       pendingInteract = targetTile = null;
       clearHeldControls();
+      syncInteractionPrompt(true);
     },
     setTouchDirection(dir) {
       if (dir && dir !== touchDir) {
@@ -853,7 +836,7 @@ export function createOverworldEngine({
     pause,
     resume,
     setPartner,
-    isEntering: () => Boolean(coachVisit) || (player.moving && Boolean(getWorldTransition(map, player, 'step'))),
+    isEntering: () => Boolean(counterVisit) || (player.moving && Boolean(getWorldTransition(map, player, 'step'))),
     screenPosition,
     celebrateRecovery() {
       recoveryUntil = performance.now() + 950;

@@ -13,8 +13,8 @@ export function paintInteriorFloor(ctx, map) {
       if (tile === T.WALL) {
         rect(ctx, '#221f2a', x, y, S, S);
         if (gy === 0 || (gym && gy === 1 && gx > 0 && gx < map.cols - 1)) {
-          rect(ctx, '#62444a', x, y + 8, S, 35);
-          rect(ctx, '#79544f', x + 1, y + 9, S - 2, 25);
+          rect(ctx, gym ? '#62444a' : '#244c50', x, y + 8, S, 35);
+          rect(ctx, gym ? '#79544f' : '#326568', x + 1, y + 9, S - 2, 25);
           rect(ctx, '#b4815d', x, y + 36, S, 3);
           rect(ctx, '#382631', x, y + 40, S, 8);
         }
@@ -22,17 +22,30 @@ export function paintInteriorFloor(ctx, map) {
       }
       const alternate = (gx + gy) % 2;
       rect(ctx, '#222530', x, y, S, S);
-      rect(ctx, gym ? (alternate ? '#3a4049' : '#353b44') : (alternate ? '#554557' : '#5b4959'), x + 1, y + 1, S - 1, S - 1);
+      rect(ctx, gym ? (alternate ? '#3a4049' : '#353b44') : (alternate ? '#293e48' : '#2e4550'), x + 1, y + 1, S - 1, S - 1);
       for (let i = 0; i < 9; i++) {
         rect(ctx, i % 3 ? '#ffffff0f' : '#15152242', x + 3 + (gx * 11 + gy * 3 + i * 13) % 42,
           y + 3 + (gy * 17 + gx * 5 + i * 19) % 42, 2, 2);
       }
-      if (!gym && (gx === 6 || gx === 8)) {
-        rect(ctx, '#a97b64', x + (gx === 6 ? 44 : 2), y + 4, 2, S - 8);
-      }
     }
   }
-  if (!gym) return;
+  if (!gym) {
+    for (const [x, y, width, height, color] of [
+      [5, 1, 5, 4, '#2f6767'],
+      [1, 5, 5, 4, '#3b5a56'],
+      [10, 5, 5, 4, '#316b67'],
+      [11, 1, 3, 2, '#585a46']
+    ]) {
+      const left = x * S + 4, top = y * S + 4;
+      const w = width * S - 8, h = height * S - 8;
+      rect(ctx, '#ae8d57', left, top, w, h);
+      rect(ctx, color, left + 3, top + 3, w - 6, h - 6);
+      for (const dx of [5, w - 13]) {
+        for (const dy of [5, h - 13]) rect(ctx, '#e1b96d', left + dx, top + dy, 8, 8);
+      }
+    }
+    return;
+  }
 
   // The runner and reception floor are centered on the entrance tile.
   const center = (map.spawn.x + .5) * S;
@@ -166,6 +179,17 @@ export function drawInteriorProp(ctx, prop) {
         fill('#b8e3de', 18, -7, 4, 11);
         fill('#f4d99e', 44, 16, 23, 9);
       }
+      break;
+    case 'gym-trophy-case':
+      fill(dark, 4, 12, 40, 34);
+      fill('#669897', 7, 14, 34, 22);
+      fill('#31565e', 10, 16, 28, 18);
+      fill(brass, 15, 2, 18, 7);
+      fill('#ffedaa', 18, 0, 12, 13);
+      fill(brass, 20, 12, 8, 7);
+      fill(brass, 16, 19, 16, 4);
+      fill('#d2b274', 7, 34, 34, 4);
+      fill(wood, 10, 38, 28, 6);
       break;
     case 'gym-chalk':
       fill(dark, 17, 31, 14, 14);

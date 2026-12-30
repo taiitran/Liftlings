@@ -59,6 +59,9 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
 
 ## 9. Milestone 1 Shell, Hub & Workout Lab
 
+- Use only the top-layer contextual interaction pill for world prompts on every map. Show it at valid interaction spots and clear it on walk-away or menu open. Never draw static walk-over text plaques.
+- Counter NPCs require permanently locked staff gates, strictly aligned eye-to-eye interaction tiles with no corner triggers, and RPG dialogue before any feature opens.
+
 - `src/ui/gameShell.js` wraps the full-screen camera and reuses the battle pad for D-Pad and Joystick modes. The Pause Menu opens existing overlays. `src/world/maps.js` defines Spawn Hub entrances and Grove Camp's return gate. Legacy saves keep their saved zone. `public/landmark-variants.png` contains offline terrain palettes in map palette order (tree, pine, shrub columns) and raid shrine tints in the final row.
 - Schema v14 adds the control preference and private custom routines. Merge routines by ID and edit timestamp, retaining deletion records so a stale device cannot restore a deleted routine. Workout Lab uses the existing workout logs, preserves history for lifetime totals, and publishes only the existing rolling training summary to public profiles.
 - Milestone 1.5 adds `workout_lab_interior` and `multiplayer_plaza_interior`. Define exact doorway thresholds and southbound Exit Mats in `src/world/maps.js`. The overworld drives movement and follower placement, and `src/world/transitions.js` handles the iris and Story warp. Keep arrival tiles outside thresholds and respect reduced motion.

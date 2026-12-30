@@ -49,9 +49,7 @@ export function characterFor(role, style, accent, archetype) {
   if (role === 'trainer') return trainerSprite(style, accent);
   if (role === 'coach') return trainerSprite('band', 'ember');
   if (role === 'rival') return CHARACTERS[archetype] || CHARACTERS.sprinter;
-  if (role === 'professor') return CHARACTERS.professor;
-  if (role === 'captain') return CHARACTERS.captain;
-  return CHARACTERS.master;
+  return CHARACTERS[role] || CHARACTERS.master;
 }
 
 export function dressed(actor, look) {
@@ -226,31 +224,6 @@ export function drawProp(ctx, atlas, prop, pal, tick, clearedCount) {
     ctx.fillRect(x - 15, top + 5, 11, 3);
     ctx.fillRect(x - 11, top + 1, 3, 11);
   }
-}
-
-export function drawPlaque(ctx, x, bottom, label, active, mapWidth) {
-  ctx.save();
-  ctx.font = '10px bit, monospace';
-  const w = Math.ceil(ctx.measureText(label).width) + 12;
-  const left = Math.min(mapWidth - w - 2, Math.max(2, Math.round(x - w / 2)));
-  const y = Math.max(2, Math.round(bottom - 17));
-  ctx.fillStyle = '#27232c';
-  ctx.fillRect(left + 2, y, w - 4, 17);
-  ctx.fillRect(left, y + 2, w, 13);
-  ctx.fillStyle = active ? '#bd8b53' : '#63504b';
-  ctx.fillRect(left + 2, y + 2, w - 4, 13);
-  ctx.fillStyle = '#332d34';
-  ctx.fillRect(left + 3, y + 4, w - 6, 10);
-  ctx.fillStyle = active ? '#fff2ba' : '#eee0c8';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  ctx.fillText(label, left + Math.floor(w / 2), y + 9);
-  ctx.restore();
-}
-
-export function drawPortalPlaque(ctx, prop, portal, active, mapWidth) {
-  const { x, base, h } = propPlacement(prop);
-  drawPlaque(ctx, x, base - h - 5, portal.label, active, mapWidth);
 }
 
 export function drawFloatingTag(ctx, wx, wy, label, active = false) {

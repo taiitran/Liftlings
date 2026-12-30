@@ -1,3 +1,4 @@
+import { playPavilionInteraction } from './ui/plazaPavilion.js';
 import { ARCHETYPE_BY_BUILD } from './data/wardrobe.js';
 import { startPortraits, readLook, updatePreview, fittingClick, renderWardrobe } from './ui/wardrobe.js';
 import { createModalHistory } from './ui/modalHistory.js';
@@ -1376,6 +1377,7 @@ function handleWorldInteract(interactable) {
     return;
   }
   const s = db();
+  if (playPavilionInteraction(interactable, { dialogue, db: s, openColosseum: openColosseumLobby })) return;
   const info = getNextSessionInfo();
   switch (interactable.action) {
     case 'train':
@@ -1404,7 +1406,6 @@ function handleWorldInteract(interactable) {
       showRaidShrine();
       break;
     case 'colosseum':
-    case 'plaza-colosseum':
       openColosseumLobby('versus');
       break;
     case 'lab-recovery':
@@ -1497,7 +1498,7 @@ function camp() {
   const weeklyTitan = isPlaza ? getWeeklyTitan() : null;
   const mapObj = worldMap(s, s.activeMap, weeklyTitan);
   const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : mapObj.name;
-  const zoneDisplay = s.activeMap === WORKOUT_LAB ? 'Workout Lab' : s.activeMap === MULTIPLAYER_LOBBY ? 'Plaza Lobby' : mapLabel;
+  const zoneDisplay = s.activeMap === WORKOUT_LAB ? 'Workout Lab' : mapLabel;
   let plazaHud = '';
   let plazaEmotes = '';
   if (isPlaza) {
@@ -1516,11 +1517,13 @@ function camp() {
   }
   app.innerHTML = renderGameShell(s.trainer, mapLabel, {
     zoneDisplay, plazaHud, plazaEmotes, pwaBadges: renderPwaBadgesHtml(),
-    fullscreen: Boolean(document.fullscreenElement), interactionPrompt: mapObj.id === WORKOUT_LAB
+    fullscreen: Boolean(document.fullscreenElement)
   }) + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
 
   const canvas = $('#world-canvas');
   const interactionPrompt = $('#world-interaction');
+  const interactionLabel = interactionPrompt.querySelector('[data-prompt-label]');
+  interactionPrompt.addEventListener('click', () => overworld?.interact());
   if (canvas) {
     if (isPlaza) {
       const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
@@ -1574,8 +1577,7 @@ function camp() {
       },
       onInteract: handleWorldInteract,
       onInteractionPrompt: text => {
-        if (!interactionPrompt) return;
-        interactionPrompt.querySelector('[data-prompt-label]').textContent = text ?? '';
+        interactionLabel.textContent = text ?? '';
         interactionPrompt.hidden = !text;
       },
       onTransition: handleWorldTransition,
