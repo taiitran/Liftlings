@@ -7,7 +7,8 @@ import { LIFTLINGS_MANIFEST } from './liftlingSprites.js';
 export const SHEETS = {
   followers: './followers.png',
   characters: HUMAN_SHEET,
-  landmarks: './landmarks.png'
+  landmarks: './landmarks.png',
+  landmarkVariants: './landmark-variants.png'
 };
 
 export const STARTER_LINES = [

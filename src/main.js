@@ -59,17 +59,20 @@ import {
   createBattle,
   resolveTurn
 } from './battle/engine.js';
-import { createGroveCampMap, createGrovePlazaMap, createIslandMap } from './world/maps.js';
+import { createGroveCampMap, createGrovePlazaMap, createIslandMap, createSpawnHubMap, HUB_PORTAL_ROUTES, HUB_SPAWN, SPAWN_HUB } from './world/maps.js';
+import { readGamepadInput } from './world/controls.js';
+import { mountOverworldPad, renderControlModeSelector, renderGameShell, renderPauseMenu } from './ui/gameShell.js';
 import { createOverworldEngine } from './world/engine.js';
 import { createDialogueController } from './ui/dialogue.js';
 import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
 import { renderColosseumLobby, renderGauntletIntermission } from './ui/colosseum.js';
-import { createWorkoutDraft, renderWorkoutLoggerModal } from './ui/workoutLogger.js';
+import { createWorkoutDraft, newWorkoutExercise, renderWorkoutLoggerModal, workoutProgramDraft } from './ui/workoutLogger.js';
 import {
   buildQaPresetWorkout,
   calculateSessionTotals,
-  formatVolume
+  formatVolume,
+  SANITY_CAPS
 } from './training/workoutLog.js';
 import { computePlayerTrainingPower } from './training/versusPower.js';
 import {
@@ -101,7 +104,7 @@ import { createAuthService } from './net/auth.js';
 import { createCloudSync } from './net/cloudSync.js';
 import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
-import { esc, button, svg, icon, tool, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar, maskSpeciesInfo, speciesPreviewImage } from './ui/kit.js';
+import { esc, button, icon, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar, maskSpeciesInfo, speciesPreviewImage } from './ui/kit.js';
 import { mountEvolutionCutscene } from './ui/evolution.js';
 import {
   createBuilderDraft,
@@ -135,7 +138,7 @@ const dialogueRoot = $('#dialogue-root');
 const store = createStore(globalThis.localStorage);
 const pwa = createPwaController({
   isProd: Boolean(import.meta.env?.PROD),
-  isBusy: () => cur != null || battleState != null,
+  isBusy: () => cur != null || battleState != null || workoutLoggerOverlay != null,
   onChange: () => syncPwaUi()
 });
 let intro = null;
@@ -150,8 +153,8 @@ let frontierMode = 'full';
 let restoreState = null;
 let builderDraft = null;
 let overworld = null;
-let currentNearby = null;
-let showTouchPad = false;
+const desktopControls = window.matchMedia('(any-pointer: fine)');
+let syncWorldControls = null;
 let pendingBeat = null;
 let activeEvolution = null;
 let tcTab = null;
@@ -193,6 +196,8 @@ let colosseumLiveCount = 0;
 let colosseumLoading = false;
 let workoutLoggerOverlay = null;
 let workoutDraft = null;
+let workoutTab = 'programs';
+let routineEditor = null;
 let workoutReturnToColosseum = false;
 
 const devRoot = document.createElement('div');
@@ -254,17 +259,6 @@ function chime(seq = [620]) {
   ac = playChime(ac, db().sound, seq);
 }
 
-function header() {
-  const s = db();
-  return '<header><div class="logo outline">'
-    + svg('<path stroke="#152433" stroke-width="3" paint-order="stroke" fill="#ffd244" d="M1 10h2V6h2V4h4v6h6V4h4v2h2v4h2v4h-2v4h-2v2h-4v-6H9v6H5v-2H3v-4H1Z"/><path fill="#fff3a7" d="M5 5h2v11H5zm11 0h2v11h-2zM9 10h6v1H9z"/>', 49)
-    + 'Liftlings</div><div class="tools">'
-    + (s.pet !== null ? tool('journal', 'Training journal', 'book') : tool('account', 'Guild Account', 'book'))
-    + tool('sound', s.sound ? 'Mute sounds' : 'Turn on sounds', s.sound ? 'sound' : 'mute')
-    + tool('help', 'How to play', 'help')
-    + '</div></header>';
-}
-
 function renderPwaBadgesHtml(state = pwa.getState()) {
   const parts = [];
   if (state.isOffline) {
@@ -287,11 +281,6 @@ function syncPwaUi() {
   }
 }
 
-function show(html) {
-  app.innerHTML = header() + '<div id="pwa-bar" class="pwa-bar pwa-floating" aria-live="polite">' + renderPwaBadgesHtml() + '</div>' + html + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
-  window.scrollTo(0, 0);
-}
-
 const modalStack = createModalHistory();
 pop.addEventListener('close', () => {
   if (pop.open) return;
@@ -304,7 +293,10 @@ pop.addEventListener('cancel', event => {
 });
 function dialog(title, content, { backAction } = {}) {
   const normalizedTitle = title === 'Build Region' ? 'New Region' : title;
-  if (!pop.open) modalStack.reset();
+  if (!pop.open) {
+    modalStack.reset();
+    overworld?.cancelNavigation();
+  }
   const snapshot = { nodes: [...pop.childNodes], scroll: pop.scrollTop, className: pop.className, story: db().story };
   modalStack.navigate(normalizedTitle, snapshot);
   pop.classList.remove('exercise-sheet', 'guild-sheet');
@@ -321,6 +313,7 @@ function dialog(title, content, { backAction } = {}) {
 function showIntro({ focusAdvance = false } = {}) {
   overworld?.destroy();
   overworld = null;
+  syncWorldControls = null;
   plazaSession?.destroy();
   plazaSession = null;
   dialogue.close(true);
@@ -530,6 +523,24 @@ function showTrainerCard({ preserveTab = true } = {}) {
   }));
 }
 
+function controlMode() {
+  const mode = db().settings.controlMode;
+  return mode === 'off' && !desktopControls.matches ? 'tap' : mode;
+}
+
+function showSettings() {
+  const state = devMode.getState();
+  dialog('Settings',
+    '<section class="card">' + renderControlModeSelector(controlMode(), desktopControls.matches)
+    + button('sound', db().sound ? 'Mute sounds' : 'Enable sounds', 'btn')
+    + '</section>'
+    + '<div class="pause-menu">'
+    + button('customize', 'Appearance &amp; Rival') + button('account', 'Guild Account')
+    + button('journal', 'Training Journal') + button('help', 'How to Play')
+    + button('resetmenu', 'Reset &amp; Save Data') + '</div>'
+    + '<section class="card pwa-card">' + renderDevToggleSection(state) + '</section>');
+}
+
 function showParty(selectedUid = null) {
   partySelectedUid = selectedUid;
   partySwapMoveId = null;
@@ -611,7 +622,7 @@ function updateGuildForm() {
 
 const cloudSync = createCloudSync({
   store,
-  canApply: () => !battleState && (!pop.open || (accountIsOpen() && !cur)),
+  canApply: () => !battleState && !workoutLoggerOverlay && (!pop.open || (accountIsOpen() && !cur)),
   onApply: () => {
     if (loadingGuildSave && hasSaveProgress(db())) loadingGuildSave = false;
     if (!welcomeActive) render();
@@ -900,11 +911,13 @@ function closeColosseumOverlay() {
 
 function closeWorkoutLogger({ returnToCol = workoutReturnToColosseum } = {}) {
   if (workoutLoggerOverlay) {
+    workoutLoggerOverlay.close();
     workoutLoggerOverlay.remove();
     workoutLoggerOverlay = null;
   }
-  workoutDraft = null;
+  workoutDraft = routineEditor = null;
   workoutReturnToColosseum = false;
+  cloudSync.resumeDeferred();
   if (returnToCol && db().pet !== null) {
     openColosseumLobby('versus');
     return;
@@ -919,6 +932,11 @@ function syncWorkoutLoggerTotals() {
   const setsEl = workoutLoggerOverlay.querySelector('#wl-live-sets');
   if (tonEl) tonEl.textContent = formatVolume(totals.tonnage);
   if (setsEl) setsEl.textContent = String(totals.totalSets);
+  const cardioEl = workoutLoggerOverlay.querySelector('#wl-live-cardio');
+  if (cardioEl) {
+    cardioEl.hidden = !totals.cardioMinutes;
+    cardioEl.textContent = `${totals.cardioMinutes} min cardio`;
+  }
   totals.exercises.forEach((ex, idx) => {
     const rowEl = workoutLoggerOverlay.querySelector(`[data-wl-row-tonnage="${idx}"]`);
     if (rowEl) {
@@ -931,104 +949,193 @@ function syncWorkoutLoggerTotals() {
   });
 }
 
-function renderWorkoutLogger() {
-  if (!workoutDraft) workoutDraft = createWorkoutDraft('push');
+function workoutNotice(message) {
+  const status = workoutLoggerOverlay?.querySelector('#wl-status');
+  if (status) status.textContent = message;
+}
+
+function onWorkoutLabClick(event) {
+  const btn = event.target.closest('[data-wl]');
+  if (!btn || btn.disabled) return;
+  const [cmd, arg, session] = btn.dataset.wl.split(':');
+  const index = Number(arg);
+  const currentScroll = workoutLoggerOverlay.querySelector('.wl-body').scrollTop;
+  let focus = `[data-wl="${btn.dataset.wl}"]`;
+  let scrollTop = currentScroll;
+  let feedback = '';
+
+  switch (cmd) {
+    case 'close':
+      closeWorkoutLogger();
+      return;
+    case 'tab':
+      workoutTab = arg;
+      scrollTop = 0;
+      break;
+    case 'split':
+      workoutDraft = createWorkoutDraft(arg);
+      break;
+    case 'program': {
+      const draft = workoutProgramDraft(db().workoutRoutines, arg, Number(session));
+      if (!draft) return;
+      workoutDraft = draft;
+      workoutTab = 'log';
+      focus = '[data-wl="tab:log"]';
+      scrollTop = 0;
+      break;
+    }
+    case 'add':
+      if (workoutDraft.exercises.length >= SANITY_CAPS.maxExercisesPerSession) return;
+      workoutDraft.exercises.push({ ...newWorkoutExercise(), mode: arg, minutes: 25, intensity: 'moderate' });
+      focus = `[data-wl-field="name"][data-wl-idx="${workoutDraft.exercises.length - 1}"]`;
+      break;
+    case 'remove':
+      if (workoutDraft.exercises.length <= 1) return;
+      workoutDraft.exercises.splice(index, 1);
+      focus = `[data-wl-field="name"][data-wl-idx="${Math.min(index, workoutDraft.exercises.length - 1)}"]`;
+      break;
+    case 'routine-new':
+    case 'routine-edit': {
+      const routine = db().workoutRoutines.find(item => item.id === arg && !item.deleted);
+      routineEditor = routine
+        ? { ...routine, exercises: routine.exercises.map(ex => ({ ...ex })) }
+        : { name: '', exercises: [newWorkoutExercise()] };
+      focus = '[data-routine-name]';
+      scrollTop = 0;
+      break;
+    }
+    case 'routine-cancel':
+      routineEditor = null;
+      focus = '[data-wl="routine-new"]';
+      break;
+    case 'routine-add':
+      if (routineEditor.exercises.length >= SANITY_CAPS.maxExercisesPerSession) return;
+      routineEditor.exercises.push(newWorkoutExercise());
+      focus = `[data-routine-row="${routineEditor.exercises.length - 1}"][data-routine-field="name"]`;
+      break;
+    case 'routine-remove':
+      if (routineEditor.exercises.length <= 1) return;
+      routineEditor.exercises.splice(index, 1);
+      focus = '[data-wl="routine-add"]';
+      break;
+    case 'routine-delete':
+    case 'routine-keep':
+      routineEditor.confirmDelete = cmd === 'routine-delete';
+      focus = routineEditor.confirmDelete ? '[data-wl="routine-keep"]' : '[data-wl="routine-delete"]';
+      break;
+    case 'routine-confirm-delete':
+      if (!store.deleteWorkoutRoutine(routineEditor.id)) {
+        workoutNotice('Could not delete the routine on this device.');
+        return;
+      }
+      routineEditor = null;
+      focus = '[data-wl="routine-new"]';
+      feedback = 'Routine deleted.';
+      break;
+    case 'save': {
+      const blankIndex = workoutDraft.exercises.findIndex(ex => !ex.name.trim());
+      if (blankIndex !== -1) {
+        workoutNotice('Enter a name for each exercise before saving.');
+        workoutLoggerOverlay.querySelector(`[data-wl-field="name"][data-wl-idx="${blankIndex}"]`)?.focus();
+        return;
+      }
+      const saved = store.addWorkoutLog(workoutDraft);
+      if (!saved) {
+        workoutNotice('Could not save the workout on this device.');
+        return;
+      }
+      colosseumChallengers = createFallbackVersusChallengers(db(), level());
+      chime([523, 659, 784]);
+      workoutDraft = createWorkoutDraft('freestyle');
+      workoutTab = 'history';
+      focus = '[data-wl="tab:history"]';
+      scrollTop = 0;
+      feedback = saved.entry.capped ? 'Workout saved. Values above the limits were capped.' : 'Workout saved.';
+      renderDevRoot();
+      break;
+    }
+    default:
+      return;
+  }
+
+  renderWorkoutLogger({ focus, scrollTop });
+  if (feedback) workoutNotice(feedback);
+}
+
+function renderWorkoutLogger({ focus, scrollTop = 0 } = {}) {
   if (!workoutLoggerOverlay) {
-    workoutLoggerOverlay = document.createElement('div');
+    workoutLoggerOverlay = document.createElement('dialog');
     workoutLoggerOverlay.id = 'workout-logger-overlay';
     workoutLoggerOverlay.className = 'col-overlay';
-    workoutLoggerOverlay.addEventListener('click', e => {
-      const btn = e.target.closest('[data-wl]');
-      if (!btn || btn.disabled) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const [cmd, arg] = String(btn.dataset.wl || '').split(':');
-      if (cmd === 'close') {
-        closeWorkoutLogger();
-      } else if (cmd === 'split') {
-        workoutDraft = createWorkoutDraft(arg);
-        renderWorkoutLogger();
-      } else if (cmd === 'add') {
-        const isCardio = arg === 'cardio';
-        workoutDraft.exercises.push(isCardio
-          ? { name: 'Conditioning', mode: 'cardio', minutes: 25, intensity: 'moderate', sets: 1, reps: 1, weight: 0 }
-          : { name: 'Accessory Lift', mode: 'weighted', sets: 3, reps: 10, weight: 95 });
-        renderWorkoutLogger();
-      } else if (cmd === 'remove') {
-        const idx = Number(arg);
-        if (workoutDraft.exercises.length > 1 && Number.isInteger(idx)) {
-          workoutDraft.exercises.splice(idx, 1);
-          renderWorkoutLogger();
-        }
-      } else if (cmd === 'save') {
-        const saved = store.addWorkoutLog(workoutDraft);
-        if (!saved) {
-          notice('Add at least one exercise to save.');
-          return;
-        }
-        colosseumChallengers = createFallbackVersusChallengers(db(), level());
-        chime([523, 659, 784]);
-        const capHint = saved.entry.capped ? ' (sanity cap applied)' : '';
-        notice(`Logged ${saved.entry.tonnage > 0 ? formatVolume(saved.entry.tonnage) : `${saved.entry.cardioMinutes} min`}!${capHint}`);
-        if (db().story.introComplete && db().pet !== null) camp();
-        const goBack = workoutReturnToColosseum;
-        closeWorkoutLogger({ returnToCol: goBack });
-        renderDevRoot();
+    workoutLoggerOverlay.setAttribute('aria-labelledby', 'wl-title');
+    workoutLoggerOverlay.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeWorkoutLogger();
+    });
+    workoutLoggerOverlay.addEventListener('click', onWorkoutLabClick);
+    workoutLoggerOverlay.addEventListener('submit', event => {
+      if (!event.target.matches('[data-wl-routine]')) return;
+      event.preventDefault();
+      if (!routineEditor.name.trim() || routineEditor.exercises.some(ex => !ex.name.trim())) {
+        workoutNotice('Enter a name for the routine and each exercise.');
+        return;
+      }
+      if (!store.saveWorkoutRoutine(routineEditor)) {
+        workoutNotice('Could not save the routine on this device.');
+        return;
+      }
+      routineEditor = null;
+      renderWorkoutLogger({ focus: '[data-wl="routine-new"]' });
+      workoutNotice('Routine saved.');
+    });
+    workoutLoggerOverlay.addEventListener('input', event => {
+      const el = event.target;
+      const { routineRow, routineField, wlField, wlIdx } = el.dataset;
+      if (el.matches('[data-routine-name]')) routineEditor.name = el.value;
+      if (routineField) routineEditor.exercises[Number(routineRow)][routineField] = el.value;
+      if (wlField && wlField !== 'mode') {
+        workoutDraft.exercises[Number(wlIdx)][wlField] = el.type === 'number' && el.value !== '' ? Number(el.value) : el.value;
+        syncWorkoutLoggerTotals();
       }
     });
-    workoutLoggerOverlay.addEventListener('input', e => {
-      const el = e.target;
-      const field = el.dataset?.wlField;
-      const idx = Number(el.dataset?.wlIdx);
-      if (!field || !Number.isInteger(idx) || !workoutDraft?.exercises?.[idx]) return;
-      const row = workoutDraft.exercises[idx];
-      if (field === 'name' || field === 'intensity') {
-        row[field] = el.value;
-      } else {
-        row[field] = el.value === '' ? '' : Number(el.value);
-      }
-      syncWorkoutLoggerTotals();
-    });
-    workoutLoggerOverlay.addEventListener('change', e => {
-      const el = e.target;
-      const field = el.dataset?.wlField;
-      const idx = Number(el.dataset?.wlIdx);
-      if (field === 'mode' && Number.isInteger(idx) && workoutDraft?.exercises?.[idx]) {
-        const row = workoutDraft.exercises[idx];
-        row.mode = el.value;
-        if (el.value === 'cardio') {
-          row.minutes = row.minutes || 25;
-          row.intensity = row.intensity || 'moderate';
-        } else if (el.value === 'bodyweight') {
-          row.sets = row.sets || 3;
-          row.reps = row.reps || 12;
-          row.weight = 0;
-        } else {
-          row.sets = row.sets || 3;
-          row.reps = row.reps || 10;
-          row.weight = row.weight || 95;
-        }
-        renderWorkoutLogger();
-      }
+    workoutLoggerOverlay.addEventListener('change', event => {
+      const el = event.target;
+      if (el.dataset.wlField !== 'mode') return;
+      const row = workoutDraft.exercises[Number(el.dataset.wlIdx)];
+      row.mode = el.value;
+      if (row.mode === 'bodyweight') row.weight = 0;
+      renderWorkoutLogger({
+        focus: `[data-wl-field="mode"][data-wl-idx="${el.dataset.wlIdx}"]`,
+        scrollTop: workoutLoggerOverlay.querySelector('.wl-body').scrollTop
+      });
     });
     document.body.appendChild(workoutLoggerOverlay);
   }
-  document.body.classList.add('prb-lock-scroll');
-  workoutLoggerOverlay.innerHTML = renderWorkoutLoggerModal(db(), workoutDraft, { leagueMode: colosseumLeagueMode });
+
+  workoutLoggerOverlay.innerHTML = renderWorkoutLoggerModal(db(), workoutDraft, {
+    tab: workoutTab, editor: routineEditor, leagueMode: colosseumLeagueMode
+  });
+  if (!workoutLoggerOverlay.open) workoutLoggerOverlay.showModal();
+  workoutLoggerOverlay.querySelector('.wl-body').scrollTop = scrollTop;
+  if (focus) workoutLoggerOverlay.querySelector(focus)?.focus();
 }
 
-function openWorkoutLogger({ split = 'push', returnToColosseum = false } = {}) {
-  workoutReturnToColosseum = !!returnToColosseum;
-  if (returnToColosseum && colosseumOverlay) closeColosseumOverlay();
+function openWorkoutLogger({ returnToColosseum = false } = {}) {
+  overworld?.cancelNavigation();
+  workoutReturnToColosseum = returnToColosseum;
+  if (colosseumOverlay) closeColosseumOverlay();
   if (pop.open) pop.close();
-  workoutDraft = createWorkoutDraft(split);
-  renderWorkoutLogger();
+  workoutTab = returnToColosseum ? 'log' : 'programs';
+  workoutDraft = createWorkoutDraft(returnToColosseum ? 'push' : 'freestyle');
+  routineEditor = null;
+  renderWorkoutLogger({ focus: `[data-wl="tab:${workoutTab}"]` });
 }
 
 function renderColosseumOverlay(view = colosseumView) {
   colosseumView = view;
   if (pop.open) pop.close();
   if (!colosseumOverlay) {
+    overworld?.cancelNavigation();
     colosseumOverlay = document.createElement('div');
     colosseumOverlay.id = 'colosseum-overlay';
     colosseumOverlay.className = 'col-overlay';
@@ -1218,6 +1325,15 @@ function startBattle(mode, weekIdx = db().week, { practice = false } = {}) {
 function handleWorldInteract(interactable) {
   if (!interactable) return;
   chime([520]);
+  const route = Object.hasOwn(HUB_PORTAL_ROUTES, interactable.action) && HUB_PORTAL_ROUTES[interactable.action];
+  if (route) {
+    if (route.map) {
+      store.setActiveMap(route.map, route.pos);
+      camp();
+    } else if (route.overlay === 'workout-lab') openWorkoutLogger();
+    else if (route.overlay === 'colosseum') openColosseumLobby('versus');
+    return;
+  }
   const s = db();
   const info = getNextSessionInfo();
   switch (interactable.action) {
@@ -1288,13 +1404,6 @@ function handleWorldInteract(interactable) {
   }
 }
 
-function updateInteractBtnLabel() {
-  const btn = $('#dpad-interact');
-  if (!btn) return;
-  btn.textContent = currentNearby ? currentNearby.label || 'Talk' : 'Act';
-  btn.classList.toggle('gold', !!currentNearby);
-}
-
 function camp() {
   overworld?.destroy();
   overworld = null;
@@ -1303,129 +1412,39 @@ function camp() {
 
   const s = db();
   const r = region();
-  const i = s.pet;
-  const info = getNextSessionInfo();
-  const { w, weekData, required, nextCore, nextSession, optionalPending, badge, isLastWeek } = info;
+  const { w, badge } = getNextSessionInfo();
   if (w !== s.week) s.week = w;
-  const xp = count() * 100;
-  const theme = REGION_THEMES[r.theme] || REGION_THEMES.verdant;
-  const progressWidth = stage() === 2 ? 100 : Math.min(100, (level() - (stage() === 0 ? 1 : 5)) / (stage() === 0 ? 4 : 6) * 100);
   const lead = getLeadLiftling(s);
-  const leadName = lead ? getLiftlingDisplayName(lead) : petName();
-
   const isIsland = s.activeMap === 'island';
   const isPlaza = s.activeMap === 'grove-plaza';
-  const placedDecor = getPlacedDecorIds(s);
-  const weeklyTitan = getWeeklyTitan();
-  const localBoss = ensureLocalBossForWeek(s.raidState?.localBoss, weeklyTitan.weekKey);
-  const bossPct = Math.round(Math.max(0, Math.min(1, localBoss.currentHp / Math.max(1, localBoss.maxHp))) * 100);
-  const mapObj = isPlaza
-    ? createGrovePlazaMap(weeklyTitan)
-    : isIsland
-      ? createIslandMap(r, w, s.rival.name)
-      : createGroveCampMap(placedDecor, s.rival.name, r.theme);
-  const mapLabel = isPlaza
-    ? 'Grove Plaza'
-    : isIsland
-      ? `W${w + 1} · ${badge?.island || r.regionName}`
-      : 'Grove Camp';
-
-  show(
-    '<main class="camp rpg-camp' + (showTouchPad ? ' pad-open' : '') + '">'
-    + '<section class="panel hud-strip">'
-    + '<button type="button" class="hud-pet-btn" data-act="card" aria-label="Open Trainer Card for ' + esc(leadName) + '">'
-    + partnerImage(lead || { speciesId: getStarterSpeciesId(i, stage()) }, leadName, 'hud-pet-img')
-    + '<div class="hud-pet-meta"><div class="line"><strong>' + esc(leadName) + '</strong><span class="bit">Lv.' + level() + '</span></div>'
-    + '<div class="bar hud-bar"><i style="width:' + progressWidth + '%"></i></div>'
-    + '<div class="hud-sub">' + xp + ' XP · ♥ ' + (s.hearts || 0) + ' · ' + esc(s.trainerName || 'Trainer') + '</div></div></button>'
-    + '<div class="hud-right">'
-    + '<button type="button" class="region-pill" style="background:' + theme.chip + ';color:' + theme.ink + ';border-color:' + theme.accent + '" data-act="regions">' + esc(r.regionName) + ' ▾</button>'
-    + '<span class="hud-tokens">' + required.map(l => '<span class="token sm ' + (s.logs[w + l] ? 'done' : '') + '">' + esc(l) + '</span>').join('') + '</span>'
-    + '</div></section>'
-
-    + (!isIsland && !isPlaza ? renderQuest(s) : '')
-    + (() => {
-      const tp = computePlayerTrainingPower(s, { leagueMode: colosseumLeagueMode });
-      return '<section class="panel training-strip" aria-label="7-day training snapshot">'
-        + '<div class="ts-info">'
-        + '<span class="ts-kicker">7-Day Versus Power</span>'
-        + '<span class="ts-metrics">' + tp.workouts7d + 'w · ' + esc(formatVolume(tp.volume7d)) + ' · PWR ' + tp.powerRating + '</span>'
-        + (tp.prSurge ? '<span class="ts-surge">★ PR Surge</span>' : '')
-        + '</div>'
-        + '<div class="ts-btns">'
-        + button('wlog', '+ Log Workout', 'btn gold sm')
-        + button('colosseum', '⚔ Colosseum', 'btn sm')
-        + '</div></section>';
-    })()
-    + '<section class="panel world-shell" aria-label="Interactive pixel overworld">'
-    + '<div class="world-top">'
-    + '<span class="world-loc bit">' + esc(mapLabel) + '</span>'
-    + '<div class="world-top-btns">'
-    + (isPlaza
-      ? button('sail:grove-camp', '⇄ Camp', 'btn sm')
-      : button('sail:grove-plaza', '★ Plaza', 'btn sm gold') + button(isIsland ? 'sail:grove-camp' : 'sail:island', isIsland ? '⇄ Camp' : '⇄ Island', 'btn sm'))
-    + button('tpad', showTouchPad ? 'Hide pad' : 'D-pad', 'btn sm ' + (showTouchPad ? 'gold' : ''))
-    + '</div></div>'
-    + (isPlaza
-      ? '<div class="plaza-hud-bar">'
-        + '<span id="plaza-status-pill" class="pill">' + esc(plazaStatus()) + '</span>'
-        + '<button type="button" class="col-hud-btn" data-act="colosseum">⚔ Colosseum</button>'
-        + '<button type="button" class="raid-mini-btn" data-act="raid">'
-        + '<span>' + esc(weeklyTitan.name) + '</span>'
-        + '<span class="raid-mini-track"><i id="plaza-boss-hp" style="width:' + bossPct + '%"></i></span>'
-        + '</button>'
-        + '</div>'
-      : '')
-    + '<div class="world-frame">'
-    + '<canvas id="world-canvas" width="768" height="480" aria-label="' + esc(mapObj.name) + ' overworld map. Tap a tile or landmark to walk, or use WASD and Arrow keys."></canvas>'
-    + '</div>'
-    + (isPlaza
-      ? '<div class="plaza-emote-bar" aria-label="Quick emotes">'
-        + PLAZA_EMOTES.map(em => '<button type="button" class="emote-pill" data-act="emote:' + esc(em.id) + '" aria-label="' + esc(em.label) + '">' + em.symbol + ' ' + esc(em.label) + '</button>').join('')
-        + '</div>'
-      : '<div class="world-hint">Tap a destination or partner · Arrows + Space'
-        + (isIsland ? ' · ' + esc(badge?.master || 'Master') : '')
-        + '</div>')
-    + (showTouchPad
-      ? '<div class="dpad-bar" aria-label="Touch movement controls">'
-        + '<div class="dpad">'
-        + '<span class="dpad-empty"></span><button type="button" class="btn dpad-btn" data-dpad="up" aria-label="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,4 20,19 4,19"/></svg></button><span class="dpad-empty"></span>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="left" aria-label="Move left"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,12 19,4 19,20"/></svg></button>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="down" aria-label="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,5 20,5 12,20"/></svg></button>'
-        + '<button type="button" class="btn dpad-btn" data-dpad="right" aria-label="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5,4 20,12 5,20"/></svg></button>'
-        + '</div>'
-        + '<button type="button" class="btn dpad-act" id="dpad-interact" data-dpad="act">Act</button>'
-        + '</div>'
-      : '')
-    + '</section>'
-
-    + '<section class="panel workout-ribbon">'
-    + '<div class="ribbon-info"><span class="bit">W' + (w + 1) + '/' + r.weeks.length + '</span>'
-    + '<strong>' + (nextSession ? esc(nextSession.name) + ' ' + esc(nextCore) : 'Week cleared!') + '</strong>'
-    + '<span class="small-note">' + (nextSession ? esc(weekData.focus) : esc(badge?.island || r.regionName) + ' ready') + '</span></div>'
-    + '<div class="ribbon-btns">'
-    + (nextSession
-      ? button('log:' + w + nextCore, s.drafts[w + nextCore] ? 'Resume' : 'Start', 'btn gold sm')
-        + (isShortAllowed(s, w + nextCore, r) ? button('log:' + w + nextCore + ':short', 'Short', 'btn sm') : '')
-      : button(isLastWeek ? 'end' : 'next', isLastWeek ? 'Journey' : 'Next wk', 'btn gold sm'))
-    + '</div>'
-    + (optionalPending.length ? '<div class="ribbon-opt">' + optionalPending.map(op => button('log:' + w + op.id, 'Optional: ' + op.name, 'link')).join('') + '</div>' : '')
-    + '</section>'
-    + '</main>'
-
-    + '<nav class="quick-dock" aria-label="Quick actions">'
-    + button('qtrain', icon('weight', 18, '#a66212') + '<span>Train</span>', 'btn gold')
-    + button('party', icon('paw', 18, '#2b7547') + '<span>Party</span>', 'btn')
-    + button(isPlaza ? 'raid' : 'sail:grove-plaza', icon('heart', 18, '#c94338') + '<span>' + (isPlaza ? 'Titan' : 'Plaza') + '</span>', 'btn')
-    + button('regions', icon('map', 18, '#216456') + '<span>Regions</span>', 'btn')
-    + button('frontier', icon('compass', 18, '#1f648a') + '<span>Frontier</span>', 'btn')
-    + button('card', icon('book', 18, '#6c52bd') + '<span>Card</span>', 'btn')
-    + '</nav>'
-  );
+  const weeklyTitan = isPlaza ? getWeeklyTitan() : null;
+  const mapObj = s.activeMap === SPAWN_HUB ? createSpawnHubMap()
+    : isPlaza ? createGrovePlazaMap(weeklyTitan)
+      : isIsland ? createIslandMap(r, w, s.rival.name)
+        : createGroveCampMap(getPlacedDecorIds(s), s.rival.name, r.theme);
+  const mapLabel = isIsland ? `W${w + 1} · ${badge?.island || r.regionName}` : mapObj.name;
+  let plazaHud = '';
+  let plazaEmotes = '';
+  if (isPlaza) {
+    const localBoss = ensureLocalBossForWeek(s.raidState?.localBoss, weeklyTitan.weekKey);
+    const bossPct = Math.round(Math.max(0, Math.min(1, localBoss.currentHp / Math.max(1, localBoss.maxHp))) * 100);
+    plazaHud = '<div class="plaza-hud-bar">'
+      + '<span id="plaza-status-pill" class="pill">' + esc(plazaStatus()) + '</span>'
+      + '<button type="button" class="col-hud-btn" data-act="colosseum">⚔ Colosseum</button>'
+      + '<button type="button" class="raid-mini-btn" data-act="raid">'
+      + '<span>' + esc(weeklyTitan.name) + '</span>'
+      + '<span class="raid-mini-track"><i id="plaza-boss-hp" style="width:' + bossPct + '%"></i></span>'
+      + '</button></div>';
+    plazaEmotes = '<div class="plaza-emote-bar" aria-label="Quick emotes">'
+      + PLAZA_EMOTES.map(em => '<button type="button" class="emote-pill" data-act="emote:' + esc(em.id) + '" aria-label="' + esc(em.label) + '">' + em.symbol + '</button>').join('')
+      + '</div>';
+  }
+  app.innerHTML = renderGameShell(s.trainer, mapLabel, {
+    plazaHud, plazaEmotes, pwaBadges: renderPwaBadgesHtml(), fullscreen: Boolean(document.fullscreenElement)
+  }) + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
 
   const canvas = $('#world-canvas');
   if (canvas) {
-    currentNearby = null;
     if (isPlaza) {
       const startPos = s.overworldPos?.['grove-plaza'] || mapObj.spawn;
       plazaSession = createPlazaSession({
@@ -1466,7 +1485,9 @@ function camp() {
       trainerAccent: s.trainer.accent,
       rivalArchetype: s.rival.archetype,
       clearedCount: clears(),
-      isBlocked: () => pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!colosseumOverlay || !!workoutLoggerOverlay,
+      isBlocked: worldInputBlocked,
+      getControlMode: controlMode,
+      pollGamepad: pollOverworldGamepad,
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
       getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
       onPeerClick: peer => showInspectPeer(peer),
@@ -1478,13 +1499,11 @@ function camp() {
       onPartnerInteract: ({ speciesId, emote }) => {
         chime(emote === 'heart' ? [660, 880] : emote === 'note' ? [523, 659, 784] : [587, 880]);
         notice(buildPartnerStatusLine(speciesId, emote));
-      },
-      onNearbyChange: near => {
-        currentNearby = near;
-        updateInteractBtnLabel();
       }
     });
-    updateInteractBtnLabel();
+    const updatePad = mountOverworldPad($('#world-controls'), overworld.setTouchDirection, handleWorldControl);
+    syncWorldControls = () => updatePad(controlMode());
+    syncWorldControls();
   }
   renderDevRoot();
 }
@@ -2043,13 +2062,13 @@ function handleDevAction(action) {
         devIntroOverride = arg;
         intro = { step: arg, line: 0, trainer: db().trainer, rival: db().rival, pet: db().pet, nickname: '' };
         showIntro();
-      } else if (arg === 'grove-camp' || arg === 'grove-plaza') {
+      } else if (arg === SPAWN_HUB || arg === 'grove-camp' || arg === 'grove-plaza') {
         devIntroOverride = null;
         if (db().pet === null) store.adoptStarter(0);
-        store.setActiveMap(arg, arg === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' });
+        store.setActiveMap(arg, arg === SPAWN_HUB ? HUB_SPAWN : arg === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' });
         welcomeActive = false;
         render();
-        notice(`Jumped to ${arg === 'grove-plaza' ? 'Grove Plaza' : 'Grove Camp'}!`);
+        notice(`Jumped to ${arg === 'grove-plaza' ? 'Grove Plaza' : arg === SPAWN_HUB ? 'Spawn Hub' : 'Grove Camp'}!`);
       }
       break;
     }
@@ -2329,7 +2348,22 @@ function perform(a) {
   const d = cur ? s.drafts[cur] : null;
 
   switch (cmd) {
-    case 'sound': s.sound = !s.sound; store.save(); $('header').outerHTML = header(); chime([660, 880]); break;
+    case 'sound':
+      s.sound = !s.sound;
+      store.save();
+      if (modalStack.current === 'Settings') showSettings();
+      chime([660, 880]);
+      break;
+    case 'settings': showSettings(); break;
+    case 'pause':
+      if (pop.open && modalStack.current === 'Pause Menu') pop.close();
+      else dialog('Pause Menu', renderPauseMenu(s.activeMap, renderQuest(s)));
+      break;
+    case 'fullscreen': toggleGameFullscreen(); break;
+    case 'certificates':
+      showTrainerCard({ preserveTab: false });
+      $('#trainer-certificates')?.scrollIntoView({ block: 'center' });
+      break;
     case 'help': explain(); break;
     case 'intronext':
       if (++intro.line >= INTRO_LINES.length) intro.step = 'trainer';
@@ -2416,7 +2450,6 @@ function perform(a) {
     }
     case 'storybeat': pop.close(); render(); flushPendingBeat(); break;
     case 'qtrain': triggerQuickTrain(); break;
-    case 'tpad': showTouchPad = !showTouchPad; camp(); break;
     case 'playhub': showPlayHub(); break;
     case 'shop': showShop(shopTab); break;
     case 'shoptab': showShop(id || 'decor'); break;
@@ -2613,12 +2646,12 @@ function perform(a) {
       break;
     }
     case 'sail': {
-      const dest = id === 'island' ? 'island' : id === 'grove-plaza' ? 'grove-plaza' : 'grove-camp';
-      const pos = dest === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' };
+      const dest = id === SPAWN_HUB || id === 'island' || id === 'grove-plaza' ? id : 'grove-camp';
+      const pos = dest === SPAWN_HUB ? HUB_SPAWN : dest === 'grove-plaza' ? { x: 7, y: 8, dir: 'up' } : { x: 7, y: 7, dir: 'up' };
       store.setActiveMap(dest, pos);
       pop.close();
       camp();
-      notice(dest === 'grove-plaza'
+      notice(dest === SPAWN_HUB ? 'Returned to Spawn Hub!' : dest === 'grove-plaza'
         ? 'Welcome to Grove Plaza!'
         : dest === 'island'
           ? `Sailed to ${region().badges?.[db().week]?.island || region().regionName}!`
@@ -2762,9 +2795,10 @@ function perform(a) {
     }
     case 'devtoggle': {
       const next = devMode.toggleEnabled();
-      notice(next.enabled ? 'Dev Mode enabled!' : 'Dev Mode hidden.');
       if (modalStack.current === 'Training journal') showJournal();
       else if (modalStack.current === 'Reset & Save Data') showResetMenu();
+      else if (modalStack.current === 'Settings') showSettings();
+      notice(next.enabled ? 'Dev Mode enabled!' : 'Dev Mode hidden.');
       break;
     }
     case 'record': showRecord(id); break;
@@ -3117,32 +3151,89 @@ document.addEventListener('change', async e => {
   }
 });
 
-let dpadTimer = null;
-let dpadPointer = null;
-function stopDpad() {
-  clearInterval(dpadTimer);
-  dpadTimer = null;
-  dpadPointer = null;
+function worldInputBlocked() {
+  return pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!battleScreen
+    || !!colosseumOverlay || !!workoutLoggerOverlay || devMode.getState().open;
 }
-document.addEventListener('pointerdown', e => {
-  const button = e.target.closest('.dpad-btn');
-  if (!button || !overworld || dpadPointer !== null) return;
-  e.preventDefault();
-  dpadPointer = e.pointerId;
-  const dir = button.dataset.dpad;
-  overworld.moveDir(dir);
-  dpadTimer = setInterval(() => overworld?.moveDir(dir), 150);
-});
-for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
-  document.addEventListener(type, e => {
-    if (e.pointerId === dpadPointer && (type !== 'pointerleave' || e.target.closest?.('.dpad-btn'))) {
-      e.preventDefault();
-      stopDpad();
+
+function handleWorldControl(action) {
+  if (action === 'confirm') {
+    if (!worldInputBlocked()) overworld?.interact();
+    return;
+  }
+  if (action === 'menu' && pop.open && modalStack.current !== 'Pause Menu') return;
+  if (workoutLoggerOverlay) closeWorkoutLogger();
+  else if (colosseumOverlay) closeColosseumOverlay();
+  else if (devMode.getState().open) devMode.setOpen(false);
+  else if (pop.open) {
+    if (accountIsOpen() && guild.getState().busy) return;
+    if (modalStack.depth > 1 && action !== 'menu') perform('modalback');
+    else perform('close');
+  } else if (!worldInputBlocked() && $('#world-canvas')) perform('pause');
+}
+
+let gamepadState = {};
+let gamepadRepeatAt = 0;
+let gamepadAvailable = typeof navigator.getGamepads === 'function';
+const controllerKeys = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', confirm: ' ', cancel: 'Escape', menu: 'm' };
+
+function pollOverworldGamepad() {
+  if (!gamepadAvailable || document.hidden || !document.hasFocus()) return null;
+  let gamepad;
+  try {
+    gamepad = Array.from(navigator.getGamepads()).find(pad => pad?.connected && pad.mapping === 'standard');
+  } catch {
+    gamepadAvailable = false;
+    return null;
+  }
+  const input = readGamepadInput(gamepad);
+  const now = performance.now();
+  const navDir = input.dir && (input.dir !== gamepadState.dir || now >= gamepadRepeatAt) ? input.dir : null;
+  const action = ['cancel', 'menu', 'confirm'].find(key => input[key] && !gamepadState[key]);
+  gamepadState = input;
+  if (navDir) gamepadRepeatAt = now + 170;
+
+  if (battleScreen || dialogue.isOpen() || activeEvolution) {
+    const command = action || navDir;
+    if (command) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: controllerKeys[command], bubbles: true, cancelable: true }));
+    return null;
+  }
+  const modal = pop.open ? pop : workoutLoggerOverlay || colosseumOverlay;
+  if (modal && (navDir || action === 'confirm')) {
+    const buttons = [...modal.querySelectorAll('button:not(:disabled)')].filter(btn => btn.getClientRects().length);
+    const current = buttons.indexOf(document.activeElement);
+    if (action === 'confirm' && current >= 0) buttons[current].click();
+    else if (buttons.length) {
+      const step = navDir === 'up' || navDir === 'left' ? -1 : 1;
+      buttons[current < 0 ? 0 : (current + step + buttons.length) % buttons.length].focus();
     }
-  }, true);
+  } else if (action) handleWorldControl(action);
+  return worldInputBlocked() || modal || action ? null : input.dir;
 }
-document.addEventListener('contextmenu', e => { if (e.target.closest('.dpad-bar')) e.preventDefault(); });
-window.addEventListener('blur', stopDpad);
+
+async function toggleGameFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else notice('Fullscreen is unavailable in this browser.');
+  } catch {
+    notice('Could not switch fullscreen.');
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  $('[data-act="fullscreen"]')?.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+});
+desktopControls.addEventListener('change', () => syncWorldControls?.());
+document.addEventListener('change', event => {
+  if (event.target.id !== 'game-control-mode') return;
+  if (store.setControlMode(event.target.value)) syncWorldControls?.();
+  else {
+    event.target.value = controlMode();
+    notice('Could not save your controls on this device.');
+  }
+});
 
 document.addEventListener('click', ev => {
   const devBtn = ev.target.closest('[data-dev]');
@@ -3155,13 +3246,6 @@ document.addEventListener('click', ev => {
   if (card && !ev.target.closest('.region-menu, summary, button, a, input, select')) {
     const details = card.querySelector(':scope > details:not(.region-menu)');
     if (details) details.open = !details.open;
-    return;
-  }
-  const dp = ev.target.closest('[data-dpad]');
-  if (dp && overworld) {
-    const dir = dp.dataset.dpad;
-    if (dir === 'act') overworld.interact();
-    else if (ev.detail === 0) overworld.moveDir(dir);
     return;
   }
   const b = ev.target.closest('[data-act]');
@@ -3330,5 +3414,14 @@ document.addEventListener('keydown', event => {
     event.stopPropagation();
     tcEditing = null;
     showTrainerCard();
+    return;
+  }
+  if (event.repeat || event.defaultPrevented || !$('#world-canvas') || battleScreen || activeEvolution || dialogue.isOpen()) return;
+  const key = event.key.toLowerCase();
+  const textField = event.target.closest('input, textarea, select');
+  if (key === 'escape' || (key === 'x' && !textField) || (key === 'm' && !textField && !pop.open)) {
+    if (key === 'escape' && textField && event.target.tagName === 'SELECT') return;
+    event.preventDefault();
+    handleWorldControl(key === 'm' ? 'menu' : 'cancel');
   }
 });

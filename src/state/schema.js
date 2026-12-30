@@ -4,6 +4,8 @@ import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { validateCartridge } from '../data/plans/cartridge.js';
 import { createStory, hydrateStory, sanitizeRival, sanitizeTrainer } from './campaign.js';
 import { hasSaveProgress } from './guild.js';
+import { HUB_SPAWN, SPAWN_HUB } from '../world/maps.js';
+import { sanitizeControlMode } from '../world/controls.js';
 import {
   CAMP_DECOR,
   MANUALS,
@@ -25,14 +27,15 @@ import {
 import {
   sanitizeVersusRecords,
   sanitizeWorkoutLogs,
+  sanitizeWorkoutRoutines,
   summarizeRollingWindow
 } from '../training/workoutLog.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 13;
+export const SAVE_SCHEMA_VERSION = 14;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
-export const VALID_MAPS = ['grove-camp', 'island', 'grove-plaza'];
+export const VALID_MAPS = [SPAWN_HUB, 'grove-camp', 'island', 'grove-plaza'];
 export const BADGE_TIERS = ['bronze', 'silver', 'gold', 'starlight'];
 
 export function tierForCycleCount(cycles = 0) {
@@ -44,6 +47,7 @@ export const sanitizeTrainerName = name => sanitizeTrainer(null, name).name;
 
 export function createDefaultOverworldPos() {
   return {
+    [SPAWN_HUB]: { ...HUB_SPAWN },
     'grove-camp': { x: 7, y: 5, dir: 'down' },
     island: { x: 7, y: 7, dir: 'up' },
     'grove-plaza': { x: 7, y: 8, dir: 'up' }
@@ -62,6 +66,7 @@ function sanitizeOverworldPos(rawPos) {
   const defaults = createDefaultOverworldPos();
   if (!rawPos || typeof rawPos !== 'object' || Array.isArray(rawPos)) return defaults;
   return {
+    [SPAWN_HUB]: sanitizePosEntry(rawPos[SPAWN_HUB], defaults[SPAWN_HUB]),
     'grove-camp': sanitizePosEntry(rawPos['grove-camp'], defaults['grove-camp']),
     island: sanitizePosEntry(rawPos.island, defaults.island),
     'grove-plaza': sanitizePosEntry(rawPos['grove-plaza'], defaults['grove-plaza'])
@@ -510,7 +515,8 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     trainer: sanitizeTrainer(),
     rival: sanitizeRival(),
     story: createStory(),
-    activeMap: 'grove-camp',
+    activeMap: SPAWN_HUB,
+    settings: { controlMode: 'tap', controlModeEditedAt: 0 },
     seenStoryBeats: {},
     badges: {},
     overworldPos: createDefaultOverworldPos(),
@@ -524,6 +530,7 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     arenaWins: 0,
     colosseum: createDefaultColosseumState(),
     workoutLogs: [],
+    workoutRoutines: [],
     trainingSnapshot: summarizeRollingWindow([]),
     versusRecords: {},
     plazaTitle: 'newcomer',
@@ -539,6 +546,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
   }
   const base = createDefaultSave(defaultStart);
   const isPreV4 = (raw.schemaVersion || 1) < 4;
+  const isPreV14 = (raw.schemaVersion || 1) < 14;
   const savedStarter = Array.isArray(raw.roster) && raw.roster.find(entry =>
     entry?.uid === 'starter-0' && SPECIES[entry.speciesId]?.isStarter);
   const pet = [0, 1, 2].includes(raw.pet) ? raw.pet : SPECIES[savedStarter?.speciesId]?.petIdx ?? null;
@@ -568,7 +576,11 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     // V10 normalizes the gender-specific hair IDs and derives missing shirt color from accent.
     trainer: sanitizeTrainer(raw.trainer ?? { style: raw.style }, raw.trainerName),
     rival: sanitizeRival(raw.rival),
-    activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : 'grove-camp',
+    activeMap: VALID_MAPS.includes(raw.activeMap) ? raw.activeMap : isPreV14 ? 'grove-camp' : SPAWN_HUB,
+    settings: {
+      controlMode: sanitizeControlMode(raw.settings?.controlMode),
+      controlModeEditedAt: sanitizeNonNegInt(raw.settings?.controlModeEditedAt, 0)
+    },
     seenStoryBeats: sanitizeSeenStoryBeats(raw.seenStoryBeats),
     badges: {},
     overworldPos: sanitizeOverworldPos(raw.overworldPos),
@@ -580,6 +592,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     arenaWins: sanitizeNonNegInt(raw.arenaWins, 0),
     colosseum: sanitizeColosseumState(raw.colosseum, raw),
     workoutLogs: sanitizeWorkoutLogs(raw.workoutLogs),
+    workoutRoutines: sanitizeWorkoutRoutines(raw.workoutRoutines),
     trainingSnapshot: null,
     versusRecords: sanitizeVersusRecords(raw.versusRecords),
     ...sanitizeTitles(raw.plazaTitle, raw.unlockedTitles),
@@ -726,7 +739,9 @@ function saveFingerprint(save) {
     stickers: (s.stickers || []).slice().sort(),
     arenaWins: s.arenaWins || 0,
     colosseum: s.colosseum || createDefaultColosseumState(),
-    workoutLogs: (s.workoutLogs || []).map(l => `${l.id}:${l.date}:${l.split}:${l.tonnage}`).sort(),
+    settings: s.settings,
+    workoutLogs: s.workoutLogs,
+    workoutRoutines: s.workoutRoutines,
     versusRecords: Object.entries(s.versusRecords || {})
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([id, r]) => `${id}:${r.wins}-${r.losses}`),

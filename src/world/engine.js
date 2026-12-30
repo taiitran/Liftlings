@@ -7,7 +7,8 @@ import {
   findPath,
   getFacingTile,
   getInteractableAt,
-  getNearbyInteractable
+  getNearbyInteractable,
+  getPortalEntranceAt
 } from './maps.js';
 import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
 import { onDollLoad } from './doll.js';
@@ -41,6 +42,8 @@ export function createOverworldEngine({
   rivalArchetype = 'sprinter',
   clearedCount = 0,
   isBlocked = () => false,
+  getControlMode = () => 'tap',
+  pollGamepad = () => null,
   onMove = () => {},
   onInteract = () => {},
   onPartnerInteract = () => {},
@@ -52,12 +55,20 @@ export function createOverworldEngine({
   const ctx = canvas.getContext('2d');
   const logicalW = map.cols * TILE_SIZE;
   const logicalH = map.rows * TILE_SIZE;
+  let viewW, viewH, zoom, pixelRatio;
+  let cameraX = 0;
+  let cameraY = 0;
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const width = Math.round((rect.width || logicalW) * (window.devicePixelRatio || 1));
-    canvas.width = width;
-    canvas.height = Math.round(width * logicalH / logicalW);
-    ctx.setTransform(width / logicalW, 0, 0, canvas.height / logicalH, 0, 0);
+    pixelRatio = window.devicePixelRatio || 1;
+    const width = rect.width || logicalW;
+    const height = rect.height || logicalH;
+    zoom = Math.max(Math.min(width / logicalW, height / logicalH),
+      Math.min(width / (8.8 * TILE_SIZE), height / (8 * TILE_SIZE)));
+    viewW = width / zoom;
+    viewH = height / zoom;
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
     ctx.imageSmoothingEnabled = false;
   }
   resize();
@@ -74,7 +85,7 @@ export function createOverworldEngine({
   const walks = new Map();
   const rival = dressed(characterFor('rival', trainerStyle, trainerAccent, rivalArchetype), rivalAppearance);
   const trainer = dressed(characterFor('trainer', trainerStyle, trainerAccent), trainerAppearance);
-  const sources = [landmarks, getLiftlingImage(partner.overworld || partner.portrait.src)].filter(Boolean);
+  const sources = [landmarks, spriteImage(SHEETS.landmarkVariants), getLiftlingImage(partner.overworld || partner.portrait.src)].filter(Boolean);
   const npcs = new Map();
   for (const prop of map.props) {
     if (['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
@@ -120,6 +131,8 @@ export function createOverworldEngine({
   let pendingInteract = null;
   let targetTile = null;
   let heldDir = null;
+  let touchDir = null;
+  let gamepadDir = null;
   let tick = 0;
   let rafId = null;
   let destroyed = false;
@@ -134,6 +147,8 @@ export function createOverworldEngine({
   let conversationId = null;
 
   function interactWith(target) {
+    path = [];
+    pendingInteract = targetTile = null;
     greetingUntil = performance.now() + 970;
     conversationId = target.id;
     onInteract(target);
@@ -148,6 +163,9 @@ export function createOverworldEngine({
   }
 
   function nearby() {
+    const facing = getFacingTile(player.x, player.y, player.dir);
+    const portal = getInteractableAt(map, facing.x, facing.y);
+    if (portal?.entrance) return portal;
     if (facesPartner(player.dir)) return { id: 'partner', action: 'partner', label: 'Pet' };
     return getNearbyInteractable(map, player.x, player.y, player.dir);
   }
@@ -214,8 +232,7 @@ export function createOverworldEngine({
       player.frame = 0;
       follower.renderX = follower.x * TILE_SIZE;
       follower.renderY = follower.y * TILE_SIZE;
-      onMove(player.x, player.y, player.dir, true);
-      emitNearby();
+      finishStep();
       return true;
     }
 
@@ -224,6 +241,16 @@ export function createOverworldEngine({
     stride = stride === 1 ? 2 : 1;
     player.frame = stride;
     return true;
+  }
+
+  function finishStep() {
+    onMove(player.x, player.y, player.dir, true);
+    emitNearby();
+    const portal = getPortalEntranceAt(map, player.x, player.y);
+    if (portal && !isBlocked() && !path.length && (!pendingInteract || pendingInteract.id === portal.id)) {
+      player.dir = directionBetween(player.x, player.y, portal.x, portal.y);
+      interactWith(portal);
+    }
   }
 
   function moveDir(dir) {
@@ -256,12 +283,16 @@ export function createOverworldEngine({
   }
 
   function handleCanvasTap(ev) {
-    if (isBlocked() || destroyed) return;
+    if (getControlMode() !== 'tap' || isBlocked() || destroyed) return;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const gx = Math.floor(((ev.clientX - rect.left) / rect.width) * map.cols);
-    const gy = Math.floor(((ev.clientY - rect.top) / rect.height) * map.rows);
+    const tapX = (ev.clientX - rect.left) / zoom + cameraX;
+    const tapY = (ev.clientY - rect.top) / zoom + cameraY;
+    const gx = Math.floor(tapX / TILE_SIZE);
+    const gy = Math.floor(tapY / TILE_SIZE);
     if (gx < 0 || gy < 0 || gx >= map.cols || gy >= map.rows) return;
+    path = [];
+    pendingInteract = targetTile = null;
 
     // Check if user tapped a peer Trainer in Grove Plaza
     const peers = getPeers() || [];
@@ -271,10 +302,11 @@ export function createOverworldEngine({
       return;
     }
 
-    const tapY = (ev.clientY - rect.top) * logicalH / rect.height;
     const partnerTop = follower.renderY - (player.y > follower.y ? 14 : 0);
-    if (!player.moving && gx === follower.x && tapY >= partnerTop && tapY < partnerTop + TILE_SIZE && !getInteractableAt(map, gx, gy)) {
-      greetPartner();
+    if (tapX >= follower.renderX && tapX < follower.renderX + TILE_SIZE
+      && tapY >= partnerTop && tapY < partnerTop + TILE_SIZE && !getInteractableAt(map, gx, gy)) {
+      if (player.moving) pendingInteract = { id: 'partner' };
+      else greetPartner();
       return;
     }
 
@@ -333,7 +365,7 @@ export function createOverworldEngine({
   }
 
   function flushInstantPath() {
-    while (path.length) {
+    while (path.length && !destroyed && !isBlocked()) {
       const next = path.shift();
       const dir = directionBetween(player.x, player.y, next.x, next.y);
       if (!startStep(next.x - player.x, next.y - player.y, dir)) break;
@@ -358,7 +390,7 @@ export function createOverworldEngine({
   }
 
   function onKeyDown(ev) {
-    if (isBlocked() || destroyed) return;
+    if (isBlocked() || destroyed || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target?.isContentEditable) return;
     const tag = ev.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -366,6 +398,7 @@ export function createOverworldEngine({
     if (dir) {
       ev.preventDefault();
       if (ev.repeat) return;
+      if (tag === 'BUTTON' || tag === 'A') ev.target.blur();
       heldDir = dir;
       if (!player.moving) moveDir(dir);
       repeatAfter = Math.max(repeatAfter, performance.now() + 150);
@@ -397,8 +430,7 @@ export function createOverworldEngine({
         player.renderY = player.y * TILE_SIZE;
         follower.renderX = follower.x * TILE_SIZE;
         follower.renderY = follower.y * TILE_SIZE;
-        onMove(player.x, player.y, player.dir, true);
-        emitNearby();
+        finishStep();
       }
     }
 
@@ -415,10 +447,13 @@ export function createOverworldEngine({
         const target = pendingInteract;
         pendingInteract = null;
         targetTile = null;
-        player.dir = directionBetween(player.x, player.y, target.x, target.y);
-        interactWith(target);
-      } else if (heldDir && now >= repeatAfter) {
-        moveDir(heldDir);
+        if (target.id === 'partner') greetPartner();
+        else {
+          player.dir = directionBetween(player.x, player.y, target.x, target.y);
+          interactWith(target);
+        }
+      } else if ((heldDir || touchDir || gamepadDir) && now >= repeatAfter) {
+        moveDir(heldDir || touchDir || gamepadDir);
         repeatAfter = now + 145;
       } else {
         targetTile = null;
@@ -440,13 +475,25 @@ export function createOverworldEngine({
       prepared = true;
     }
     const reduced = motion?.matches;
+    const center = (position, viewport, size) => viewport >= size
+      ? (size - viewport) / 2
+      : Math.max(0, Math.min(size - viewport, position + TILE_SIZE / 2 - viewport / 2));
+    const scale = zoom * pixelRatio;
+    cameraX = Math.round(center(player.renderX, viewW, logicalW) * scale) / scale;
+    cameraY = Math.round(center(player.renderY, viewH, logicalH) * scale) / scale;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = pal.grassAlt;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, -cameraX * scale, -cameraY * scale);
     ctx.drawImage(terrainLayer(atlas, map), 0, 0);
     ambience(ctx, reduced ? 0 : tick, reduced);
 
     if (targetTile) {
-      ctx.strokeStyle = '#fff19b';
+      ctx.strokeStyle = '#fff19bc4';
       ctx.lineWidth = 3;
-      ctx.strokeRect(targetTile.x * TILE_SIZE + 4, targetTile.y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+      ctx.beginPath();
+      ctx.ellipse((targetTile.x + 0.5) * TILE_SIZE, (targetTile.y + 0.66) * TILE_SIZE, 16, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
     const bob = reduced ? 0 : -2 * (Math.floor(tick / 26) % 2);
@@ -524,9 +571,13 @@ export function createOverworldEngine({
     entities.sort((a, b) => a.y - b.y);
     for (const item of entities) item.draw();
 
+    for (const portal of map.interactables) {
+      if (portal.entrance) drawFloatingTag(ctx, portal.x * TILE_SIZE, (portal.y + 1) * TILE_SIZE, portal.label, nearby()?.id === portal.id);
+    }
+
     // Show one contextual prompt, leaving the rest of the world unobscured.
     const near = nearby();
-    if (near && near.action !== 'partner' && !player.moving) {
+    if (near && !near.entrance && near.action !== 'partner' && !player.moving) {
       // Keep prompts away from both the player and their trailing partner.
       const crowded = [player, follower].some(a => Math.abs(a.x - near.x) <= 1 && a.y <= near.y && near.y - a.y <= 2);
       const side = near.y < 2 || (crowded && near.y >= map.rows - 2);
@@ -563,14 +614,19 @@ export function createOverworldEngine({
     animAccumMs += clampedDt;
     tick += Math.floor(animAccumMs / (1000 / 60));
     animAccumMs %= 1000 / 60;
+    const nextDir = pollGamepad();
+    if (nextDir && nextDir !== gamepadDir && !isBlocked()) moveDir(nextDir);
+    gamepadDir = nextDir;
+    if (destroyed) return;
     update(now);
+    if (destroyed) return;
     draw(now);
     rafId = requestAnimationFrame(loop);
   }
 
   function pause() {
     paused = true;
-    heldDir = null;
+    heldDir = touchDir = gamepadDir = null;
     if (rafId != null) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -610,6 +666,7 @@ export function createOverworldEngine({
   canvas.addEventListener('click', handleCanvasTap);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', clearHeldControls);
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pageshow', onPageShow);
 
@@ -626,8 +683,24 @@ export function createOverworldEngine({
     if (!destroyed && !paused) draw(performance.now());
   }
 
+  function clearHeldControls() {
+    heldDir = touchDir = gamepadDir = null;
+  }
+
   return {
     moveDir,
+    cancelNavigation() {
+      path = [];
+      pendingInteract = targetTile = null;
+      clearHeldControls();
+    },
+    setTouchDirection(dir) {
+      if (dir && dir !== touchDir) {
+        moveDir(dir);
+        repeatAfter = performance.now() + STEP_MS;
+      }
+      touchDir = dir;
+    },
     interact,
     pause,
     resume,
@@ -648,6 +721,7 @@ export function createOverworldEngine({
       canvas.removeEventListener('click', handleCanvasTap);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearHeldControls);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pageshow', onPageShow);
     }

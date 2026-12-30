@@ -6,12 +6,17 @@ import { buildProfilePayload, fetchCloudSave, uploadCloudSave, upsertPublicProfi
 
 export const CLOUD_SYNC_KEY = 'liftlings.cloudSync';
 
-function needsCampaignMerge(local, cloud) {
+function needsProgressMerge(local, cloud) {
   return local.trainer.editedAt > cloud.trainer.editedAt || local.rival.editedAt > cloud.rival.editedAt
     || local.trainer.identityEditedAt > cloud.trainer.identityEditedAt
     || local.rival.identityEditedAt > cloud.rival.identityEditedAt
     || local.trainer.appearanceEditedAt > cloud.trainer.appearanceEditedAt
     || local.rival.appearanceEditedAt > cloud.rival.appearanceEditedAt
+    || local.settings.controlModeEditedAt > cloud.settings.controlModeEditedAt
+    || local.workoutRoutines.some(routine => {
+      const other = cloud.workoutRoutines.find(item => item.id === routine.id);
+      return !other || routine.updatedAt > other.updatedAt || (routine.updatedAt === other.updatedAt && routine.deleted && !other.deleted);
+    })
     || Object.keys(local.purchases).some(id => !cloud.purchases[id])
     || local.roster.some(inst => {
       const other = cloud.roster.find(r => r.uid === inst.uid);
@@ -87,7 +92,7 @@ export function createCloudSync({
     if (!hasSaveProgress(cloud)) return local;
     if (!hasSaveProgress(local)) return cloud;
     if (revision === meta.revision) return local;
-    if (meta.revision && !meta.dirty && !needsCampaignMerge(local, cloud)) return cloud;
+    if (meta.revision && !meta.dirty && !needsProgressMerge(local, cloud)) return cloud;
     return (meta.changedAt || 0) > Date.parse(revision)
       ? mergeSaveProgress(cloud, local)
       : mergeSaveProgress(local, cloud);

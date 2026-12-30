@@ -3,58 +3,161 @@
 
 import {
   INTENSITY_LEVELS,
+  MAX_ROUTINE_NAME,
   SANITY_CAPS,
   SPLIT_TEMPLATES,
   WORKOUT_SPLITS,
+  WORKOUT_PROGRAM_PRESETS,
   calculateSessionTotals,
   formatVolume,
   getSplitMeta,
-  normalizeSplitId
+  normalizeSplitId,
+  sanitizeExerciseEntry,
+  summarizeWorkoutHistory
 } from '../training/workoutLog.js';
 import { computePlayerTrainingPower } from '../training/versusPower.js';
 import { esc } from './kit.js';
 
-export function createWorkoutDraft(split = 'push') {
+export const newWorkoutExercise = () => ({ name: '', mode: 'weighted', sets: 3, reps: 10, weight: 0 });
+
+export function createWorkoutDraft(split = 'push', session = null) {
   const safeSplit = normalizeSplitId(split);
-  const template = SPLIT_TEMPLATES[safeSplit] || SPLIT_TEMPLATES.push;
+  const template = session?.exercises ?? (split === 'freestyle' ? [newWorkoutExercise()] : SPLIT_TEMPLATES[safeSplit]);
   return {
     split: safeSplit,
+    programName: session?.programName || '',
     note: '',
     exercises: template.map(ex => ({
-      name: ex.name,
-      mode: ex.mode || (safeSplit === 'cardio' ? 'cardio' : 'weighted'),
-      sets: ex.sets ?? 3,
-      reps: ex.reps ?? 10,
-      weight: ex.weight ?? 0,
+      ...newWorkoutExercise(),
+      ...ex,
+      weight: 0,
       minutes: ex.minutes ?? 25,
       intensity: ex.intensity || 'moderate'
     }))
   };
 }
 
-export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('push'), { leagueMode = 'open' } = {}) {
-  const totals = calculateSessionTotals(draft.exercises || []);
-  const power = computePlayerTrainingPower(db, { leagueMode });
-  const recentLogs = (db.workoutLogs || []).slice(-5).reverse();
+export function workoutProgramDraft(routines, programId, sessionIndex) {
+  const preset = WORKOUT_PROGRAM_PRESETS.find(item => item.id === programId);
+  const session = preset?.sessions[sessionIndex];
+  if (session) {
+    const programName = preset.sessions.length > 1 ? `${preset.name} · ${session.name}` : preset.name;
+    return createWorkoutDraft(session.split, { ...session, programName });
+  }
+  const routine = routines.find(item => item.id === programId && !item.deleted);
+  return routine ? createWorkoutDraft('full', { ...routine, programName: routine.name }) : null;
+}
 
+function renderPrograms(db, editor) {
+  const routines = (db.workoutRoutines || []).filter(item => !item.deleted).sort((a, b) => a.name.localeCompare(b.name));
   return `
-    <div class="col-shell wl-shell" role="dialog" aria-modal="true" aria-label="Log Workout">
-      <header class="col-header">
-        <div class="col-title-block">
-          <div class="col-kicker">ROLLING 7-DAY TRAINING LOG</div>
-          <h2>Log Workout</h2>
+    <div class="wl-sec-head">
+      <h3>Custom routines</h3>
+      <button type="button" class="col-btn gold" data-wl="routine-new">New routine</button>
+    </div>
+    ${editor ? renderRoutineEditor(editor) : ''}
+    ${!editor && !routines.length ? '<p class="wl-empty">No custom routines yet.</p>' : ''}
+    ${routines.map(routine => `
+      <section class="wl-program-card">
+        <h4>${esc(routine.name)}</h4>
+        <p>${routine.exercises.map(ex => `${esc(ex.name)} · ${ex.sets} × ${ex.reps}`).join('<br>')}</p>
+        <div class="wl-program-actions">
+          <button type="button" class="col-btn gold" data-wl="program:${routine.id}" aria-label="Log ${esc(routine.name)}">Log workout</button>
+          <button type="button" class="col-btn" data-wl="routine-edit:${routine.id}" aria-label="Edit ${esc(routine.name)}">Edit</button>
         </div>
+      </section>
+    `).join('')}
+    <h3>Presets</h3>
+    <div class="wl-program-grid">${WORKOUT_PROGRAM_PRESETS.map(program => `
+      <section class="wl-program-card">
+        <h4>${esc(program.name)}</h4>
+        <div class="wl-program-actions">${program.sessions.map((session, index) => `
+          <button type="button" class="col-btn" data-wl="program:${program.id}:${index}" aria-label="Log ${esc(program.name)}${program.sessions.length > 1 ? ' · ' + esc(session.name) : ''}">${esc(program.sessions.length === 1 ? 'Log workout' : session.name)}</button>
+        `).join('')}</div>
+      </section>
+    `).join('')}</div>`;
+}
+
+function renderRoutineEditor(editor) {
+  return `
+    <form class="wl-program-card wl-routine-editor" data-wl-routine>
+      <h4>${editor.id ? 'Edit routine' : 'New routine'}</h4>
+      <label>Routine name<input class="wl-input" data-routine-name value="${esc(editor.name)}" maxlength="${MAX_ROUTINE_NAME}" required></label>
+      ${editor.exercises.map((ex, index) => `
+        <div class="wl-routine-row">
+          <label>Exercise<input class="wl-input" data-routine-row="${index}" data-routine-field="name" value="${esc(ex.name)}" maxlength="${SANITY_CAPS.maxExerciseNameLen}" required></label>
+          <label>Sets<input class="wl-input" data-routine-row="${index}" data-routine-field="sets" type="number" min="1" max="${SANITY_CAPS.maxSetsPerExercise}" value="${esc(ex.sets)}" required></label>
+          <label>Reps<input class="wl-input" data-routine-row="${index}" data-routine-field="reps" type="number" min="1" max="${SANITY_CAPS.maxRepsPerSet}" value="${esc(ex.reps)}" required></label>
+          <button type="button" class="wl-rm-btn" data-wl="routine-remove:${index}" aria-label="Remove target exercise ${index + 1}" ${editor.exercises.length <= 1 ? 'disabled' : ''}>✕</button>
+        </div>
+      `).join('')}
+      <div class="wl-program-actions">
+        <button type="button" class="col-btn" data-wl="routine-add" ${editor.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>Add exercise</button>
+        <button type="button" class="col-btn" data-wl="routine-cancel">Cancel</button>
+        <button type="submit" class="col-btn gold">Save routine</button>
+        ${editor.id && !editor.confirmDelete ? '<button type="button" class="col-btn" data-wl="routine-delete">Delete routine</button>' : ''}
+      </div>
+      ${editor.confirmDelete ? `
+        <p>Delete ${esc(editor.name)}? Your logged workouts will stay in History.</p>
+        <div class="wl-program-actions">
+          <button type="button" class="col-btn" data-wl="routine-keep">Keep routine</button>
+          <button type="button" class="col-btn gold" data-wl="routine-confirm-delete">Delete routine</button>
+        </div>` : ''}
+    </form>`;
+}
+
+function renderHistory(logs) {
+  const history = summarizeWorkoutHistory(logs);
+  const recent = logs.slice(-20).reverse();
+  return `
+    <div class="wl-summary-bar">
+      <div><span class="wl-sum-kicker">7-DAY VOLUME</span><strong>${formatVolume(history.volume7d)}</strong></div>
+      <div><span class="wl-sum-kicker">LIFETIME VOLUME</span><strong>${formatVolume(history.lifetimeVolume)}</strong></div>
+      <div><span class="wl-sum-kicker">CURRENT STREAK</span><strong>${history.streak} ${history.streak === 1 ? 'day' : 'days'}</strong></div>
+    </div>
+    <h3>Recent sessions <small>· ${history.totalWorkouts} total</small></h3>
+    ${recent.length ? recent.map(log => `
+      <details class="wl-program-card wl-history-entry">
+        <summary>
+          <strong>${esc(log.programName || getSplitMeta(log.split).label)}</strong>
+          <span>${esc(log.date)} · ${formatVolume(log.tonnage)}${log.cardioMinutes ? ' · ' + log.cardioMinutes + ' min' : ''}</span>
+        </summary>
+        <ul>${log.exercises.map(ex => `<li>${esc(ex.name)} · ${ex.mode === 'cardio'
+          ? ex.minutes + ' min' + (ex.distanceMiles ? ' · ' + ex.distanceMiles + ' mi' : '')
+          : ex.sets + ' × ' + ex.reps + (ex.mode === 'weighted' ? ' × ' + ex.weight + ' lbs' : '')}</li>`).join('')}</ul>
+      </details>`).join('') : '<p class="wl-empty">Your sessions will appear here after you log a workout.</p>'}`;
+}
+
+export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('push'), { leagueMode = 'open', tab = 'log', editor = null } = {}) {
+  const power = computePlayerTrainingPower(db, { leagueMode });
+  return `
+    <div class="col-shell wl-shell">
+      <header class="col-header">
+        <div class="col-title-block"><h2 id="wl-title">Workout Lab</h2></div>
         <div class="col-stats-row">
-          <span class="col-stat-chip">7d Workouts <b>${power.workouts7d}</b></span>
-          <span class="col-stat-chip">7d Vol <b>${esc(formatVolume(power.volume7d))}</b></span>
-          <span class="col-stat-chip ${power.prSurge ? 'is-trophy' : ''}">PWR <b>${power.powerRating}</b></span>
-          <button type="button" class="col-close-btn" data-wl="close" aria-label="Close Workout Logger">✕</button>
+          <span class="col-stat-chip ${power.prSurge ? 'is-trophy' : ''}">Versus PWR <b>${power.powerRating}</b></span>
+          <button type="button" class="col-close-btn" data-wl="close" aria-label="Close Workout Lab">✕</button>
         </div>
       </header>
-
+      <nav class="col-tabs wl-tabs" aria-label="Workout Lab">
+        ${Object.entries({ programs: 'Programs', log: 'Log Workout', history: 'History' }).map(([id, label]) => `
+          <button type="button" class="col-tab ${tab === id ? 'is-active' : ''}" aria-pressed="${tab === id}" data-wl="tab:${id}">${label}</button>
+        `).join('')}
+      </nav>
       <div class="col-body wl-body">
+        <div id="wl-status" role="status"></div>
+        ${tab === 'programs' ? renderPrograms(db, editor) : tab === 'history'
+          ? renderHistory(db.workoutLogs || []) : renderWorkoutLog(draft)}
+      </div>
+    </div>`;
+}
+
+function renderWorkoutLog(draft) {
+  const totals = calculateSessionTotals(draft.exercises);
+  return `
         <div class="wl-section">
-          <div class="wl-label">1. Workout Focus / Split</div>
+          <div class="wl-sec-head"><div class="wl-label">${draft.programName ? esc(draft.programName) : 'Workout focus'}</div>
+            <button type="button" class="col-btn sm" data-wl="split:freestyle">Freestyle</button></div>
           <div class="wl-split-row" role="group" aria-label="Workout split">
             ${WORKOUT_SPLITS.map(s => `
               <button type="button" class="wl-split-chip ${draft.split === s.id ? 'is-active' : ''}" data-wl="split:${esc(s.id)}">
@@ -67,10 +170,10 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
 
         <div class="wl-section">
           <div class="wl-sec-head">
-            <div class="wl-label">2. Exercises Logged</div>
+            <div class="wl-label">Exercises</div>
             <div class="wl-add-btns">
-              <button type="button" class="col-btn sm" data-wl="add:weighted">+ Lift</button>
-              <button type="button" class="col-btn sm" data-wl="add:cardio">+ Cardio / BW</button>
+              <button type="button" class="col-btn sm" data-wl="add:weighted" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Lift</button>
+              <button type="button" class="col-btn sm" data-wl="add:cardio" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Cardio</button>
             </div>
           </div>
 
@@ -78,9 +181,8 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
             ${(draft.exercises || []).map((ex, idx) => {
               const isCardio = ex.mode === 'cardio';
               const isBw = ex.mode === 'bodyweight';
-              const rowTonnage = isCardio || isBw
-                ? `${ex.mode === 'cardio' ? `${ex.minutes || 20} min` : 'Bodyweight'}`
-                : formatVolume((Number(ex.sets) || 0) * (Number(ex.reps) || 0) * (Number(ex.weight) || 0));
+              const rowTonnage = isCardio ? `${sanitizeExerciseEntry(ex).minutes} min`
+                : isBw ? 'Bodyweight' : formatVolume(sanitizeExerciseEntry(ex).tonnage);
               return `
                 <div class="wl-ex-row" data-wl-idx="${idx}">
                   <div class="wl-ex-top">
@@ -95,6 +197,7 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
                   ${isCardio
                     ? `<div class="wl-ex-nums is-cardio">
                         <label><span>Minutes</span><input type="number" class="wl-input" inputmode="numeric" min="1" max="${SANITY_CAPS.maxCardioMinutes}" data-wl-field="minutes" data-wl-idx="${idx}" value="${esc(ex.minutes ?? 30)}"></label>
+                        <label><span>Distance (mi)</span><input type="number" class="wl-input" inputmode="decimal" min="0" max="${SANITY_CAPS.maxCardioDistanceMiles}" step="0.01" data-wl-field="distanceMiles" data-wl-idx="${idx}" value="${esc(ex.distanceMiles ?? '')}"></label>
                         <label><span>Intensity</span>
                           <select class="wl-input" data-wl-field="intensity" data-wl-idx="${idx}">
                             ${INTENSITY_LEVELS.map(lv => `<option value="${lv.id}"${ex.intensity === lv.id ? ' selected' : ''}>${lv.label}</option>`).join('')}
@@ -107,7 +210,7 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
                         <label><span>Reps</span><input type="number" class="wl-input" inputmode="numeric" min="1" max="${SANITY_CAPS.maxRepsPerSet}" data-wl-field="reps" data-wl-idx="${idx}" value="${esc(ex.reps ?? 10)}"></label>
                         ${isBw
                           ? `<div class="wl-bw-pill">Bodyweight</div>`
-                          : `<label><span>Weight (lbs)</span><input type="number" class="wl-input" inputmode="decimal" min="0" max="${SANITY_CAPS.maxWeightLb}" data-wl-field="weight" data-wl-idx="${idx}" value="${esc(ex.weight ?? 0)}"></label>`}
+                          : `<label><span>Weight (lbs)</span><input type="number" class="wl-input" inputmode="decimal" min="0" step="0.1" max="${SANITY_CAPS.maxWeightLb}" data-wl-field="weight" data-wl-idx="${idx}" value="${esc(ex.weight ?? 0)}"></label>`}
                         <div class="wl-row-total" data-wl-row-tonnage="${idx}">${esc(rowTonnage)}</div>
                       </div>`}
                 </div>
@@ -120,7 +223,7 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
           <div>
             <span class="wl-sum-kicker">SESSION TONNAGE</span>
             <strong id="wl-live-tonnage">${esc(formatVolume(totals.tonnage))}</strong>
-            ${totals.cardioMinutes > 0 ? `<small>+ ${totals.cardioMinutes} min cardio</small>` : ''}
+            <small id="wl-live-cardio" ${totals.cardioMinutes ? '' : 'hidden'}>${totals.cardioMinutes} min cardio</small>
           </div>
           <div>
             <span class="wl-sum-kicker">TOTAL SETS</span>
@@ -137,22 +240,5 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
           <button type="button" class="col-btn gold" data-wl="save">Save Workout Log →</button>
         </div>
 
-        ${recentLogs.length
-          ? `<div class="wl-recent">
-              <div class="wl-label">Recent Logged Sessions</div>
-              <div class="wl-recent-list">
-                ${recentLogs.map(l => {
-                  const sm = getSplitMeta(l.split);
-                  return `<div class="wl-recent-item">
-                    <span class="wl-rec-split">${esc(sm.label)}</span>
-                    <span class="wl-rec-date">${esc(l.date)}</span>
-                    <strong>${l.tonnage > 0 ? esc(formatVolume(l.tonnage)) : `${l.cardioMinutes || 0} min`}</strong>
-                  </div>`;
-                }).join('')}
-              </div>
-            </div>`
-          : ''}
-      </div>
-    </div>
   `;
 }

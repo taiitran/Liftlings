@@ -20,7 +20,7 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
   - **Workout Lab:** Fast, practical gym tracker supporting preset/custom programs, weighted lifts (`Sets × Reps × Weight`), bodyweight/cardio logging, and anti-cheat sanity caps.
   - **Story Mode (Rest-Day & Cardio Friendly):** Standalone RPG campaign playable anytime without punishing missed workout days or decaying levels. Existing Region 1 data/starters stay intact and playable until Milestone 3 migrates them into the 8-Gym *Road to Mr. Olympia* circuit.
   - **Multiplayer Plaza (Fitathlon & Creature PvP):** Fitathlon explicitly rewards real workouts, weight lifted, total volume, and cardio across customizable rulesets (with an optional *Relative PR* fair-play toggle alongside *Open Weight*).
-- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 13`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
+- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 14`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
 - **Full-Screen, Mobile-First & Zero Canvas Readbacks:** Design for edge-to-edge full-screen play (`100dvw × 100dvh`, safe-area aware, `imageSmoothingEnabled = false`), large touch targets, `prefers-reduced-motion` support, and **ZERO runtime `ctx.getImageData()` calls** anywhere in the codebase (keeps Brave Shields canvas farbling safe).
 
 ## 3. Engineering & Verification Loop
@@ -55,7 +55,12 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
   - `src/training/workoutLog.js` + `src/ui/workoutLogger.js`: Existing split/exercise/cardio logger (`Sets × Reps × Weight`, sanity caps: `1,500 lbs`/set, `100 reps`/set, `2` counted sessions/day, rolling 7-day summaries). **Extend these in place for Milestone 1's Workout Lab** (adding custom program CRUD + presets + history) rather than creating duplicate trackers.
   - `src/training/versusPower.js`: Rolling 7-day power/volume scaling (`Open Weight` vs. `Consistency League`, split bonuses, `PR Surge`, public Plaza snapshot builder).
   - `src/data/colosseum.js` + `src/ui/colosseum.js`: Multi-creature enemy switching (`enemy-sendout`), tabbed Colosseum Lobby (**Versus Players** Tale of the Tape + **5-Round Gauntlet**), Supabase `profiles` challenger fetching with offline Guild Challenger fallbacks.
-- **Save & Supabase Schema (`schemaVersion: 13`):** `liftlings.v1` stores `colosseum`, `workoutLogs[]`, `trainingSnapshot`, and `versusRecords` with legacy migration and cloud merge. `supabase/schema.sql` and `src/net/sync.js` sync nullable `profiles.training_snapshot jsonb` (never syncing private raw workout notes/drafts publicly).
+- **Save & Supabase Schema:** `liftlings.v1` stores `colosseum`, `workoutLogs[]`, `trainingSnapshot`, and `versusRecords` with legacy migration and cloud merge. `supabase/schema.sql` and `src/net/sync.js` sync nullable `profiles.training_snapshot jsonb` (never syncing private raw workout notes/drafts publicly).
+
+## 9. Milestone 1 Shell, Hub & Workout Lab
+
+- `src/ui/gameShell.js` wraps the full-screen camera and reuses the battle pad for D-Pad and Joystick modes. The Pause Menu opens existing overlays. `src/world/maps.js` defines Spawn Hub entrances and Grove Camp's return gate. Legacy saves keep their saved zone. `public/landmark-variants.png` contains offline terrain palettes in map palette order (tree, pine, shrub columns) and raid shrine tints in the final row.
+- Schema v14 adds the control preference and private custom routines. Merge routines by ID and edit timestamp, retaining deletion records so a stale device cannot restore a deleted routine. Workout Lab uses the existing workout logs, preserves history for lifetime totals, and publishes only the existing rolling training summary to public profiles.
 
 
 <!-- agy-fast:swarm-cli:start -->

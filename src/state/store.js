@@ -1,5 +1,6 @@
 import { GEAR, SLOTS, legacyLook, rivalPreset, gearFor } from '../data/wardrobe.js';
 import { wardrobe } from './wardrobe.js';
+import { CONTROL_MODES } from '../world/controls.js';
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { normalizeCartridge, validateCartridge } from '../data/plans/cartridge.js';
 import { findFrontierById } from '../data/frontier.js';
@@ -26,8 +27,8 @@ import {
   makeVisitFingerprint
 } from '../data/raids.js';
 import {
-  SANITY_CAPS,
   createWorkoutLogEntry,
+  sanitizeWorkoutRoutine,
   sanitizeVersusRecords,
   summarizeRollingWindow
 } from '../training/workoutLog.js';
@@ -1014,13 +1015,37 @@ export function createStore(storage = globalThis.localStorage) {
   function addWorkoutLog(entryInput = {}) {
     const entry = createWorkoutLogEntry(entryInput);
     if (!entry.exercises.length) return null;
-    db.workoutLogs = [...(db.workoutLogs || []), entry]
-      .sort((a, b) => a.timestamp - b.timestamp)
-      .slice(-SANITY_CAPS.maxStoredLogs);
-    const snapshot = summarizeRollingWindow(db.workoutLogs);
-    db.trainingSnapshot = snapshot;
-    persist();
-    return { entry, snapshot };
+    if (!replaceDb({ ...db, workoutLogs: [...db.workoutLogs, entry] })) return null;
+    return { entry, snapshot: db.trainingSnapshot };
+  }
+
+  function setControlMode(mode) {
+    if (!Object.hasOwn(CONTROL_MODES, mode)) return false;
+    if (mode === db.settings.controlMode) return true;
+    return replaceDb({
+      ...db,
+      settings: { ...db.settings, controlMode: mode, controlModeEditedAt: Math.max(Date.now(), db.settings.controlModeEditedAt + 1) }
+    });
+  }
+
+  function saveWorkoutRoutine({ id, name, exercises } = {}) {
+    const previous = db.workoutRoutines.find(routine => routine.id === id);
+    if (id && (!previous || previous.deleted)) return null;
+    const routine = sanitizeWorkoutRoutine({
+      id: id || `routine-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      name, exercises, updatedAt: Math.max(Date.now(), (previous?.updatedAt || 0) + 1)
+    });
+    if (!routine) return null;
+    const workoutRoutines = [...db.workoutRoutines.filter(item => item.id !== routine.id), routine];
+    return replaceDb({ ...db, workoutRoutines }) ? routine : null;
+  }
+
+  function deleteWorkoutRoutine(id) {
+    const routine = db.workoutRoutines.find(item => item.id === id && !item.deleted);
+    if (!routine) return false;
+    const deleted = { id, updatedAt: Math.max(Date.now(), routine.updatedAt + 1), deleted: true };
+    const workoutRoutines = db.workoutRoutines.map(item => item.id === id ? deleted : item);
+    return replaceDb({ ...db, workoutRoutines });
   }
 
   function clearRecentWorkoutLogs({ days = 7, now = Date.now() } = {}) {
@@ -1326,6 +1351,9 @@ export function createStore(storage = globalThis.localStorage) {
     recordBattleResult,
     recordColosseumProgress,
     addWorkoutLog,
+    setControlMode,
+    saveWorkoutRoutine,
+    deleteWorkoutRoutine,
     clearRecentWorkoutLogs,
     recordVersusResult,
     unlockTitle,

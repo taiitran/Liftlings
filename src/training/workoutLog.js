@@ -24,8 +24,8 @@ export const SANITY_CAPS = {
   maxSetsPerExercise: 20,
   maxExercisesPerSession: 16,
   maxCardioMinutes: 180,
+  maxCardioDistanceMiles: 150,
   maxCountedSessionsPerDay: 2,
-  maxStoredLogs: 180,
   maxExerciseNameLen: 48
 };
 
@@ -51,6 +51,55 @@ export const SPLIT_TEMPLATES = {
     { name: 'Brisk Run / Bike', mode: 'cardio', minutes: 30, intensity: 'moderate', sets: 1, reps: 1, weight: 0 }
   ]
 };
+
+export const WORKOUT_PROGRAM_PRESETS = [
+  { id: 'ppl', name: 'Push/Pull/Legs', sessions: [
+    { name: 'Push', split: 'push', exercises: SPLIT_TEMPLATES.push },
+    { name: 'Pull', split: 'pull', exercises: SPLIT_TEMPLATES.pull },
+    { name: 'Legs', split: 'legs', exercises: SPLIT_TEMPLATES.legs }
+  ] },
+  { id: 'upper-lower', name: 'Upper/Lower', sessions: [
+    { name: 'Upper', split: 'full', exercises: [...SPLIT_TEMPLATES.push, ...SPLIT_TEMPLATES.pull] },
+    { name: 'Lower', split: 'legs', exercises: SPLIT_TEMPLATES.legs }
+  ] },
+  { id: 'full-body', name: 'Full Body', sessions: [
+    { name: 'Full Body', split: 'full', exercises: SPLIT_TEMPLATES.full }
+  ] },
+  { id: 'cardio', name: 'Cardio', sessions: [
+    { name: 'Cardio', split: 'cardio', exercises: SPLIT_TEMPLATES.cardio }
+  ] }
+];
+
+export const MAX_ROUTINE_NAME = 48;
+
+export function sanitizeWorkoutRoutine(raw) {
+  if (!raw || typeof raw.id !== 'string' || !/^routine-[\w-]{1,56}$/.test(raw.id)) return null;
+  const updatedAt = Math.max(0, Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0);
+  if (raw.deleted === true) return { id: raw.id, updatedAt, deleted: true };
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, MAX_ROUTINE_NAME) : '';
+  const exercises = (Array.isArray(raw.exercises) ? raw.exercises : [])
+    .filter(ex => typeof ex?.name === 'string' && ex.name.trim())
+    .slice(0, SANITY_CAPS.maxExercisesPerSession)
+    .map(ex => {
+      const { name, sets, reps } = sanitizeExerciseEntry(ex);
+      return { name, sets, reps };
+    });
+  return name && exercises.length ? { id: raw.id, name, exercises, updatedAt } : null;
+}
+
+export function sanitizeWorkoutRoutines(raw) {
+  const routines = new Map();
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const routine = sanitizeWorkoutRoutine(item);
+    if (!routine) continue;
+    const previous = routines.get(routine.id);
+    if (!previous || routine.updatedAt > previous.updatedAt
+      || (routine.updatedAt === previous.updatedAt && !previous.deleted)) {
+      routines.set(routine.id, routine);
+    }
+  }
+  return [...routines.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
 
 export function localDateKey(tsOrDate = Date.now()) {
   const dt = tsOrDate instanceof Date ? tsOrDate : new Date(tsOrDate);
@@ -80,6 +129,7 @@ export function clampNum(val, min, max, fallback = min) {
 }
 
 export function sanitizeExerciseEntry(raw = {}) {
+  raw ??= {};
   const mode = raw.mode === 'cardio' ? 'cardio' : raw.mode === 'bodyweight' ? 'bodyweight' : 'weighted';
   const name = String(raw.name || (mode === 'cardio' ? 'Conditioning' : mode === 'bodyweight' ? 'Bodyweight Move' : 'Lift'))
     .replace(/\s+/g, ' ')
@@ -88,6 +138,7 @@ export function sanitizeExerciseEntry(raw = {}) {
 
   if (mode === 'cardio') {
     const minutes = Math.round(clampNum(raw.minutes, 1, SANITY_CAPS.maxCardioMinutes, 20));
+    const distanceMiles = Math.round(clampNum(raw.distanceMiles, 0, SANITY_CAPS.maxCardioDistanceMiles, 0) * 100) / 100;
     const intensityObj = INTENSITY_LEVELS.find(lv => lv.id === raw.intensity) || INTENSITY_LEVELS[1];
     const eqSets = Math.max(1, Math.min(10, Math.round(minutes / 10)));
     const eqVolume = Math.round(minutes * intensityObj.eqVolumePerMin);
@@ -95,13 +146,14 @@ export function sanitizeExerciseEntry(raw = {}) {
       name,
       mode: 'cardio',
       minutes,
+      ...(distanceMiles > 0 ? { distanceMiles } : {}),
       intensity: intensityObj.id,
       sets: eqSets,
       reps: 1,
       weight: 0,
       tonnage: 0,
       effectiveVolume: eqVolume,
-      capped: Number(raw.minutes) > SANITY_CAPS.maxCardioMinutes
+      capped: Number(raw.minutes) > SANITY_CAPS.maxCardioMinutes || Number(raw.distanceMiles) > SANITY_CAPS.maxCardioDistanceMiles
     };
   }
 
@@ -179,7 +231,8 @@ export function createWorkoutLogEntry({
   note = '',
   timestamp = Date.now(),
   dateKey = null,
-  id = null
+  id = null,
+  programName = ''
 } = {}) {
   const safeTs = Number.isFinite(Number(timestamp)) && Number(timestamp) > 0 ? Number(timestamp) : Date.now();
   const safeSplit = normalizeSplitId(split);
@@ -189,6 +242,7 @@ export function createWorkoutLogEntry({
     date: typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : localDateKey(safeTs),
     timestamp: safeTs,
     split: safeSplit,
+    ...(typeof programName === 'string' && programName.trim() ? { programName: programName.trim().slice(0, MAX_ROUTINE_NAME) } : {}),
     note: String(note || '').replace(/\s+/g, ' ').trim().slice(0, 120),
     exercises: totals.exercises,
     tonnage: totals.tonnage,
@@ -210,16 +264,34 @@ export function sanitizeWorkoutLogs(rawLogs) {
     const clean = createWorkoutLogEntry({
       id: typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 64) : undefined,
       split: item.split,
-      exercises: exercises.length ? exercises : [{ name: 'Session', mode: 'weighted', sets: 1, reps: 1, weight: Number(item.tonnage) || 0 }],
+      exercises: exercises.length ? exercises : Number(item.tonnage)
+        ? [{ name: 'Session', mode: 'weighted', sets: 1, reps: 1, weight: Number(item.tonnage) }]
+        : [{ name: 'Conditioning', mode: 'cardio', minutes: item.cardioMinutes }],
+      programName: item.programName,
       note: item.note,
       timestamp: item.timestamp,
       dateKey: item.date
     });
-    out.push(clean);
+    out.push({ ...clean, capped: clean.capped || item.capped === true });
   }
-  return out
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-SANITY_CAPS.maxStoredLogs);
+  return out.sort((a, b) => a.timestamp - b.timestamp);
+}
+
+export function summarizeWorkoutHistory(logs = [], now = Date.now()) {
+  const days = new Set(logs.map(log => log.date));
+  const day = new Date(now);
+  if (!days.has(localDateKey(day))) day.setDate(day.getDate() - 1);
+  let streak = 0;
+  while (days.has(localDateKey(day))) {
+    streak++;
+    day.setDate(day.getDate() - 1);
+  }
+  return {
+    totalWorkouts: logs.length,
+    lifetimeVolume: logs.reduce((sum, log) => sum + log.tonnage, 0),
+    volume7d: summarizeRollingWindow(logs, { now }).tonnage7d,
+    streak
+  };
 }
 
 export function sanitizeVersusRecords(rawRecords) {

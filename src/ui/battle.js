@@ -403,16 +403,17 @@ function renderTopHudStrip(state, db, { showPad = false, lastRewards = null } = 
   `;
 }
 
-function renderVirtualPad() {
+export function renderVirtualPad({ joystick = false } = {}) {
   return `
     <div class="prb-vpad" aria-label="Virtual game controls">
+      ${joystick ? '<div class="world-stick" aria-label="Movement joystick"><span aria-hidden="true"></span></div>' : `
       <div class="prb-dpad" role="group" aria-label="Directional pad">
         <button type="button" class="prb-dp prb-dp-up" data-vpad="up" aria-label="Up">▲</button>
         <button type="button" class="prb-dp prb-dp-left" data-vpad="left" aria-label="Left">◀</button>
         <span class="prb-dp-center" aria-hidden="true"></span>
         <button type="button" class="prb-dp prb-dp-right" data-vpad="right" aria-label="Right">▶</button>
         <button type="button" class="prb-dp prb-dp-down" data-vpad="down" aria-label="Down">▼</button>
-      </div>
+      </div>`}
       <div class="prb-ab-cluster" role="group" aria-label="Action buttons">
         <button type="button" class="prb-btn-b" data-vpad="cancel" aria-label="B Cancel or Back">B</button>
         <button type="button" class="prb-btn-a" data-vpad="confirm" aria-label="A Confirm or Advance">A</button>

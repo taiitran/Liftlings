@@ -132,6 +132,51 @@ export function createGrid(fill = T.GRASS) {
   return Array.from({ length: MAP_ROWS }, () => Array(MAP_COLS).fill(fill));
 }
 
+export const SPAWN_HUB = 'spawn-hub';
+export const HUB_SPAWN = { x: 7, y: 8, dir: 'up' };
+
+export const HUB_PORTAL_ROUTES = {
+  'workout-lab': { overlay: 'workout-lab' },
+  'story-gate': { map: 'grove-camp', pos: { x: 1, y: 4, dir: 'right' } },
+  'multiplayer-plaza': { overlay: 'colosseum' },
+  'hub-gate': { map: SPAWN_HUB, pos: { x: 7, y: 5, dir: 'down' } }
+};
+
+export function createSpawnHubMap() {
+  const rows = 16;
+  const tiles = Array.from({ length: rows }, () => Array(MAP_COLS).fill(T.GRASS));
+  paintRect(tiles, 0, 0, MAP_COLS, 2, T.TREE);
+  paintRect(tiles, 0, 0, 1, rows, T.TREE);
+  paintRect(tiles, MAP_COLS - 1, 0, 1, rows, T.TREE);
+  paintRect(tiles, 0, rows - 2, MAP_COLS, 2, T.TREE);
+  paintRect(tiles, 4, 6, 8, 4, T.STONE);
+  paintRect(tiles, 7, 4, 1, 9, T.PATH);
+  paintRect(tiles, 3, 7, 4, 1, T.PATH);
+  paintRect(tiles, 8, 7, 5, 1, T.PATH);
+  for (const [x, y] of [[2, 6], [2, 8], [5, 10], [9, 10], [12, 8], [13, 6], [6, 12], [8, 12]]) {
+    tiles[y][x] = T.FLOWER;
+  }
+
+  const props = [
+    { id: 'workout-lab', type: 'hall', x: 2, y: 4, w: 4, h: 2, solid: true },
+    { id: 'story-gate', type: 'plaza-gate', x: 7, y: 3, solid: true },
+    { id: 'multiplayer-plaza', type: 'dojo', x: 10, y: 4, w: 4, h: 2, solid: true },
+    { type: 'lantern', x: 6, y: 4 },
+    { type: 'lantern', x: 8, y: 4 },
+    { type: 'fountain', x: 7, y: 11, solid: true }
+  ];
+  const interactables = [
+    { id: 'workout-lab', label: 'Workout Lab', x: 4, y: 5, entrance: { x: 4, y: 6 } },
+    { id: 'story-gate', label: 'Story Mode', x: 7, y: 3, entrance: { x: 7, y: 4 } },
+    { id: 'multiplayer-plaza', label: 'Multiplayer Plaza', x: 11, y: 5, entrance: { x: 11, y: 6 } }
+  ].map(portal => ({ ...portal, action: portal.id, triggerTiles: [portal.entrance] }));
+
+  return {
+    id: SPAWN_HUB, name: 'Spawn Hub', theme: 'verdant',
+    cols: MAP_COLS, rows, tiles, props, interactables, spawn: HUB_SPAWN
+  };
+}
+
 function paintRect(grid, x, y, w, h, tile) {
   for (let r = y; r < y + h; r++) {
     for (let c = x; c < x + w; c++) {
@@ -173,6 +218,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
   // Dirt paths connecting landmarks
   paintRect(tiles, 4, 4, 3, 1, T.PATH);
   paintRect(tiles, 7, 0, 1, 7, T.PATH);
+  tiles[4][1] = T.PATH;
   paintRect(tiles, 9, 4, 4, 1, T.PATH);
   paintRect(tiles, 10, 5, 2, 1, T.PATH);
 
@@ -191,6 +237,7 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
     { id: 'lantern-l', type: 'lantern', x: 6, y: 7 },
     { id: 'lantern-r', type: 'lantern', x: 8, y: 7 },
     { id: 'plaza-gate', type: 'plaza-gate', x: 7, y: 0 },
+    { id: 'hub-gate', type: 'plaza-gate', x: 0, y: 4 },
     { id: 'rival-koa', type: 'rival', x: 11, y: 5, solid: true, label: rivalName }
   ];
 
@@ -211,6 +258,8 @@ export function createGroveCampMap(placedDecorIds = [], rivalName = 'Koa', theme
 
   // Interactable tiles (walk up to & tap/interact, or tap directly to walk beside & interact)
   const interactables = [
+    { id: 'hub-gate', action: 'hub-gate', label: 'Spawn Hub', x: 0, y: 4,
+      entrance: { x: 1, y: 4 }, triggerTiles: [{ x: 1, y: 4 }] },
     { id: 'tansy', action: 'professor', label: 'Tansy', title: 'Professor Tansy', x: 4, y: 5 },
     {
       id: 'training-hall',
@@ -564,6 +613,10 @@ export function directionBetween(fromX, fromY, toX, toY) {
 
 export function getInteractableAt(map, x, y) {
   return (map.interactables || []).find(it => it.x === x && it.y === y) || null;
+}
+
+export function getPortalEntranceAt(map, x, y) {
+  return map.interactables.find(it => it.entrance?.x === x && it.entrance?.y === y) || null;
 }
 
 export function getNearbyInteractable(map, x, y, dir) {

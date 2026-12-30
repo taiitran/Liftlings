@@ -4,6 +4,7 @@ import { getAllRegions } from '../data/plans/index.js';
 import { REGION_THEMES } from '../data/plans/cartridge.js';
 import { STICKERS, getLiftlingDisplayName } from '../data/creatures.js';
 import { getPlazaTitleMeta } from '../data/raids.js';
+import { formatVolume, summarizeWorkoutHistory } from '../training/workoutLog.js';
 import {
   getBadgeRecord,
   getCount,
@@ -14,7 +15,7 @@ import {
   getTotalBadges,
   getTrainerRank
 } from '../state/selectors.js';
-import { beast, button, esc, partnerImage, nameAt, renderTrainerAvatar } from './kit.js';
+import { beast, button, esc, npcAvatar, partnerImage, nameAt, renderTrainerAvatar } from './kit.js';
 
 const TIER_META = {
   bronze: { label: 'Bronze', border: '#a36535', bg: '#f7e6d4', glow: '#e0a06b', ink: '#572f13' },
@@ -74,6 +75,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
   const theme = REGION_THEMES[activeRegion?.theme] || REGION_THEMES.verdant;
 
   const visits = getCount(db);
+  const history = summarizeWorkoutHistory(db.workoutLogs);
   const level = getLevel(db);
   const stage = getStage(db);
   const rank = getTrainerRank(db);
@@ -122,12 +124,25 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
           </div>
         </div>
       </div>
+      <div class="tc-rival">
+        ${npcAvatar('rival', db.rival)}
+        <span><small>Rival</small><strong>${esc(db.rival.name)}</strong></span>
+      </div>
       <div class="tc-stats">
+        <div class="tc-stat"><b>${history.totalWorkouts}</b><span>Workout Lab sessions</span></div>
+        <div class="tc-stat"><b>${formatVolume(history.lifetimeVolume)}</b><span>Lifetime volume</span></div>
+        <div class="tc-stat"><b>0/8</b><span>Certificates</span></div>
+        <div class="tc-stat"><b>${db.colosseum?.versusWins || 0}</b><span>Versus wins</span></div>
         <div class="tc-stat"><b>${visits}</b><span>Visits</span></div>
         <div class="tc-stat"><b>${visits * 100}</b><span>XP</span></div>
         <div class="tc-stat"><b>${totalBadges}</b><span>Badges</span></div>
         <div class="tc-stat"><b>${stampCount}</b><span>Frontier Stamps</span></div>
       </div>
+    </section>
+
+    <section class="card" id="trainer-certificates">
+      <div class="line wrap"><h3>Certificates</h3><span class="pill">0/8</span></div>
+      <p class="small-note">Coming with Road to Mr. Olympia.</p>
     </section>
 
     ${button('wardrobe', 'Wardrobe &amp; Gear · ' + balance + ' Guild Stamp' + (balance === 1 ? '' : 's'), 'btn wide sm tc-gear')}

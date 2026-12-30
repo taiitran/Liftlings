@@ -92,7 +92,10 @@ export const paths = {
   map: 'M2 4h6v2h8V4h6v16h-6v-2H8v2H2zm2 2v12h3V6zm5 2v8h6V8zm8-2v12h3V6z',
   compass: 'M8 2h8v2h4v4h2v8h-2v4h-4v2H8v-2H4v-4H2V8h2V4h4zm1 4v2H6v8h2v2h8v-2h2V8h-2V6zm4 2h2v5h-2v2H9v-2h2v-2h2z',
   plus: 'M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z',
-  weight: 'M1 10h2V6h3v12H3v-4H1zm6-7h3v7h4V3h3v18h-3v-7h-4v7H7zm11 3h3v4h2v4h-2v4h-3z'
+  weight: 'M1 10h2V6h3v12H3v-4H1zm6-7h3v7h4V3h3v18h-3v-7h-4v7H7zm11 3h3v4h2v4h-2v4h-3z',
+  menu: 'M3 4h18v3H3zm0 6h18v3H3zm0 6h18v3H3z',
+  settings: 'M10 2h4v3h3V3h3v4h-2v3h4v4h-4v3h2v4h-3v-3h-3v4h-4v-4H7v3H4v-4h2v-3H2v-4h4V7H4V3h3v2h3zm-1 7v6h6V9z',
+  fullscreen: 'M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z'
 };
 
 export const icon = (t, w = 22, c) => ico(paths[t], w, c);

@@ -2,7 +2,7 @@ import { getEvolvedSpeciesId, SPECIES } from '../data/creatures.js';
 import { DEFAULT_REGION_ID } from '../data/plans/index.js';
 import { BADGE_TIERS, migrateSave } from './schema.js';
 import { getLevel, isFrontierKey } from './selectors.js';
-import { summarizeRollingWindow } from '../training/workoutLog.js';
+import { sanitizeWorkoutRoutines } from '../training/workoutLog.js';
 
 export function sameSave(left, right) {
   if (left === right) return true;
@@ -152,6 +152,9 @@ export function mergeSaveProgress(older, newer) {
     purchases: Object.fromEntries(byId(Object.entries(older.purchases || {}), Object.entries(newer.purchases || {}),
       ([id]) => id, (a, b) => a[1] < b[1] ? a : b)),
     story: mergeStory(older.story, newer.story),
+    settings: (older.settings?.controlModeEditedAt || 0) > (newer.settings?.controlModeEditedAt || 0)
+      ? older.settings : newer.settings,
+    workoutRoutines: sanitizeWorkoutRoutines([...(older.workoutRoutines || []), ...(newer.workoutRoutines || [])]),
     regionProgress: regions,
     past,
     drafts: { ...active.drafts, ...splitDrafts(older.drafts, true), ...splitDrafts(newer.drafts, true) },
@@ -217,6 +220,5 @@ export function mergeSaveProgress(older, newer) {
     const nickname = entry.nickname === SPECIES[entry.speciesId]?.name ? SPECIES[speciesId]?.name : entry.nickname;
     return { ...entry, speciesId, nickname };
   });
-  merged.trainingSnapshot = summarizeRollingWindow(merged.workoutLogs || []);
   return migrateSave(merged);
 }

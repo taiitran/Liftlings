@@ -289,6 +289,7 @@ export function renderDevDrawer(db, { enabled = false, open = false, selectedSpe
           <button type="button" class="chip sm" data-dev="jump:starter">Starter Select</button>
         </div>
         <div class="dev-grid-2">
+          <button type="button" class="chip sm" data-dev="jump:spawn-hub">Spawn Hub</button>
           <button type="button" class="chip sm" data-dev="jump:grove-camp">Grove Camp</button>
           <button type="button" class="chip sm" data-dev="jump:grove-plaza">Grove Plaza</button>
         </div>

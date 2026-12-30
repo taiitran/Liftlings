@@ -1,7 +1,7 @@
 import { paintDoll, paintPartner } from './doll.js';
 import { computeMotionTransform, drawLiftling, getLiftlingImage } from './partnerArt.js';
 import { CHARACTERS, LANDMARKS, SHEETS, trainerSprite } from '../data/sprites.js';
-import { MAP_COLS, TILE_SIZE as S } from './maps.js';
+import { MAP_COLS, MAP_PALETTES, TILE_SIZE as S } from './maps.js';
 
 const images = new Map();
 
@@ -167,45 +167,30 @@ const propAliases = {
   'decor-lantern-post': 'lantern'
 };
 
+const terrainVariants = ['tree', 'pine', 'shrub'];
+const shrineVariants = ['Leaf', 'Fire', 'Water', 'Stone', 'Gale', 'Glow'];
+
 export function landmarkFrame(atlas, type, pal, phase = 0) {
   const key = propAliases[type] || type;
   const cell = LANDMARKS[key];
-  const img = spriteImage(SHEETS.landmarks);
-  if (!img.complete || !img.naturalWidth || !cell) return null;
+  if (!cell) return null;
+  const treeIndex = terrainVariants.indexOf(key);
+  const isShrine = key === 'raid-shrine';
+  const variant = treeIndex >= 0 || isShrine;
+  const row = isShrine ? Object.keys(MAP_PALETTES).length : Object.values(MAP_PALETTES).indexOf(pal);
+  const col = isShrine ? shrineVariants.indexOf(phase) : treeIndex;
+  const img = spriteImage(variant ? SHEETS.landmarkVariants : SHEETS.landmarks);
+  if (!img.complete || !img.naturalWidth) return null;
   const { size, x, y } = cell;
-  return atlas('prop:' + key + phase, size, size, ctx => {
+  return atlas('prop:' + key + ':' + (variant ? row + ':' + col : phase), size, size, ctx => {
     if (key === 'campfire') {
       const lift = [0, 7, 3, 10][phase];
       ctx.drawImage(img, x, y, size, 80, 0, 10 - lift, size, 70 + lift);
       ctx.drawImage(img, x, y + 80, size, 48, 0, 80, size, 48);
     } else {
-      ctx.drawImage(img, x, y, size, size, 0, 0, size, size);
-    }
-    if (key === 'raid-shrine') {
-      const tint = { Leaf: [66,193,95], Fire: [245,91,48], Water: [34,157,238], Stone: [187,141,79], Gale: [44,198,172], Glow: [173,110,248] };
-      const color = tint[phase] || tint.Water;
-      const pixels = ctx.getImageData(0, 0, size, size);
-      const data = pixels.data;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 2] - data[i] < 40) continue;
-        const light = data[i] / 255;
-        for (let c = 0; c < 3; c++) data[i+c] = color[c] * (data[i+2] / 255 - light) + light * 255;
-      }
-      ctx.putImageData(pixels, 0, 0);
-    }
-    if (['tree', 'pine', 'shrub'].includes(key)) {
-      // Remap leaf tones once, preserving bark and flowers.
-      const pixels = ctx.getImageData(0, 0, size, size);
-      const ramp = [pal.treeDark, pal.treeLeaf, pal.treeLight, pal.crown]
-        .map(hex => hex.match(/\w\w/g).map(v => parseInt(v, 16)));
-      const data = pixels.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const g = data[i + 1];
-        if (g <= data[i] || g <= data[i + 2]) continue;
-        const v = g / 85, k = Math.min(2, Math.floor(v));
-        for (let c = 0; c < 3; c++) data[i + c] = ramp[k][c] + (ramp[k + 1][c] - ramp[k][c]) * (v - k);
-      }
-      ctx.putImageData(pixels, 0, 0);
+      const sx = variant ? Math.max(0, isShrine && col < 0 ? 2 : col) * size : x;
+      const sy = variant ? Math.max(0, row) * size : y;
+      ctx.drawImage(img, sx, sy, size, size, 0, 0, size, size);
     }
   });
 }
@@ -239,7 +224,7 @@ export function drawProp(ctx, atlas, prop, pal, tick, clearedCount) {
 export function drawFloatingTag(ctx, wx, wy, label, active = false) {
   ctx.save();
   ctx.font = '20px bit, monospace';
-  const text = String(label).slice(0, 16);
+  const text = String(label).slice(0, 20);
   const w = Math.ceil(ctx.measureText(text).width) + 20;
   const x = Math.min(MAP_COLS * S - w - 3, Math.max(3, Math.round(wx + S / 2 - w / 2)));
   const y = Math.max(3, Math.round(wy - 48));

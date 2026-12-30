@@ -62,7 +62,7 @@ All new milestones reuse these completed `overhaul/v2-gen5-rpg` systems:
 
 ## Build Milestones
 
-- [ ] **Milestone 1 — Full-Screen Shell, Controls, 3-Wing Spawn Hub & Workout Lab**
+- [x] **Milestone 1 — Full-Screen Shell, Controls, 3-Wing Spawn Hub & Workout Lab**
   - `100dvw × 100dvh` live canvas, `Tap / D-Pad / Joystick` controls, floating RPG HUD + Trainer Card, walkable 3-wing Spawn Hub, and Workout Lab (custom programs + exercise/cardio logger).
 - [ ] **Milestone 2 — Fitathlon Multiplayer v1**
   - Customizable 1v1–8-player rulesets, 5 Fitathlon courses, Open Weight vs. Relative PR scoring, daily Gold Crown overlay on Trainer sprites, Fitathlon Points, Trophy Case, and Daily Rotating Prize Shop.
