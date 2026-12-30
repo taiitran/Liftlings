@@ -14,6 +14,10 @@ const COUNTER_DIALOGUE = {
 };
 
 export function playPavilionInteraction(target, { dialogue, db, openColosseum }) {
+  if (target.action === 'plaza-info') {
+    dialogue.play([{ speaker: 'Plaza Info', text: 'Welcome to the Multiplayer Plaza. Visit the Referee for Creature Versus. Fitathlon registration and the Prize Shop open in Part 2B.' }]);
+    return true;
+  }
   if (target.action === 'plaza-trophies') {
     const { bestStreak, colosseumWins, gauntletClears, versusWins, trophyEarned } = db.colosseum;
     dialogue.play([{

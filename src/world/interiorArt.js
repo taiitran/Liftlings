@@ -7,6 +7,24 @@ function rect(ctx, color, x, y, width, height) {
 
 export function paintInteriorFloor(ctx, map) {
   const gym = map.indoor === 'gym';
+  if (!gym) {
+    rect(ctx, '#000000', 0, 0, map.cols * S, map.rows * S);
+    for (let y = 1; y < map.rows - 1; y++) {
+      for (let x = 1; x < map.cols - 1; x++) {
+        rect(ctx, '#132044', x * S, y * S, S, S);
+        rect(ctx, (x + y) % 2 ? '#050816' : '#0a1228', x * S + 1, y * S + 1, S - 1, S - 1);
+        rect(ctx, '#162442', x * S + 4, y * S + 4, 13, 1);
+      }
+    }
+    rect(ctx, '#102a42', S, 0, 14 * S, S);
+    for (let y = 7; y < 40; y += 8) rect(ctx, '#155b78', S, y, 14 * S, 2);
+    for (const [x, y, w, h] of [[1, 4, 14, 1], [7, 4, 1, 5]]) {
+      rect(ctx, '#0b4158', x*S, y*S+15, w*S, h*S-30);
+      rect(ctx, '#22d3ee', x*S, y*S+20, w*S, h*S-40);
+      rect(ctx, '#67e8f9', x*S, y*S+22, w*S, 2);
+    }
+    return;
+  }
   for (const [gy, row] of map.tiles.entries()) {
     for (const [gx, tile] of row.entries()) {
       const x = gx * S, y = gy * S;
@@ -66,12 +84,61 @@ export function paintInteriorFloor(ctx, map) {
   }
 }
 
-export function drawInteriorProp(ctx, prop) {
+export function drawInteriorProp(ctx, prop, { stadium = false, tick = 0, reduced = false } = {}) {
   const x = prop.x * S, y = prop.y * S;
   const w = prop.w * S;
   const fill = (color, dx, dy, width, height) => rect(ctx, color, x + dx, y + dy, width, height);
   const steel = '#9bb1b6', dark = '#202530', brass = '#e1a95b', wood = '#9c654d';
+  if (stadium && prop.type.startsWith('gym-counter')) {
+    fill('#081829', 2, 10, w - 4, 38);
+    fill('#0e7490', 4, 13, w - 8, 28);
+    fill('#22d3ee', 6, 15, w - 12, 12);
+    fill('#67e8f9', 6, 12, w - 12, 4);
+    fill('#bbf7ff', 10, 17, Math.max(4, w - 32), 2);
+    if (prop.type === 'gym-counter-back') {
+      fill('#06132c', w/2 - 32, -34, 64, 43);
+      fill('#246288', w/2 - 29, -31, 58, 37);
+      fill('#081a35', w/2 - 26, -28, 52, 31);
+      fill('#22d3ee', w/2 - 20, -20, 40, 3);
+      fill('#facc15', w/2 - 12, -14, 24, 4);
+      fill('#67e8f9', w/2 - 5, -23, 10, 17);
+    }
+    return;
+  }
   switch (prop.type) {
+    case 'gym-obelisk':
+      fill('#596779', 2, 31, 44, 16);
+      fill('#c0ccda', 6, 29, 36, 4);
+      fill('#d97706', 12, -34, 24, 64);
+      fill('#facc15', 16, -42, 14, 68);
+      fill('#fff1a1', 17, -36, 3, 53);
+      break;
+    case 'gym-palm':
+      fill('#253d48', 11, 32, 26, 14);
+      fill('#b6814e', 15, 30, 18, 14);
+      fill('#93602c', 22, 5, 5, 28);
+      for (const [dx, dy, w, h] of [[2,2,20,5],[26,2,20,5],[7,-5,15,5],[25,-7,15,6],[18,-12,8,15]]) {
+        fill('#15803d', dx, dy, w, h);
+        fill('#4ade80', dx, dy, w, 2);
+      }
+      break;
+    case 'gym-fountain':
+      fill('#152a3b', 3, 29, 42, 14);
+      fill('#345364', 7, 27, 34, 9);
+      fill('#102239', 11, 30, 26, 8);
+      for (let i = 0; i < 5; i++) {
+        const shift = reduced ? 0 : Math.floor(tick / 8) % 3;
+        fill(i % 2 ? '#a3e635' : '#22d3ee', 8 + i * 7, 25 - (4 - Math.abs(2 - i)) * 5 + shift, 5, 3);
+      }
+      break;
+    case 'gym-kiosk':
+      fill('#081b38', 3, 4, 42, 43);
+      fill('#177c9b', 7, 8, 34, 29);
+      fill('#06142b', 10, 11, 28, 22);
+      fill('#67e8f9', 7, 5, 34, 4);
+      fill('#d2fbff', 14, 14, 20, 11);
+      fill('#22d3ee', 10, 36, 28, 4);
+      break;
     case 'gym-light': {
       const glow = ctx.createRadialGradient(x + 24, y + 31, 4, x + 24, y + 31, 90);
       glow.addColorStop(0, '#ffba6447');

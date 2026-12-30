@@ -12,9 +12,11 @@ import {
   getNearbyInteractable,
   getWorldTransition,
   formatInteractionPrompt,
+  getBuildingProximity,
   isCoachCounterCorner,
   HUB_PORTAL_ROUTES
 } from './maps.js';
+import { appearance } from '../data/wardrobe.js';
 import { dressed, actorFrame, characterFor, createAtlas, drawActor, drawEmoteBubble, drawFloatingTag, drawProp, spriteImage } from './sprites.js';
 import { drawInteriorProp } from './interiorArt.js';
 import { drawDeparture, durationForTransition } from './transitions.js';
@@ -103,7 +105,8 @@ export function createOverworldEngine({
   const npcs = new Map();
   for (const prop of map.props) {
     if (staffById.has(prop.id) || ['rival', 'master', 'professor', 'captain'].includes(prop.type)) {
-      const npc = prop.type === 'rival' ? rival : characterFor(prop.type);
+      const looks = { 'plaza-prizes': { gender: 'girl', hairStyle: 'pony', hairColor: 'violet', outfit: 'jacket' }, 'plaza-fitathlon': { gender: 'boy', hairStyle: 'spikes', hairColor: 'gold', outfit: 'track' }, 'plaza-referee': { gender: 'boy', hairStyle: 'fade', hairColor: 'lagoon', outfit: 'gi' } };
+      const npc = prop.type === 'rival' ? rival : dressed(characterFor(prop.type), looks[prop.id] ? appearance(looks[prop.id]) : null);
       npcs.set(prop, npc);
     }
   }
@@ -255,8 +258,8 @@ export function createOverworldEngine({
   }
 
   function syncInteractionPrompt(hide = false) {
-    const prompt = hide || player.moving || departure || counterVisit || isBlocked()
-      ? null : formatInteractionPrompt(nearby());
+    const prompt = hide || departure || counterVisit || isBlocked()
+      ? null : (!player.moving && formatInteractionPrompt(nearby())) || getBuildingProximity(map, player);
     if (prompt === lastPrompt) return;
     lastPrompt = prompt;
     onInteractionPrompt(prompt);
@@ -628,7 +631,7 @@ export function createOverworldEngine({
       } else if (prop.type.startsWith('gym-')) {
         entities.push({
           y: prop.type === 'gym-light' || prop.type === 'gym-exit-mat' ? -1 : y + ((prop.h || 1) - 1) * TILE_SIZE - 1,
-          draw: () => drawInteriorProp(ctx, prop)
+          draw: () => drawInteriorProp(ctx, prop, { stadium: map.indoor === 'lobby', tick, reduced })
         });
       } else {
         entities.push({

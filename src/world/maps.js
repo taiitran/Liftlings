@@ -247,9 +247,13 @@ export function createInteriorMap(id) {
     furnish('decor-dumbbell-rack', 13, 3);
   } else {
     counter('plaza-fitathlon', 'band-tide', 'Fitathlon Announcer', 7, 2);
-    counter('plaza-prizes', 'tuft-plum', 'Prize Shopkeeper', 3, 6);
-    station('plaza-trophies', 'Trophy Case', 'gym-trophy-case', 12, 1);
-    counter('plaza-referee', 'cap-ember', 'Creature Versus Referee', 12, 6);
+    counter('plaza-prizes', 'tuft-plum', 'Prize Shopkeeper', 2, 2);
+    station('plaza-trophies', 'Trophy Case', 'gym-kiosk', 12, 7);
+    station('plaza-info', 'Plaza Info', 'gym-kiosk', 3, 7);
+    counter('plaza-referee', 'cap-ember', 'Creature Versus Referee', 12, 2);
+    for (const x of [1, 14]) furnish('gym-obelisk', x, 1);
+    for (const x of [1, 14]) furnish('gym-palm', x, 5);
+    for (const x of [5, 10]) furnish('gym-fountain', x, 6);
   }
   interactables.push(threshold(workout ? 'workout-exit' : 'plaza-exit', 'Exit Mat', 7, 9, 'down'));
   const map = {
@@ -757,13 +761,13 @@ export function getNearbyInteractable(map, x, y, dir) {
 const PROMPT_ACTIONS = {
   'workout-lab': 'Enter', 'story-gate': 'Enter', 'multiplayer-plaza': 'Enter',
   'workout-exit': 'Exit', 'plaza-exit': 'Exit', 'hub-gate': 'Return',
-  train: 'Train', board: 'Read', match: 'Check', ferry: 'Sail',
+  'story-gate': 'Warp', train: 'Train', board: 'Read', match: 'Check', ferry: 'Sail',
   'return-camp': 'Return', plaza: 'Enter', raid: 'Inspect', colosseum: 'Enter',
   professor: 'Talk', master: 'Talk', rival: 'Talk', card: 'Check',
   'wild-route': 'Read', account: 'Check', emotes: 'Emote',
   'lab-coach': 'Talk', 'lab-today': 'Check', 'lab-progress': 'View',
   'lab-lift': 'Log Lifts', 'lab-cardio': 'Log Cardio', 'lab-recovery': 'Heal',
-  'plaza-fitathlon': 'Talk', 'plaza-prizes': 'Talk', 'plaza-trophies': 'Inspect', 'plaza-referee': 'Talk'
+  'plaza-info': 'Check', 'plaza-fitathlon': 'Talk', 'plaza-prizes': 'Talk', 'plaza-trophies': 'Inspect', 'plaza-referee': 'Talk'
 };
 
 export function formatInteractionPrompt(target) {
@@ -834,4 +838,16 @@ export function findApproachPath(map, startX, startY, interactable) {
     if (p && (!best || p.length < best.length)) best = p;
   }
   return best;
+}
+
+export function getBuildingProximity(map, { x, y }) {
+  if (map.indoor) return null;
+  const ids = ['workout-lab', 'story-gate', 'multiplayer-plaza', 'hub-gate', 'plaza-gate', 'camp-gate', 'training-hall', 'dojo-door', 'colosseum-gate'];
+  return (map.interactables || []).filter(it => ids.includes(it.id))
+    .map(it => ({ it, distance: Math.abs(it.x - x) + Math.abs(it.y - y) }))
+    .filter(entry => entry.distance <= 3)
+    .sort((a, b) => a.distance - b.distance)[0]?.it.title
+    || (map.interactables || []).filter(it => ids.includes(it.id))
+      .map(it => ({ it, distance: Math.abs(it.x - x) + Math.abs(it.y - y) }))
+      .filter(entry => entry.distance <= 3).sort((a, b) => a.distance - b.distance)[0]?.it.label || null;
 }

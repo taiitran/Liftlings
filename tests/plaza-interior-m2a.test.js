@@ -9,7 +9,7 @@ import { createOverworldEngine } from '../src/world/engine.js';
 import { findOpenFollowerTile } from '../src/world/followerTrail.js';
 import {
   canMoveTo, createGroveCampMap, createGrovePlazaMap, createInteriorMap, createIslandMap, createSpawnHubMap,
-  findPath, getFacingTile, getInteractionPrompt, getNearbyInteractable, getPortalEntranceAt, getWorldTransition,
+  findPath, findApproachPath, getBuildingProximity, getFacingTile, getInteractionPrompt, getNearbyInteractable, getPortalEntranceAt, getWorldTransition,
   HUB_PORTAL_ROUTES, MULTIPLAYER_LOBBY, SPAWN_HUB, TILE_SIZE, WORKOUT_LAB
 } from '../src/world/maps.js';
 
@@ -150,7 +150,7 @@ test('pavilion counters accept only reachable aligned spots and keep staff gates
     }
     assert.deepEqual(aligned.sort((a, b) => a.y - b.y || a.x - b.x),
       [...npc.triggerTiles].sort((a, b) => a.y - b.y || a.x - b.x));
-    assert.ok(aligned.length >= 4);
+    assert.ok(aligned.length >= 3);
     assert.equal(getNearbyInteractable(map, front.x, front.y + 1, 'up'), null);
     assert.equal(getNearbyInteractable(map, front.x + front.w - 1, front.y + 1, 'up'), null);
   }
@@ -192,4 +192,30 @@ test('the Referee aligns before dialogue and only Yes opens the existing Versus 
   assert.equal(dialogue.isOpen(), false);
   assert.match(lobby, /aria-selected="true"[^>]+data-col="tab:versus"/);
   engine.destroy();
+});
+
+test('building names appear by proximity without triggering entry', t => {
+  const { makeCanvas } = mockBrowser(t);
+  const map = createSpawnHubMap();
+  const prompts = [], transitions = [];
+  const engine = createOverworldEngine({ map, canvas: makeCanvas(map.cols, map.rows),
+    initialPos: { x: 4, y: 7, dir: 'down' },
+    onInteractionPrompt: value => prompts.push(value), onTransition: value => transitions.push(value) });
+  assert.equal(prompts.at(-1), 'Workout Lab');
+  assert.equal(getBuildingProximity(map, { x: 4, y: 7 }), 'Workout Lab');
+  engine.moveDir('down');
+  engine.moveDir('down');
+  assert.equal(prompts.at(-1), null);
+  assert.deepEqual(transitions, []);
+  engine.destroy();
+});
+
+test('top counters and both kiosks have reachable tap approaches', () => {
+  const map = createInteriorMap(MULTIPLAYER_LOBBY);
+  assert.equal(new Set(map.counterStaff.map(npc => npc.type)).size, 3);
+  assert.ok(map.counterStaff.every(npc => npc.y === 2));
+  for (const id of ['plaza-prizes', 'plaza-fitathlon', 'plaza-referee', 'plaza-info', 'plaza-trophies']) {
+    const target = map.interactables.find(it => it.id === id);
+    assert.ok(findApproachPath(map, map.spawn.x, map.spawn.y, target)?.length, id);
+  }
 });

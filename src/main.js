@@ -1578,6 +1578,7 @@ function camp() {
       onInteract: handleWorldInteract,
       onInteractionPrompt: text => {
         interactionLabel.textContent = text ?? '';
+        interactionPrompt.classList.toggle('proximity', Boolean(text && !text.includes(' · ')));
         interactionPrompt.hidden = !text;
       },
       onTransition: handleWorldTransition,

@@ -2105,3 +2105,7 @@ body:has(#world-controls:is([data-control-mode="dpad"],[data-control-mode="joyst
 .wl-volume-chart meter::-webkit-meter-bar { background: #141824; border-color: #465577; }
 .wl-volume-chart meter::-webkit-meter-optimum-value { background: #e1ac64; }
 .wl-volume-chart meter::-moz-meter-bar { background: #e1ac64; }
+
+#world-interaction.proximity kbd { display: none; }
+@media (prefers-reduced-motion: no-preference) { #world-interaction:not([hidden]) { animation: prompt-appear 140ms ease-out; } }
+@keyframes prompt-appear { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
