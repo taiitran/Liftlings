@@ -1,3 +1,4 @@
+import { cameraAxis, cameraViewport, worldToScreen } from '../src/world/camera.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildPartyBattleTeam } from '../src/battle/engine.js';
@@ -190,7 +191,14 @@ function coachTestBrowser(t, reduced = true) {
   };
   return {
     canvas, frame: ms => frame(performance.now() + ms), events, eventTarget,
-    tap: (x, y) => canvasEvents.get('click')({ clientX: (x + .5) * 48, clientY: (y + .5) * 48 })
+    tap: (x, y) => {
+      const rect = canvas.getBoundingClientRect();
+      const viewport = cameraViewport(rect.width, rect.height, 1);
+      const cameraX = cameraAxis(0, viewport.viewW, 16 * 48, viewport.scale);
+      const cameraY = cameraAxis(0, viewport.viewH, 10 * 48, viewport.scale);
+      const point = worldToScreen((x + .5) * 48, (y + .5) * 48, rect, viewport, cameraX, cameraY);
+      canvasEvents.get('click')({ clientX: point.x, clientY: point.y });
+    }
   };
 }
 

@@ -1,3 +1,7 @@
+import {
+  CARDIO_PRESETS, POWER_LIFTS, STRENGTH_EQUIPMENT, VOLUME_PRESETS, fitathlonPowerLifts
+} from '../training/fitathlonCourses.js';
+import { fitathlonLogModes, FITATHLON_EVENTS } from '../training/fitathlon.js';
 // Phase 6F.2: Fast Workout & Weight Logger Modal (UI builder + draft helpers).
 // Pure rendering module — zero ctx.getImageData().
 
@@ -22,6 +26,24 @@ import { esc } from './kit.js';
 
 export const newWorkoutExercise = () => ({ name: '', mode: 'weighted', sets: 3, reps: 10, weight: 0 });
 const formatRecordWeight = weight => `${weight.toLocaleString('en-US', { maximumFractionDigits: 1 })} lbs`;
+
+export function fitathlonExerciseOptions(rules, course) {
+  if (course === 'power') return Object.fromEntries(fitathlonPowerLifts(rules).map(id => [id, POWER_LIFTS[id].name]));
+  if (course === 'stamina') return Object.fromEntries(Object.entries(CARDIO_PRESETS).map(([id, preset]) => [id, preset.name]));
+  const lifts = Object.entries(VOLUME_PRESETS).filter(([, lift]) => rules.volumeEquipment !== 'free' || lift.equipment !== 'machine');
+  return { ...Object.fromEntries(lifts.map(([id, lift]) => [id, lift.name])), custom: 'Custom strength lift' };
+}
+
+export function newFitathlonExercise(rules, course, choice = Object.keys(fitathlonExerciseOptions(rules, course))[0]) {
+  if (course === 'stamina') {
+    const { name, fields } = CARDIO_PRESETS[choice];
+    return { name, mode: 'cardio', course, cardioPreset: choice, minutes: 25,
+      ...Object.fromEntries(Object.entries(fields).map(([key, [, value]]) => [key, value])) };
+  }
+  const lift = VOLUME_PRESETS[choice];
+  return { ...newWorkoutExercise(), course, preset: choice, name: lift?.name || '',
+    equipment: lift?.equipment || 'free', reps: course === 'power' ? 1 : 10 };
+}
 
 export function createWorkoutDraft(split = 'push', session = null) {
   const safeSplit = normalizeSplitId(split);
@@ -166,7 +188,7 @@ function renderHistory(logs, { summary = true } = {}) {
           <span>${esc(log.date)} · ${formatVolume(log.tonnage)}${log.cardioMinutes ? ' · ' + log.cardioMinutes + ' min' : ''}</span>
         </summary>
         <ul>${log.exercises.map(ex => `<li>${esc(ex.name)} · ${ex.mode === 'cardio'
-          ? ex.minutes + ' min' + (ex.distanceMiles ? ' · ' + ex.distanceMiles + ' mi' : '')
+          ? ex.minutes + ' min' + (ex.distanceMiles ? ' · ' + ex.distanceMiles + ' mi' : '') + (ex.calories ? ' · ' + ex.calories + ' kcal' : '')
           : ex.sets + ' × ' + ex.reps + (ex.mode === 'weighted' ? ' × ' + ex.weight + ' lbs' : '')}</li>`).join('')}</ul>
       </details>`;
   return `
@@ -212,7 +234,55 @@ function renderProgress(logs) {
     ${renderHistory(logs, { summary: false })}`;
 }
 
-export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('push'), { leagueMode = 'open', tab = 'log', editor = null } = {}) {
+const selectable = (choices, selected) => Object.entries(choices).map(([value, label]) =>
+  `<option value="${esc(value)}"${selected === value ? ' selected' : ''}>${esc(label)}</option>`).join('');
+
+function renderFitathlonLogger(draft, rules) {
+  const course = rules.course || rules.events[0];
+  const modes = fitathlonLogModes({ events: [course] });
+  const presets = fitathlonExerciseOptions(rules, course);
+  const helper = {
+    power: 'Best set per preset lift counts. Use 1–8 reps and log the weight in pounds.',
+    volume: 'Log up to 35 working sets per day. Enter dumbbell weight per hand.',
+    stamina: 'Choose a cardio template and enter its duration and intensity.'
+  }[course];
+  const numeric = (idx, ex, field, label, step = 'any') =>
+    `<label><span>${label}</span><input type="number" class="wl-input" inputmode="decimal" step="${step}"
+      data-wl-field="${field}" data-wl-idx="${idx}" value="${esc(ex[field] ?? '')}"></label>`;
+  return `<h3>${FITATHLON_EVENTS[course]}</h3>
+    ${rules.events.length === 3 ? `<div class="wl-split-row" role="group" aria-label="Fitathlon course">
+      ${rules.events.map(event => `<button class="col-btn sm" type="button" data-wl="course:${event}"
+        aria-pressed="${event === course}">${FITATHLON_EVENTS[event]}</button>`).join('')}
+    </div>` : ''}
+    <p class="small-note">${helper}</p>
+    <div class="wl-ex-list">${draft.exercises.map((ex, idx) => `<div class="wl-ex-row" data-wl-idx="${idx}">
+      <div class="wl-ex-top"><label>Preset<select class="wl-input" data-wl-field="preset" data-wl-idx="${idx}"
+        aria-label="${course === 'stamina' ? 'Cardio' : 'Lift'} preset ${idx + 1}">
+        ${selectable(presets, ex.cardioPreset || ex.preset)}</select></label>
+        <button type="button" class="wl-rm-btn" data-wl="remove:${idx}" aria-label="Remove exercise ${idx + 1}"
+          ${draft.exercises.length === 1 ? 'disabled' : ''}>✕</button></div>
+      ${ex.preset === 'custom' ? `<div class="wl-ex-nums">
+        <label><span>Exercise name</span><input class="wl-input" data-wl-field="name" data-wl-idx="${idx}"
+          maxlength="${SANITY_CAPS.maxExerciseNameLen}" value="${esc(ex.name)}"></label>
+        <label><span>Equipment</span><select class="wl-input" data-wl-field="equipment" data-wl-idx="${idx}">
+          ${selectable(Object.fromEntries(Object.entries(STRENGTH_EQUIPMENT).filter(([id]) => rules.volumeEquipment !== 'free' || id !== 'machine')), ex.equipment)}
+        </select></label></div>` : ''}
+      <div class="wl-ex-nums">
+      ${modes.includes('cardio') ? numeric(idx, ex, 'minutes', 'Minutes') + Object.entries(CARDIO_PRESETS[ex.cardioPreset].fields)
+        .map(([field, [label]]) => numeric(idx, ex, field, label)).join('') :
+        numeric(idx, ex, 'sets', 'Sets', '1') + numeric(idx, ex, 'reps', 'Reps', '1') + numeric(idx, ex, 'weight', 'Weight (lbs)')}
+      </div>
+      <p class="wl-fit-error" data-wl-error="${idx}" role="alert" hidden></p>
+    </div>`).join('')}</div>
+    <div class="wl-actions">
+      <button type="button" class="col-btn sm" data-wl="add:${modes[0]}" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>
+        ${modes.includes('cardio') ? '+ Cardio' : '+ Lift'}</button>
+      <button type="button" class="col-btn" data-wl="close">Back to lobby</button>
+      <button type="button" class="col-btn gold" data-wl="save">Save Workout Log →</button>
+    </div>`;
+}
+
+export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('push'), { leagueMode = 'open', tab = 'log', editor = null, courseFilter = null } = {}) {
   const power = computePlayerTrainingPower(db, { leagueMode });
   return `
     <div class="col-shell wl-shell">
@@ -224,24 +294,26 @@ export function renderWorkoutLoggerModal(db = {}, draft = createWorkoutDraft('pu
         </div>
       </header>
       <nav class="col-tabs wl-tabs" aria-label="Workout Lab">
-        ${Object.entries({ today: 'Today', programs: 'Programs', log: 'Log Workout', progress: 'Progress', history: 'History' }).map(([id, label]) => `
+        ${Object.entries(courseFilter ? { log: 'Log Workout' } : { today: 'Today', programs: 'Programs', log: 'Log Workout', progress: 'Progress', history: 'History' }).map(([id, label]) => `
           <button type="button" class="col-tab ${tab === id ? 'is-active' : ''}" aria-pressed="${tab === id}" data-wl="tab:${id}">${label}</button>
         `).join('')}
       </nav>
-      <div class="col-body wl-body">
+      <div class="col-body wl-body${courseFilter ? ' wl-fitathlon' : ''}">
         <div id="wl-status" role="status"></div>
         ${{
           today: () => renderToday(db),
           programs: () => renderPrograms(db, editor),
           history: () => renderHistory(db.workoutLogs || []),
           progress: () => renderProgress(db.workoutLogs || []),
-          log: () => renderWorkoutLog(draft)
+          log: () => renderWorkoutLog(draft, courseFilter)
         }[tab]()}
       </div>
     </div>`;
 }
 
-function renderWorkoutLog(draft) {
+function renderWorkoutLog(draft, courseFilter) {
+  if (courseFilter) return renderFitathlonLogger(draft, courseFilter);
+  const modes = ['weighted', 'bodyweight', 'cardio'];
   const totals = calculateSessionTotals(draft.exercises);
   return `
         <div class="wl-section">
@@ -261,8 +333,8 @@ function renderWorkoutLog(draft) {
           <div class="wl-sec-head">
             <div class="wl-label">Exercises</div>
             <div class="wl-add-btns">
-              <button type="button" class="col-btn sm" data-wl="add:weighted" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Lift</button>
-              <button type="button" class="col-btn sm" data-wl="add:cardio" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Cardio</button>
+              ${modes.includes("weighted") ? `<button type="button" class="col-btn sm" data-wl="add:weighted" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Lift</button>` : ""}
+              ${modes.includes("cardio") ? `<button type="button" class="col-btn sm" data-wl="add:cardio" ${draft.exercises.length >= SANITY_CAPS.maxExercisesPerSession ? 'disabled' : ''}>+ Cardio</button>` : ""}
             </div>
           </div>
 
@@ -277,9 +349,9 @@ function renderWorkoutLog(draft) {
                   <div class="wl-ex-top">
                     <input type="text" class="wl-input wl-name" data-wl-field="name" data-wl-idx="${idx}" value="${esc(ex.name || '')}" placeholder="Exercise name" maxlength="${SANITY_CAPS.maxExerciseNameLen}" aria-label="Exercise name ${idx + 1}">
                     <select class="wl-input wl-mode" data-wl-field="mode" data-wl-idx="${idx}" aria-label="Mode for exercise ${idx + 1}">
-                      <option value="weighted"${ex.mode === 'weighted' ? ' selected' : ''}>Weighted (lbs)</option>
-                      <option value="bodyweight"${ex.mode === 'bodyweight' ? ' selected' : ''}>Bodyweight</option>
-                      <option value="cardio"${ex.mode === 'cardio' ? ' selected' : ''}>Cardio (min)</option>
+                      ${modes.includes("weighted") ? `<option value="weighted"${ex.mode === 'weighted' ? ' selected' : ''}>Weighted (lbs)</option>` : ""}
+                      ${modes.includes("bodyweight") ? `<option value="bodyweight"${ex.mode === 'bodyweight' ? ' selected' : ''}>Bodyweight</option>` : ""}
+                      ${modes.includes("cardio") ? `<option value="cardio"${ex.mode === 'cardio' ? ' selected' : ''}>Cardio (min)</option>` : ""}
                     </select>
                     <button type="button" class="wl-rm-btn" data-wl="remove:${idx}" aria-label="Remove exercise ${idx + 1}" ${draft.exercises.length <= 1 ? 'disabled' : ''}>✕</button>
                   </div>
@@ -287,6 +359,7 @@ function renderWorkoutLog(draft) {
                     ? `<div class="wl-ex-nums is-cardio">
                         <label><span>Minutes</span><input type="number" class="wl-input" inputmode="numeric" min="1" max="${SANITY_CAPS.maxCardioMinutes}" data-wl-field="minutes" data-wl-idx="${idx}" value="${esc(ex.minutes ?? 30)}"></label>
                         <label><span>Distance (mi)</span><input type="number" class="wl-input" inputmode="decimal" min="0" max="${SANITY_CAPS.maxCardioDistanceMiles}" step="0.01" data-wl-field="distanceMiles" data-wl-idx="${idx}" value="${esc(ex.distanceMiles ?? '')}"></label>
+                        <label><span>Calories (kcal)</span><input type="number" class="wl-input" inputmode="numeric" min="0" max="${SANITY_CAPS.maxCardioCalories}" data-wl-field="calories" data-wl-idx="${idx}" value="${esc(ex.calories ?? '')}"></label>
                         <label><span>Intensity</span>
                           <select class="wl-input" data-wl-field="intensity" data-wl-idx="${idx}">
                             ${INTENSITY_LEVELS.map(lv => `<option value="${lv.id}"${ex.intensity === lv.id ? ' selected' : ''}>${lv.label}</option>`).join('')}

@@ -1,4 +1,5 @@
 import { paintDoll, paintPartner } from './doll.js';
+import { drawTrainerCrown } from './goldCrown.js';
 import { computeMotionTransform, drawLiftling, getLiftlingImage } from './partnerArt.js';
 import { CHARACTERS, LANDMARKS, SHEETS, trainerSprite } from '../data/sprites.js';
 import { MAP_COLS, MAP_PALETTES, TILE_SIZE as S } from './maps.js';
@@ -152,7 +153,9 @@ export function drawActor(ctx, atlas, actor, wx, wy, dir, frame, bob = 0, anim =
   shadow(ctx, x, base - 3, partner ? 38 : 30, 10);
   // Mana Seed stand feet sit at y=34 in the 36px cell; nudge down 3px onto the ground shadow.
   const footOffset = partner ? 0 : 3;
-  ctx.drawImage(image, x - size / 2, base - size + footOffset + bob, size, size);
+  const cellY = base - size + footOffset + bob;
+  ctx.drawImage(image, x - size / 2, cellY, size, size);
+  if (!partner && anim?.crowned) drawTrainerCrown(ctx, x, cellY, size, actor.look, dir, frame);
 }
 
 const propSizes = {

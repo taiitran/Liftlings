@@ -1,5 +1,6 @@
 import { gearFor } from '../data/wardrobe.js';
 import { restoreWardrobe } from './wardrobe.js';
+import { sanitizeFitathlon } from './fitathlon.js';
 import { DEFAULT_REGION_ID, getRegionById } from '../data/plans/index.js';
 import { validateCartridge } from '../data/plans/cartridge.js';
 import { createStory, hydrateStory, sanitizeRival, sanitizeTrainer } from './campaign.js';
@@ -34,7 +35,7 @@ import {
 } from '../training/workoutLog.js';
 
 export const SAVE_KEY = 'liftlings.v1';
-export const SAVE_SCHEMA_VERSION = 15;
+export const SAVE_SCHEMA_VERSION = 17;
 
 export const VALID_DIRS = ['up', 'down', 'left', 'right'];
 export const VALID_MAPS = [SPAWN_HUB, ...STORY_MAPS, WORKOUT_LAB, MULTIPLAYER_LOBBY];
@@ -552,6 +553,7 @@ export function createDefaultSave(defaultStart = '2026-12-28') {
     arenaWins: 0,
     colosseum: createDefaultColosseumState(),
     workoutLogs: [],
+    fitathlon: sanitizeFitathlon(),
     workoutRoutines: [],
     activeWorkoutProgram: sanitizeActiveWorkoutProgram(),
     trainingSnapshot: summarizeRollingWindow([]),
@@ -644,6 +646,7 @@ export function migrateSave(raw, defaultStart = '2026-12-28') {
     isLegacy
   });
   migrated.trainingSnapshot = summarizeRollingWindow(migrated.workoutLogs);
+  migrated.fitathlon = sanitizeFitathlon((raw.schemaVersion || 1) >= 16 ? raw.fitathlon : null, migrated.workoutLogs);
   migrated.badges = backfillBadgesFromSave({ ...migrated, badges: raw.badges });
   migrated.trainerName = migrated.trainer.name;
   migrated.story = hydrateStory(raw.story, migrated, hasSaveProgress(migrated));
@@ -775,6 +778,7 @@ function saveFingerprint(save) {
     colosseum: s.colosseum || createDefaultColosseumState(),
     settings: s.settings,
     workoutLogs: s.workoutLogs,
+    fitathlon: s.fitathlon,
     workoutRoutines: s.workoutRoutines,
     activeWorkoutProgram: s.activeWorkoutProgram,
     versusRecords: Object.entries(s.versusRecords || {})

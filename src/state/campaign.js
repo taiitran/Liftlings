@@ -1,3 +1,4 @@
+import { defaultDotsDivision, validBodyweightLbs, validDotsDivision } from '../training/weighIn.js';
 import { appearance, legacyStyle } from '../data/wardrobe.js';
 import { CHAPTERS, GUILD_TITLES, RIVAL_TYPES, TRAINER_ACCENTS } from '../data/campaign.js';
 import { allEntries, getTotalBadges, totalSets } from './selectors.js';
@@ -11,9 +12,13 @@ const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 const timestamp = value => count(value) <= 8.64e15 ? count(value) : 0;
 
 export function sanitizeTrainer(raw, legacyName) {
+  const look = appearance(raw?.appearance, { style: raw?.style, accent: raw?.accent });
   return {
     name: cleanName(raw?.name, cleanName(legacyName, 'Trainer', 24), 24),
-    appearance: appearance(raw?.appearance, { style: raw?.style, accent: raw?.accent }),
+    appearance: look,
+    bodyweightLbs: validBodyweightLbs(raw?.bodyweightLbs) ? raw.bodyweightLbs : null,
+    dotsDivision: validDotsDivision(raw?.dotsDivision) ? raw.dotsDivision : defaultDotsDivision(look.gender),
+    weighInEditedAt: timestamp(raw?.weighInEditedAt),
     appearanceEditedAt: timestamp(raw?.appearanceEditedAt ?? raw?.editedAt),
     identityEditedAt: timestamp(raw?.identityEditedAt ?? raw?.editedAt),
     style: legacyStyle(raw?.style) || 'cap',

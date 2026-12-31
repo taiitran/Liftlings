@@ -8,6 +8,7 @@ export const CLOUD_SYNC_KEY = 'liftlings.cloudSync';
 
 function needsProgressMerge(local, cloud) {
   return local.trainer.editedAt > cloud.trainer.editedAt || local.rival.editedAt > cloud.rival.editedAt
+    || local.trainer.weighInEditedAt > cloud.trainer.weighInEditedAt
     || local.trainer.identityEditedAt > cloud.trainer.identityEditedAt
     || local.rival.identityEditedAt > cloud.rival.identityEditedAt
     || local.trainer.appearanceEditedAt > cloud.trainer.appearanceEditedAt
@@ -22,6 +23,12 @@ function needsProgressMerge(local, cloud) {
       const other = cloud.workoutRoutines.find(item => item.id === routine.id);
       return !other || routine.updatedAt > other.updatedAt || (routine.updatedAt === other.updatedAt && routine.deleted && !other.deleted);
     })
+    || local.fitathlon.lobbyUpdatedAt > cloud.fitathlon.lobbyUpdatedAt
+    || local.fitathlon.crownClearedAt > cloud.fitathlon.crownClearedAt
+    || local.fitathlon.matchHistory.some(match => !cloud.fitathlon.matchHistory.some(other => match.id === other.id))
+    || local.fitathlon.workoutCredits.some(credit => !cloud.fitathlon.workoutCredits.some(other => credit.id === other.id))
+    || Object.entries(local.fitathlon.shopPurchasesByDate).some(([date, receipts]) =>
+      Object.keys(receipts).some(id => !cloud.fitathlon.shopPurchasesByDate[date]?.[id]))
     || Object.keys(local.purchases).some(id => !cloud.purchases[id])
     || local.roster.some(inst => {
       const other = cloud.roster.find(r => r.uid === inst.uid);

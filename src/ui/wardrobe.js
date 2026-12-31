@@ -72,7 +72,7 @@ const directions = ['down', 'right', 'up', 'left'];
 function gearChoices(slot, locks, gender) {
   const opts = slot === 'outfit' ? {} : { none: 'None' };
   for (const [id, item] of Object.entries(GEAR)) {
-    const available = locks ? !locks[id] : !item.cost && !item.badges && !item.visits && !item.stamps && !item.chapters;
+    const available = locks ? !locks[id] : !item.cost && !item.badges && !item.visits && !item.stamps && !item.chapters && !item.fitathlon;
     if (slot === item.slot && available) opts[id] = OUTFITS[gender][id] || item.label;
   }
   return opts;
@@ -151,7 +151,7 @@ export function updatePreview(form, input) {
     hair.replaceChildren(...Object.entries(HAIR[input.value]).map(([id, label]) => new Option(label, id, false, id === selected)));
     const outfit = area.querySelector('select[name$=".outfit"]');
     if (outfit) {
-      for (const option of outfit.options) option.textContent = OUTFITS[input.value][option.value];
+      for (const option of outfit.options) option.textContent = OUTFITS[input.value][option.value] || GEAR[option.value]?.label || option.textContent;
     }
   }
   const fields = Object.fromEntries(new FormData(form));

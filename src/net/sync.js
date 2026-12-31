@@ -3,6 +3,7 @@ import { GUILD_TITLES } from '../data/campaign.js';
 import { getPlazaTitleMeta, getWeeklyTitan, RAID_BOSS_MAX_HP, RAID_STRIKE_DAMAGE } from '../data/raids.js';
 import { SAVE_SCHEMA_VERSION } from '../state/schema.js';
 import { getCount, getLeadLiftling, getLevel, getStage, getTotalBadges, getTrainerRank } from '../state/selectors.js';
+import { fitathlonId, sanitizeFitathlonSnapshot } from '../training/fitathlon.js';
 import { buildTrainingSnapshot } from '../training/versusPower.js';
 import { getSupabaseClient, isOnlineNow } from './supabase.js';
 
@@ -88,6 +89,24 @@ export async function upsertPublicProfile(userId, db, client = getSupabaseClient
     return error ? { ok: false, error: error.message } : { ok: true };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function fetchFitathlonProfiles(userId, client = getSupabaseClient()) {
+  if (!client || !userId || !isOnlineNow()) return [];
+  try {
+    const { data, error } = await client.from('profiles')
+      .select('user_id, trainer_name, training_snapshot')
+      .neq('user_id', userId).order('updated_at', { ascending: false }).limit(50);
+    if (error || !Array.isArray(data)) return [];
+    return data.filter(row => fitathlonId(row?.user_id) && row.user_id !== userId && row.training_snapshot?.fitathlon)
+      .map(row => ({
+        id: 'plaza-' + row.user_id,
+        name: String(row.trainer_name || 'Plaza Trainer').slice(0, 24),
+        snapshot: sanitizeFitathlonSnapshot(row.training_snapshot.fitathlon)
+      }));
+  } catch {
+    return [];
   }
 }
 

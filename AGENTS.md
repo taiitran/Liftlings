@@ -6,10 +6,8 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
 
 ## 1. Active Roadmap & Reuse Discipline
 - **Full Product Roadmap:** Read [PROJECT.md](PROJECT.md) for the complete 3-Wing Hub design, Story Mode gym/certificate progression, 100-creature Dex plan, and Fitathlon rules before starting any new milestone.
-- **Current Milestone:** **Milestone 1** — Full-Screen Video-Game Shell (`100dvw × 100dvh`), Switchable Controls (`Tap` / `D-Pad` / `Joystick` + Keyboard & Gamepad), Floating RPG HUD + Trainer Card, Walkable 3-Wing Spawn Hub, and Workout Lab.
+- **Current Milestone:** **Milestone 3 — Road to Mr. Olympia Story Mode** (8 Fitness Types, 8 Gyms → Certificates → Wardrobe gear unlocks, Rival showdown, Mr. Olympia Champion, 100-creature Dex schema).
 - **Upcoming Milestones:**
-  - **Milestone 2:** Fitathlon Multiplayer v1 (1v1–8-player custom rulesets, 5 courses, daily pixel Gold Crown, Fitathlon Points, Trophy Case, Daily Rotating Prize Shop).
-  - **Milestone 3:** Story Mode — *Road to Mr. Olympia* (8 Fitness Types, 8 Gyms → Certificates → Wardrobe gear unlocks, Rival showdown, Mr. Olympia Champion, 100-creature Dex schema).
   - **Milestone 4:** Multiplayer Creature Versus (1v1 Singles & 2v2 Doubles using Story-collected squads).
   - **Milestone 5:** 100-Creature Dex Expansion, custom Exercise sprite swap via `manifest.json`, and production merge to `main`.
 - **Reuse First (Mandatory):** Always inspect `src/` before writing code. Wrap, extend, and rewire existing modules (`src/world/doll.js`, `src/world/partnerArt.js`, `src/battle/`, `src/training/workoutLog.js`, `src/training/versusPower.js`, `src/ui/colosseum.js`, `src/ui/devMode.js`, `src/net/sync.js`) instead of rewriting working features.
@@ -20,7 +18,7 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
   - **Workout Lab:** Fast, practical gym tracker supporting preset/custom programs, weighted lifts (`Sets × Reps × Weight`), bodyweight/cardio logging, and anti-cheat sanity caps.
   - **Story Mode (Rest-Day & Cardio Friendly):** Standalone RPG campaign playable anytime without punishing missed workout days or decaying levels. Existing Region 1 data/starters stay intact and playable until Milestone 3 migrates them into the 8-Gym *Road to Mr. Olympia* circuit.
   - **Multiplayer Plaza (Fitathlon & Creature PvP):** Fitathlon explicitly rewards real workouts, weight lifted, total volume, and cardio across customizable rulesets (with an optional *Relative PR* fair-play toggle alongside *Open Weight*).
-- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 15`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
+- **Save Safety (`liftlings.v1`):** Preserve 100% backward compatibility with `liftlings.v1` (currently `schemaVersion: 17`) and Supabase cloud sync. Every schema addition requires a versioned migration, cloud merge handling, and automated fixture tests. Never commit real workout logs, personal backups, or secrets.
 - **Full-Screen, Mobile-First & Zero Canvas Readbacks:** Design for edge-to-edge full-screen play (`100dvw × 100dvh`, safe-area aware, `imageSmoothingEnabled = false`), large touch targets, `prefers-reduced-motion` support, and **ZERO runtime `ctx.getImageData()` calls** anywhere in the codebase (keeps Brave Shields canvas farbling safe).
 
 ## 3. Engineering & Verification Loop
@@ -63,10 +61,19 @@ Liftlings is a full-screen, mobile-first pixel-art monster RPG & real-world gym 
 - Counter NPCs require permanently locked staff gates, strictly aligned eye-to-eye interaction tiles with no corner triggers, and RPG dialogue before any feature opens.
 
 - `src/ui/gameShell.js` wraps the full-screen camera and reuses the battle pad for D-Pad and Joystick modes. The Pause Menu opens existing overlays. `src/world/maps.js` defines Spawn Hub entrances and Grove Camp's return gate. Legacy saves keep their saved zone. `public/landmark-variants.png` contains offline terrain palettes in map palette order (tree, pine, shrub columns) and raid shrine tints in the final row.
-- Schema v14 adds the control preference and private custom routines. Merge routines by ID and edit timestamp, retaining deletion records so a stale device cannot restore a deleted routine. Workout Lab uses the existing workout logs, preserves history for lifetime totals, and publishes only the existing rolling training summary to public profiles.
+- Schema v14 adds the control preference and private custom routines. Merge routines by ID and edit timestamp, retaining deletion records so a stale device cannot restore a deleted routine. Workout Lab uses existing workout logs and preserves history for lifetime totals. Public profiles carry training aggregates.
 - Milestone 1.5 adds `workout_lab_interior` and `multiplayer_plaza_interior`. Define exact doorway thresholds and southbound Exit Mats in `src/world/maps.js`. The overworld drives movement and follower placement, and `src/world/transitions.js` handles the iris and Story warp. Keep arrival tiles outside thresholds and respect reduced motion.
 - Schema v15 stores the last safe Story position and facing, active Workout Lab program, and Story squad condition. Merge each by its own edit timestamp. Physical lab stations and the HUD shortcut share the existing workout logger. Recovery clears HP loss and status for the active squad.
 
+
+
+## 10. Milestone 2B Final — Fitathlon
+
+- Preserve the Announcer’s Fitathlon Hub, Shopkeeper’s Daily Rotating Prize Shop, Trophy Case kiosk, locked counter gates, night-stadium interior, Trainer Crown and right-counter Creature Versus dialogue.
+- Fitathlon has three courses. Power uses the 2019 DOTS formula with a frozen weigh-in and the best eligible set per selected preset lift. Volume scores weighted strength tonnage using DOTS or Open Weight, with All Equipment (machines and sleds at 0.6×) or Free Weights Only. Cardio uses duration and intensity from five prescribed templates. Validate course inputs before saving. The HUD and Workout Lab stations keep their ordinary logging modes.
+- A Lobby Code joins a signed-in multiplayer waiting room. Every participant starts at zero, and only the waiting-room leader can edit rules or start with at least two players and readiness or explicit roster confirmation. Score eligible logs at or after the match start and within the exact 3h, 24h, 72h or 168h timer. Single Session also settles when everyone locks in. Tri-Event Cup adds 100/80/65/50/40/30/20/10 placement points and 25 All-Rounder points per qualifying trainer.
+- Schema v17 stores trainer weigh-ins with an independent edit timestamp and keeps v16 rewards, history, Crown and purchase receipts. Synthetic v16 lobbies retire on import. Supabase owns shared lobby membership, rules, match timestamps and chat. Publish score aggregates and the inspector’s Trainer Card and Story Party projection. Keep workout notes and exercise rows in the private save.
+- Filter chat on send and render. Use Mana Seed portraits and existing Liftling sprites. Fitathlon Dev Mode retains Crown and warp controls and can add or ready one local test player. A test player never enters a shared lobby.
 
 <!-- agy-fast:swarm-cli:start -->
 ## agy-fast Worker CLI (only when `mcp_agy-fast_fast_*` tools are absent)

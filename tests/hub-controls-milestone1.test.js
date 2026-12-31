@@ -157,3 +157,14 @@ test('version 13 fixture keeps the old map, party, visit history and training re
   assert.equal(save.workoutLogs[0].id, 'legacy');
   assert.equal(save.workoutLogs[0].cardioMinutes, 35);
 });
+
+test('empty warnings and overworld prompts cannot cover Settings or Trainer Card', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/styles/main.css', import.meta.url), 'utf8');
+  const { renderWeighInForm } = await import('../src/ui/weighIn.js');
+  const html = renderWeighInForm(createStore(storageFixture()).getDb().trainer);
+  assert.match(html, /<p class="warn" data-weigh-in-error role="status"><\/p>/);
+  assert.match(css, /\.warn:empty[\s\S]*?#toast:empty[\s\S]*?display:\s*none\s*!important/);
+  assert.match(css, /body:has\(dialog\[open\][^\n]*#world-interaction,[\s\S]*?#toast\s*\{\s*display:\s*none\s*!important/);
+  assert.match(css, /#world-interaction:has\(\[data-prompt-label\]:empty\)/);
+});

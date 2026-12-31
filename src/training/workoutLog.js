@@ -1,3 +1,5 @@
+import { fitathlonExerciseFields } from './fitathlonCourses.js';
+
 // Phase 6F.2: Fast Workout & Weight Logger core module.
 // Pure module — zero DOM dependencies, zero ctx.getImageData().
 
@@ -25,6 +27,7 @@ export const SANITY_CAPS = {
   maxExercisesPerSession: 16,
   maxCardioMinutes: 180,
   maxCardioDistanceMiles: 150,
+  maxCardioCalories: 5000,
   maxCountedSessionsPerDay: 2,
   maxExerciseNameLen: 48
 };
@@ -166,24 +169,31 @@ export function sanitizeExerciseEntry(raw = {}) {
     .trim()
     .slice(0, SANITY_CAPS.maxExerciseNameLen) || 'Exercise';
 
+  const fitathlon = fitathlonExerciseFields(raw);
   if (mode === 'cardio') {
-    const minutes = Math.round(clampNum(raw.minutes, 1, SANITY_CAPS.maxCardioMinutes, 20));
+    const maxMinutes = fitathlon.course === 'stamina' && fitathlon.cardioPreset ? 240 : SANITY_CAPS.maxCardioMinutes;
+    const minutes = maxMinutes === 240
+      ? clampNum(raw.minutes, Number.MIN_VALUE, maxMinutes, 20)
+      : Math.round(clampNum(raw.minutes, 1, maxMinutes, 20));
     const distanceMiles = Math.round(clampNum(raw.distanceMiles, 0, SANITY_CAPS.maxCardioDistanceMiles, 0) * 100) / 100;
+    const calories = Math.round(clampNum(raw.calories, 0, SANITY_CAPS.maxCardioCalories, 0));
     const intensityObj = INTENSITY_LEVELS.find(lv => lv.id === raw.intensity) || INTENSITY_LEVELS[1];
     const eqSets = Math.max(1, Math.min(10, Math.round(minutes / 10)));
     const eqVolume = Math.round(minutes * intensityObj.eqVolumePerMin);
     return {
-      name,
+      ...fitathlon, name,
       mode: 'cardio',
       minutes,
       ...(distanceMiles > 0 ? { distanceMiles } : {}),
+      ...(calories > 0 ? { calories } : {}),
       intensity: intensityObj.id,
       sets: eqSets,
       reps: 1,
       weight: 0,
       tonnage: 0,
       effectiveVolume: eqVolume,
-      capped: Number(raw.minutes) > SANITY_CAPS.maxCardioMinutes || Number(raw.distanceMiles) > SANITY_CAPS.maxCardioDistanceMiles
+      capped: raw.capped === true || Number(raw.minutes) > maxMinutes || Number(raw.distanceMiles) > SANITY_CAPS.maxCardioDistanceMiles
+        || Number(raw.calories) > SANITY_CAPS.maxCardioCalories
     };
   }
 
@@ -207,17 +217,18 @@ export function sanitizeExerciseEntry(raw = {}) {
     };
   }
 
-  const weight = Math.round(clampNum(rawWeight, 0, SANITY_CAPS.maxWeightLb, 0) * 10) / 10;
+  const safeWeight = clampNum(rawWeight, 0, SANITY_CAPS.maxWeightLb, 0);
+  const weight = fitathlon.course === 'power' || fitathlon.course === 'volume' ? safeWeight : Math.round(safeWeight * 10) / 10;
   const tonnage = Math.round(sets * reps * weight);
   return {
-    name,
+    ...fitathlon, name,
     mode: 'weighted',
     sets,
     reps,
     weight,
     tonnage,
     effectiveVolume: tonnage,
-    capped:
+    capped: raw.capped === true ||
       rawSets > SANITY_CAPS.maxSetsPerExercise ||
       rawReps > SANITY_CAPS.maxRepsPerSet ||
       rawWeight > SANITY_CAPS.maxWeightLb

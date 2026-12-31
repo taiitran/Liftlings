@@ -1,3 +1,4 @@
+import { cameraAxis, cameraViewport, screenToWorld, worldToScreen } from './camera.js';
 import {
   TILE_SIZE,
   MAP_PALETTES,
@@ -61,34 +62,36 @@ export function createOverworldEngine({
   onInteractionPrompt = () => {},
   getPeers = () => [],
   getSelfEmote = () => null,
+  hasTrainerCrown = () => false,
   onPeerClick = () => {}
 }) {
   const ctx = canvas.getContext('2d');
   const logicalW = map.cols * TILE_SIZE;
   const logicalH = map.rows * TILE_SIZE;
-  let viewW, viewH, zoom, pixelRatio;
+  let viewport;
+  let player = null;
   let cameraX = 0;
   let cameraY = 0;
-  const centerCamera = (position, viewport, size) => viewport >= size
-    ? (size - viewport) / 2
-    : Math.max(0, Math.min(size - viewport, position + TILE_SIZE / 2 - viewport / 2));
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    pixelRatio = window.devicePixelRatio || 1;
-    const width = rect.width || logicalW;
-    const height = rect.height || logicalH;
-    zoom = Math.max(Math.min(width / logicalW, height / logicalH),
-      Math.min(width / (8.8 * TILE_SIZE), height / ((map.indoor ? map.rows : 8) * TILE_SIZE)));
-    viewW = width / zoom;
-    viewH = height / zoom;
-    canvas.width = Math.round(width * pixelRatio);
-    canvas.height = Math.round(height * pixelRatio);
+    const width = canvas.clientWidth || rect.width || logicalW;
+    const height = canvas.clientHeight || rect.height || logicalH;
+    viewport = cameraViewport(width, height, window.devicePixelRatio);
+    if (canvas.width !== viewport.pixelWidth) canvas.width = viewport.pixelWidth;
+    if (canvas.height !== viewport.pixelHeight) canvas.height = viewport.pixelHeight;
     ctx.imageSmoothingEnabled = false;
+    if (player) {
+      cameraX = cameraAxis(player.renderX, viewport.viewW, logicalW, viewport.scale);
+      cameraY = cameraAxis(player.renderY, viewport.viewH, logicalH, viewport.scale);
+    }
   }
   resize();
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
-  observer?.observe(canvas);
+  observer?.observe(canvas.parentElement || canvas);
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  window.visualViewport?.addEventListener('resize', resize);
+  document.addEventListener('fullscreenchange', resize);
 
   const pal = MAP_PALETTES[map.theme] || MAP_PALETTES.verdant;
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -116,7 +119,7 @@ export function createOverworldEngine({
   const startY = Number.isInteger(initialPos?.y) && canMoveTo(map, initialPos.x, initialPos.y) ? initialPos.y : map.spawn.y;
   const startDir = initialPos?.dir || map.spawn.dir || 'down';
 
-  const player = {
+  player = {
     x: startX,
     y: startY,
     renderX: startX * TILE_SIZE,
@@ -130,6 +133,8 @@ export function createOverworldEngine({
   };
 
   const trail = createFollowerTrail(map, startX, startY, startDir);
+  cameraX = cameraAxis(player.renderX, viewport.viewW, logicalW, viewport.scale);
+  cameraY = cameraAxis(player.renderY, viewport.viewH, logicalH, viewport.scale);
   const fState = trail.getState();
   const follower = {
     dir: fState.dir,
@@ -335,12 +340,8 @@ export function createOverworldEngine({
 
   function screenPosition() {
     const rect = canvas.getBoundingClientRect();
-    const x = centerCamera(player.renderX, viewW, logicalW);
-    const y = centerCamera(player.renderY, viewH, logicalH);
-    return {
-      x: rect.left + (player.renderX + .5 * TILE_SIZE - x) * zoom,
-      y: rect.top + (player.renderY + .67 * TILE_SIZE - y) * zoom
-    };
+    return worldToScreen(player.renderX + .5 * TILE_SIZE, player.renderY + .67 * TILE_SIZE,
+      rect, viewport, cameraX, cameraY);
   }
 
   function moveDir(dir) {
@@ -380,8 +381,7 @@ export function createOverworldEngine({
     if (getControlMode() !== 'tap' || isBlocked() || destroyed || counterVisit) return;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const tapX = (ev.clientX - rect.left) / zoom + cameraX;
-    const tapY = (ev.clientY - rect.top) / zoom + cameraY;
+    const { x: tapX, y: tapY } = screenToWorld(ev.clientX, ev.clientY, rect, viewport, cameraX, cameraY);
     const gx = Math.floor(tapX / TILE_SIZE);
     const gy = Math.floor(tapY / TILE_SIZE);
     if (gx < 0 || gy < 0 || gx >= map.cols || gy >= map.rows) return;
@@ -591,9 +591,9 @@ export function createOverworldEngine({
       prepared = true;
     }
     const reduced = motion?.matches;
-    const scale = zoom * pixelRatio;
-    cameraX = Math.round(centerCamera(player.renderX, viewW, logicalW) * scale) / scale;
-    cameraY = Math.round(centerCamera(player.renderY, viewH, logicalH) * scale) / scale;
+    const { scale, viewW, viewH } = viewport;
+    cameraX = cameraAxis(player.renderX, viewW, logicalW, scale);
+    cameraY = cameraAxis(player.renderY, viewH, logicalH, scale);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = map.indoor ? '#221f2a' : pal.grassAlt;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -704,7 +704,8 @@ export function createOverworldEngine({
       hopOffset: hopOffset + lift,
       particles: true
     });
-    actor(trainer, px, py, player.dir, drift ? Math.min(6, 1 + Math.floor(drift * 5)) : humanStep, lift);
+    actor(trainer, px, py, player.dir, drift ? Math.min(6, 1 + Math.floor(drift * 5)) : humanStep,
+      lift, { crowned: hasTrainerCrown() });
     entities.sort((a, b) => a.y - b.y);
     for (const item of entities) item.draw();
 
@@ -857,6 +858,9 @@ export function createOverworldEngine({
       unsubscribeLiftling();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      document.removeEventListener('fullscreenchange', resize);
       canvas.removeEventListener('click', handleCanvasTap);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

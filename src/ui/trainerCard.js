@@ -1,3 +1,5 @@
+import { renderWeighInForm } from './weighIn.js';
+import { renderGoldCrown } from '../world/goldCrown.js';
 import { wardrobe } from '../state/wardrobe.js';
 import { GUILD_TITLES } from '../data/campaign.js';
 import { getAllRegions } from '../data/plans/index.js';
@@ -109,6 +111,7 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
         <div class="tc-meta">
           <div class="tc-name-row">
             ${renderTrainerAvatar(db.trainer)}
+            ${renderGoldCrown()}
             <div class="tc-trainer-name">
               ${editing === 'trainer' ? `<form data-card-rename="trainer" class="tc-rename"><label class="sr-only" for="card-trainer-name">Trainer name</label><input id="card-trainer-name" name="name" maxlength="24" required value="${esc(db.trainer.name)}"><div><button type="submit" aria-label="Save trainer name">✓</button><button type="button" data-act="cardcancel" aria-label="Cancel trainer name">×</button></div></form>` : `<button type="button" class="tc-edit-name tc-trainer-edit" data-act="cardedit:trainer" aria-label="Edit trainer name">${esc(db.trainer.name)} <span aria-hidden="true">✎</span></button>`}
               <span class="small-note">${esc(GUILD_TITLES[db.trainer.title])}</span>
@@ -139,6 +142,8 @@ export function renderTrainerCardModal(db, { activeRegionTab = null, selectedBad
         <div class="tc-stat"><b>${stampCount}</b><span>Frontier Stamps</span></div>
       </div>
     </section>
+
+    ${renderWeighInForm(db.trainer)}
 
     <section class="card" id="trainer-certificates">
       <div class="line wrap"><h3>Certificates</h3><span class="pill">0/8</span></div>

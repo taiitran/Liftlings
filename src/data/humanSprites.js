@@ -1,5 +1,5 @@
 import manifest from './manaSeedManifest.json' with { type: 'json' };
-import { ACCENTS, EYES, HAIR_COLORS, PANTS, SKIN, appearance } from './wardrobe.js';
+import { ACCENTS, EYES, GEAR, HAIR_COLORS, PANTS, SKIN, appearance } from './wardrobe.js';
 
 export const MANA_SEED_MANIFEST = manifest;
 export const CELL = manifest.cell; // 36
@@ -105,13 +105,15 @@ export function resolveManaSeedLayers(rawLook, role) {
     if (r.hat) push(safePick(r.hat, accentKey, 'fern'), 48, 'hat');
   } else {
     const outfitId = look.equipped?.outfit || 'jacket';
-    const outfit = safePick(manifest.outfits, outfitId, 'jacket');
+    const gear = GEAR[outfitId];
+    const outfit = safePick(manifest.outfits, gear?.sprite || outfitId, 'jacket');
+    const outfitColor = gear?.color || shirtKey;
     if (outfit) {
       push(safePick(outfit.bottom, pantsKey, 'dusk'), outfit.bottomZ ?? 18, 'legs');
       if (outfit.shoes) push(outfit.shoes, outfit.shoesZ ?? 19, 'shoes');
-      push(safePick(outfit.top, shirtKey, 'fern'), outfit.topZ ?? 20, 'top');
+      push(safePick(outfit.top, outfitColor, 'fern'), outfit.topZ ?? 20, 'top');
       if (outfit.extra) push(outfit.extra, outfit.extraZ ?? 22, 'extra');
-      if (outfit.sash) push(safePick(outfit.sash, accentKey, 'fern'), outfit.sashZ ?? 24, 'sash');
+      if (outfit.sash) push(safePick(outfit.sash, gear?.color || accentKey, 'fern'), outfit.sashZ ?? 24, 'sash');
     }
   }
 
@@ -128,14 +130,17 @@ export function resolveManaSeedLayers(rawLook, role) {
   if (!isRival) {
     const eq = look.equipped || {};
     if (eq.back && eq.back !== 'none') {
-      const b = manifest.back[eq.back];
+      const gear = GEAR[eq.back];
+      const sprite = gear?.sprite || eq.back;
+      const color = gear?.color || accentKey;
+      const b = manifest.back[sprite];
       if (b) {
         if (b.bg && b.fg) {
-          push(safePick(b.bg, accentKey, 'fern'), b.bgZ ?? 5, 'bg');
-          push(safePick(b.fg, accentKey, 'fern'), b.fgZ ?? 30, eq.back === 'cape' ? 'cape' : 'back');
+          push(safePick(b.bg, color, 'fern'), b.bgZ ?? 5, 'bg');
+          push(safePick(b.fg, color, 'fern'), b.fgZ ?? 30, sprite === 'cape' ? 'cape' : 'back');
         } else if (b.colors) {
-          const kind = eq.back === 'aura' ? 'aura' : eq.back === 'scarf' ? 'scarf' : eq.back === 'charm' ? 'charm' : 'back';
-          push(safePick(b.colors, accentKey, 'fern'), b.zPos ?? 30, kind);
+          const kind = sprite === 'aura' ? 'aura' : sprite === 'scarf' ? 'scarf' : sprite === 'charm' ? 'charm' : 'back';
+          push(safePick(b.colors, color, 'fern'), b.zPos ?? 30, kind);
         }
       }
     }
@@ -144,9 +149,10 @@ export function resolveManaSeedLayers(rawLook, role) {
       if (e?.path) push(e.path, e.zPos ?? 45, 'eyewear');
     }
     if (eq.hat && eq.hat !== 'none') {
-      const h = manifest.hat[eq.hat];
+      const gear = GEAR[eq.hat];
+      const h = manifest.hat[gear?.sprite || eq.hat];
       if (h?.colors) {
-        push(safePick(h.colors, accentKey, 'fern'), h.zPos ?? 50, 'hat');
+        push(safePick(h.colors, gear?.color || accentKey, 'fern'), h.zPos ?? 50, 'hat');
       } else if (h?.path) {
         push(h.path, h.zPos ?? 50, 'hat');
       }

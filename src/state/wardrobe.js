@@ -1,3 +1,4 @@
+import { fitathlonGearOwned } from './fitathlon.js';
 import { GEAR, SLOTS } from '../data/wardrobe.js';
 import { getCampaign } from './campaign.js';
 import { getCount, getTotalBadges } from './selectors.js';
@@ -27,6 +28,7 @@ export function wardrobe(save) {
   }
   const locks = {};
   for (const [id, item] of Object.entries(GEAR)) {
+    if (item.fitathlon && !fitathlonGearOwned(save.fitathlon, id)) locks[id] = 'Fitathlon Prize Shop';
     if (item.cost && !purchases[id]) locks[id] = 'Camp Shop · ' + item.cost + (item.cost === 1 ? ' Stamp' : ' Stamps');
     for (const [key, label] of Object.entries(metrics)) {
       if (item[key] > progress[key]) locks[id] = item[key] + ' ' + label + (item[key] === 1 ? '' : 's');

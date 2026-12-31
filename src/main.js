@@ -1,9 +1,16 @@
+import { createFitathlonLobbySync } from './net/fitathlonLobby.js';
+import { renderWeighInForm } from './ui/weighIn.js';
+import { defaultDotsDivision, KG_PER_LB, readWeighIn } from './training/weighIn.js';
 import { playPavilionInteraction } from './ui/plazaPavilion.js';
+import { createFitathlonUi } from './ui/fitathlon.js';
+import { drawGoldCrown } from './world/goldCrown.js';
+import { fitathlonLogModes, FITATHLON_EVENTS, hasDailyCrown } from './training/fitathlon.js';
 import { ARCHETYPE_BY_BUILD } from './data/wardrobe.js';
 import { startPortraits, readLook, updatePreview, fittingClick, renderWardrobe } from './ui/wardrobe.js';
 import { createModalHistory } from './ui/modalHistory.js';
 import { renderModalHeader } from './ui/modalHeader.js';
 import './styles/main.css';
+import './styles/fitathlon.css';
 import { getAllRegions, getRegionById } from './data/plans/index.js';
 import { REGION_THEMES, validateCartridge } from './data/plans/cartridge.js';
 import { findExerciseById, findExerciseByName, searchExercises, getSmartSwaps, pickerExercises } from './data/exerciseDb.js';
@@ -62,7 +69,7 @@ import {
 } from './battle/engine.js';
 import {
   createGroveCampMap, createGrovePlazaMap, createInteriorMap, createIslandMap, createSpawnHubMap,
-  HUB_SPAWN, MULTIPLAYER_LOBBY, SPAWN_HUB, STORY_MAPS, WORKOUT_LAB
+  HUB_SPAWN, INTERIOR_SPAWN, MULTIPLAYER_LOBBY, SPAWN_HUB, STORY_MAPS, WORKOUT_LAB
 } from './world/maps.js';
 import { playWorldWipe, resolvePortalDestination } from './world/transitions.js';
 import { readGamepadInput } from './world/controls.js';
@@ -73,7 +80,7 @@ import { renderTrainerCardModal } from './ui/trainerCard.js';
 import { mountBattleScreen, renderBattleModal } from './ui/battle.js';
 import { renderColosseumLobby, renderGauntletIntermission } from './ui/colosseum.js';
 import {
-  createWorkoutDraft, newWorkoutExercise, renderWorkoutLoggerModal, todaysWorkoutDraft, workoutProgramDraft, workoutStationView
+  createWorkoutDraft, newFitathlonExercise, newWorkoutExercise, renderWorkoutLoggerModal, todaysWorkoutDraft, workoutProgramDraft, workoutStationView
 } from './ui/workoutLogger.js';
 import {
   buildQaPresetWorkout,
@@ -110,7 +117,7 @@ import {
 import { getSupabaseClient, isOnlineNow } from './net/supabase.js';
 import { createAuthService } from './net/auth.js';
 import { createCloudSync } from './net/cloudSync.js';
-import { fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
+import { fetchFitathlonProfiles, fetchWeeklyBoss, submitPendingRaidStrikes } from './net/sync.js';
 import { createPlazaSession } from './net/plaza.js';
 import { esc, button, icon, kin, beast, nameAt, playChime, partnerImage, renderTrainerAvatar, maskSpeciesInfo, speciesPreviewImage } from './ui/kit.js';
 import { mountEvolutionCutscene } from './ui/evolution.js';
@@ -208,6 +215,9 @@ let workoutDraft = null;
 let workoutTab = 'programs';
 let routineEditor = null;
 let workoutReturnToColosseum = false;
+let workoutReturnToFitathlon = false;
+let workoutCourseFilter = null;
+const fitathlonDrafts = new Map();
 
 const devRoot = document.createElement('div');
 devRoot.id = 'dev-root-host';
@@ -235,6 +245,49 @@ function renderDevRoot() {
 }
 
 const db = () => store.getDb();
+const hasTrainerCrown = () => hasDailyCrown(db().fitathlon);
+const fitathlonLobbySync = createFitathlonLobbySync({
+  store,
+  getConnection: () => {
+    if (!isOnlineNow()) return { reason: 'You’re offline. Reconnect and sign in to join a shared lobby.' };
+    const client = getSupabaseClient();
+    if (!client) return { reason: 'Online Fitathlon is unavailable in this build.' };
+    if (!currentUser || cloudSync.getState().needsLink) return { reason: 'Sign in from Guild Account to play with other trainers.' };
+    return { client, userId: currentUser.id };
+  }
+});
+const fitathlonUi = createFitathlonUi({
+  store,
+  lobbySync: fitathlonLobbySync,
+  isDev: () => devMode.getState().enabled,
+  loadProfiles: () => fetchFitathlonProfiles(currentUser?.id, cloudSync.getState().needsLink ? null : getSupabaseClient()),
+  openWorkout: rules => openWorkoutLogger({ tab: 'log', returnToFitathlon: true, courseFilter: rules }),
+  onOpen: () => overworld?.cancelNavigation(),
+  onClose: () => cloudSync.resumeDeferred()
+});
+
+let crownExpiryTimer;
+function syncTrainerCrown() {
+  clearTimeout(crownExpiryTimer);
+  const remaining = db().fitathlon.dailyCrownUntil - Date.now();
+  for (const canvas of document.querySelectorAll('[data-daily-crown]')) {
+    if (remaining > 0 && canvas.hidden) drawGoldCrown(canvas.getContext('2d'), 0, 0);
+    canvas.hidden = remaining <= 0;
+  }
+  if (remaining > 0) crownExpiryTimer = setTimeout(syncTrainerCrown, Math.min(remaining, 2147483647));
+}
+
+let lastSyncedWorkout = db().workoutLogs.at(-1)?.id;
+store.subscribeToSaves(() => {
+  syncTrainerCrown();
+  const state = db();
+  const lastWorkout = state.workoutLogs.at(-1)?.id;
+  if (lastSyncedWorkout === lastWorkout) return;
+  lastSyncedWorkout = lastWorkout;
+  if (state.fitathlon.activeLobby?.remote && state.fitathlon.activeLobby.status === 'active') {
+    fitathlonLobbySync.act('read', { afterPending: true });
+  }
+});
 const region = () => getActiveRegion(db());
 const count = () => getCount(db());
 const level = () => getLevel(db());
@@ -314,6 +367,7 @@ function dialog(title, content, { backAction } = {}) {
   pop.innerHTML = renderModalHeader(normalizedTitle, { canGoBack: Boolean(backAction) || modalStack.depth > 1, backAction, saveAction })
     + '<div id="dlg-pwa" class="dlg-pwa" aria-live="polite">' + renderPwaBadgesHtml() + '</div>'
     + content + '<div id="status" role="status"></div>';
+  syncTrainerCrown();
   pop.setAttribute('aria-labelledby', 'dt');
   if (!pop.open) pop.showModal();
   pop.scrollTop = 0;
@@ -338,14 +392,25 @@ function showIntro({ focusAdvance = false } = {}) {
   renderDevRoot();
 }
 
+function creatorWeighIn(form, fields = Object.fromEntries(new FormData(form))) {
+  if (!fields.dotsDivision) return {};
+  const result = fields.bodyweight === '' ? { bodyweightLbs: null, dotsDivision: fields.dotsDivision } : readWeighIn(fields);
+  return { ...result, dotsDivisionChosen: form.elements.dotsDivision.dataset.chosen === 'true' };
+}
+
 function readCreatorFields(form) {
   const fields = Object.fromEntries(new FormData(form));
   const { trainerName, title, rivalName } = fields;
   const look = readLook(fields, 'trainer');
   const rivalLook = readLook(fields, 'rival');
   const accent = TRAINER_ACCENTS[look.accentColor] ? look.accentColor : db().trainer.accent;
+  const weighIn = creatorWeighIn(form, fields);
+  const trainer = title === undefined ? intro?.trainer : {
+    ...(trainerName === undefined ? {} : { name: trainerName }),
+    accent, title, appearance: look, ...(weighIn.error ? {} : weighIn)
+  };
   return {
-    trainer: title === undefined ? intro?.trainer : { ...(trainerName === undefined ? {} : { name: trainerName }), accent, title, appearance: look },
+    trainer, weighInError: weighIn.error,
     rival: rivalName === undefined ? intro?.rival : { name: rivalName, archetype: ARCHETYPE_BY_BUILD[rivalLook.bodyType], appearance: rivalLook },
     pet: fields.pet == null ? intro?.pet : Number(fields.pet),
     nickname: fields.nickname ?? intro?.nickname
@@ -353,8 +418,15 @@ function readCreatorFields(form) {
 }
 
 function saveCreator(form) {
-  const { trainer, rival, pet, nickname } = readCreatorFields(form);
+  const { trainer, rival, pet, nickname, weighInError } = readCreatorFields(form);
   const step = form.dataset.creatorForm;
+  if (weighInError) {
+    const error = form.querySelector('[data-creator-error]');
+    error.textContent = weighInError;
+    error.hidden = false;
+    form.elements.bodyweight.focus();
+    return;
+  }
   if (step === 'customize') {
     if (store.updateIdentity(trainer, rival)) {
       perform('modalback');
@@ -543,6 +615,7 @@ function showSettings() {
     '<section class="card">' + renderControlModeSelector(controlMode(), desktopControls.matches)
     + button('sound', db().sound ? 'Mute sounds' : 'Enable sounds', 'btn')
     + '</section>'
+    + renderWeighInForm(db().trainer)
     + '<div class="pause-menu">'
     + button('customize', 'Appearance &amp; Rival') + button('account', 'Guild Account')
     + button('journal', 'Training Journal') + button('help', 'How to Play')
@@ -632,7 +705,7 @@ function updateGuildForm() {
 const cloudSync = createCloudSync({
   store,
   canApply: () => !worldTransition && !overworld?.isEntering() && !battleState && !workoutLoggerOverlay
-    && (!pop.open || (accountIsOpen() && !cur)),
+    && !fitathlonUi.isOpen() && (!pop.open || (accountIsOpen() && !cur)),
   onApply: () => {
     if (loadingGuildSave && hasSaveProgress(db())) loadingGuildSave = false;
     if (!welcomeActive) render();
@@ -929,7 +1002,15 @@ function closeWorkoutLogger({ returnToCol = workoutReturnToColosseum } = {}) {
     workoutLoggerOverlay = null;
   }
   workoutDraft = routineEditor = null;
+  fitathlonDrafts.clear();
   workoutReturnToColosseum = false;
+  const returnToFitathlon = workoutReturnToFitathlon;
+  workoutReturnToFitathlon = false;
+  if (returnToFitathlon) {
+    document.body.classList.remove('prb-lock-scroll');
+    fitathlonUi.open();
+    return;
+  }
   cloudSync.resumeDeferred();
   if (returnToCol && db().pet !== null) {
     openColosseumLobby('versus');
@@ -962,9 +1043,12 @@ function syncWorkoutLoggerTotals() {
   });
 }
 
-function workoutNotice(message) {
+function workoutNotice(message, error = false) {
   const status = workoutLoggerOverlay?.querySelector('#wl-status');
-  if (status) status.textContent = message;
+  if (status) {
+    status.textContent = message;
+    status.classList.toggle('wl-fit-error', error);
+  }
 }
 
 function onWorkoutLabClick(event) {
@@ -1011,10 +1095,22 @@ function onWorkoutLabClick(event) {
       scrollTop = 0;
       break;
     }
+    case 'course':
+      if (!workoutCourseFilter?.events.includes(arg)) return;
+      fitathlonDrafts.set(workoutCourseFilter.course, workoutDraft);
+      workoutCourseFilter = { ...workoutCourseFilter, course: arg };
+      workoutDraft = fitathlonDrafts.get(arg) || {
+        ...createWorkoutDraft(arg === 'stamina' ? 'cardio' : 'freestyle'),
+        exercises: [newFitathlonExercise(workoutCourseFilter, arg)]
+      };
+      scrollTop = 0;
+      break;
     case 'add':
       if (workoutDraft.exercises.length >= SANITY_CAPS.maxExercisesPerSession) return;
-      workoutDraft.exercises.push({ ...newWorkoutExercise(), mode: arg, minutes: 25, intensity: 'moderate' });
-      focus = `[data-wl-field="name"][data-wl-idx="${workoutDraft.exercises.length - 1}"]`;
+      workoutDraft.exercises.push(workoutCourseFilter
+        ? newFitathlonExercise(workoutCourseFilter, workoutCourseFilter.course)
+        : { ...newWorkoutExercise(), mode: arg, minutes: 25, intensity: 'moderate' });
+      focus = `[data-wl-field="${workoutCourseFilter ? 'preset' : 'name'}"][data-wl-idx="${workoutDraft.exercises.length - 1}"]`;
       break;
     case 'remove':
       if (workoutDraft.exercises.length <= 1) return;
@@ -1060,19 +1156,45 @@ function onWorkoutLabClick(event) {
       feedback = 'Routine deleted.';
       break;
     case 'save': {
+      if (workoutCourseFilter && workoutDraft.exercises.some(ex => !fitathlonLogModes(workoutCourseFilter).includes(ex.mode))) {
+        workoutNotice('This exercise mode is unavailable for the selected Fitathlon courses.', true);
+        return;
+      }
       const blankIndex = workoutDraft.exercises.findIndex(ex => !ex.name.trim());
       if (blankIndex !== -1) {
-        workoutNotice('Enter a name for each exercise before saving.');
+        workoutNotice('Enter a name for each exercise before saving.', Boolean(workoutCourseFilter));
         workoutLoggerOverlay.querySelector(`[data-wl-field="name"][data-wl-idx="${blankIndex}"]`)?.focus();
         return;
       }
-      const saved = store.addWorkoutLog(workoutDraft);
+      const saved = store.addWorkoutLog(workoutCourseFilter
+        ? { ...workoutDraft, fitathlonLobbyId: workoutCourseFilter.lobbyId } : workoutDraft);
+      if (saved?.error) {
+        const alert = workoutLoggerOverlay.querySelector(`[data-wl-error="${saved.index}"]`);
+        if (alert) {
+          alert.hidden = false;
+          alert.textContent = saved.error;
+          alert.scrollIntoView({ block: 'nearest' });
+        } else workoutNotice(saved.error, true);
+        return;
+      }
       if (!saved) {
         workoutNotice('Could not save the workout on this device.');
         return;
       }
       colosseumChallengers = createFallbackVersusChallengers(db(), level());
       chime([523, 659, 784]);
+      if (workoutCourseFilter) {
+        const { course, events } = workoutCourseFilter;
+        if (events.length === 1) {
+          closeWorkoutLogger();
+          return;
+        }
+        workoutDraft = { ...workoutDraft, exercises: [newFitathlonExercise(workoutCourseFilter, course)] };
+        feedback = `${FITATHLON_EVENTS[course]} workout saved.`;
+        scrollTop = 0;
+        focus = `[data-wl="course:${course}"]`;
+        break;
+      }
       workoutDraft = createWorkoutDraft('freestyle');
       workoutTab = 'history';
       focus = '[data-wl="tab:history"]';
@@ -1120,13 +1242,23 @@ function renderWorkoutLogger({ focus, scrollTop = 0 } = {}) {
       const { routineRow, routineField, wlField, wlIdx } = el.dataset;
       if (el.matches('[data-routine-name]')) routineEditor.name = el.value;
       if (routineField) routineEditor.exercises[Number(routineRow)][routineField] = el.value;
-      if (wlField && wlField !== 'mode') {
+      if (wlField && !['mode', 'preset'].includes(wlField)) {
         workoutDraft.exercises[Number(wlIdx)][wlField] = el.type === 'number' && el.value !== '' ? Number(el.value) : el.value;
+        const alert = workoutLoggerOverlay.querySelector(`[data-wl-error="${wlIdx}"]`);
+        if (alert) { alert.hidden = true; alert.textContent = ''; }
         syncWorkoutLoggerTotals();
       }
     });
     workoutLoggerOverlay.addEventListener('change', event => {
       const el = event.target;
+      if (el.dataset.wlField === 'preset' && workoutCourseFilter) {
+        workoutDraft.exercises[Number(el.dataset.wlIdx)] = newFitathlonExercise(workoutCourseFilter, workoutCourseFilter.course, el.value);
+        renderWorkoutLogger({
+          focus: `[data-wl-field="preset"][data-wl-idx="${el.dataset.wlIdx}"]`,
+          scrollTop: workoutLoggerOverlay.querySelector('.wl-body').scrollTop
+        });
+        return;
+      }
       if (el.dataset.wlField !== 'mode') return;
       const row = workoutDraft.exercises[Number(el.dataset.wlIdx)];
       row.mode = el.value;
@@ -1140,20 +1272,23 @@ function renderWorkoutLogger({ focus, scrollTop = 0 } = {}) {
   }
 
   workoutLoggerOverlay.innerHTML = renderWorkoutLoggerModal(db(), workoutDraft, {
-    tab: workoutTab, editor: routineEditor, leagueMode: colosseumLeagueMode
+    tab: workoutTab, editor: routineEditor, leagueMode: colosseumLeagueMode, courseFilter: workoutCourseFilter
   });
   if (!workoutLoggerOverlay.open) workoutLoggerOverlay.showModal();
   workoutLoggerOverlay.querySelector('.wl-body').scrollTop = scrollTop;
   if (focus) workoutLoggerOverlay.querySelector(focus)?.focus();
 }
 
-function openWorkoutLogger({ returnToColosseum = false, tab = returnToColosseum ? 'log' : 'programs', draft = null } = {}) {
+function openWorkoutLogger({ returnToColosseum = false, returnToFitathlon = false, courseFilter = null, tab = returnToColosseum ? 'log' : 'programs', draft = null } = {}) {
   overworld?.cancelNavigation();
   workoutReturnToColosseum = returnToColosseum;
+  workoutReturnToFitathlon = returnToFitathlon;
+  workoutCourseFilter = courseFilter ? { ...courseFilter, course: courseFilter.events[0] } : null;
   if (colosseumOverlay) closeColosseumOverlay();
   if (pop.open) pop.close();
   workoutTab = tab;
-  workoutDraft = draft || createWorkoutDraft(returnToColosseum ? 'push' : 'freestyle');
+  workoutDraft = draft || createWorkoutDraft(workoutCourseFilter?.course === 'stamina' ? 'cardio' : returnToColosseum ? 'push' : 'freestyle');
+  if (workoutCourseFilter) workoutDraft.exercises = [newFitathlonExercise(workoutCourseFilter, workoutCourseFilter.course)];
   routineEditor = null;
   renderWorkoutLogger({ focus: `[data-wl="tab:${workoutTab}"]` });
 }
@@ -1377,7 +1512,7 @@ function handleWorldInteract(interactable) {
     return;
   }
   const s = db();
-  if (playPavilionInteraction(interactable, { dialogue, db: s, openColosseum: openColosseumLobby })) return;
+  if (playPavilionInteraction(interactable, { dialogue, openColosseum: openColosseumLobby, openFitathlon: fitathlonUi.open })) return;
   const info = getNextSessionInfo();
   switch (interactable.action) {
     case 'train':
@@ -1520,6 +1655,7 @@ function camp() {
     fullscreen: Boolean(document.fullscreenElement)
   }) + (store.hasWriteError() ? '<p class="warn">Local save unavailable. Keep this page open.</p>' : '');
 
+  syncTrainerCrown();
   const canvas = $('#world-canvas');
   const interactionPrompt = $('#world-interaction');
   const interactionLabel = interactionPrompt.querySelector('[data-prompt-label]');
@@ -1569,6 +1705,7 @@ function camp() {
       getControlMode: controlMode,
       pollGamepad: pollOverworldGamepad,
       getPeers: () => (isPlaza && plazaSession ? plazaSession.getPeers() : []),
+      hasTrainerCrown,
       getSelfEmote: () => (isPlaza && plazaSession ? plazaSession.getSelfEmote() : null),
       onPeerClick: peer => showInspectPeer(peer),
       onMove: (x, y, dir, moved) => {
@@ -2207,6 +2344,27 @@ function handleDevAction(action) {
       } else if (arg === 'boss') {
         startGauntletRun({ startRound: GAUNTLET_TOTAL_ROUNDS });
       }
+      break;
+    }
+    case 'fitathlon': {
+      if (arg === 'warp') {
+        if (pop.open) pop.close();
+        dialogue.close(true);
+        if (db().pet === null) store.adoptStarter(0);
+        store.setActiveMap(MULTIPLAYER_LOBBY, INTERIOR_SPAWN);
+        devIntroOverride = null;
+        welcomeActive = false;
+        devMode.setOpen(false);
+        render();
+      } else if (arg === 'add-player' || arg === 'ready-player') {
+        const changed = devMode.getState().enabled && store.devFitathlonPlayer(arg === 'ready-player');
+        notice(changed ? 'Dev Test Player updated.' : 'Create a local waiting room with an open seat first.');
+        fitathlonUi.update();
+        renderDevRoot();
+      } else if (store.devFitathlonCrown(arg === 'clear')) {
+        notice(arg === 'clear' ? 'Daily Crown cleared.' : 'Crown of the Day and 500 FP awarded.');
+        renderDevRoot();
+      } else notice('Could not save the Fitathlon QA result.');
       break;
     }
     case 'trn': {
@@ -3249,7 +3407,7 @@ document.addEventListener('change', async e => {
 
 function worldInputBlocked() {
   return Boolean(worldTransition) || pop.open || dialogue.isOpen() || dialogue.justClosed() || !!activeEvolution || !!battleScreen
-    || !!colosseumOverlay || !!workoutLoggerOverlay || devMode.getState().open;
+    || fitathlonUi.isOpen() || !!colosseumOverlay || !!workoutLoggerOverlay || devMode.getState().open;
 }
 
 function handleWorldControl(action) {
@@ -3264,7 +3422,8 @@ function handleWorldControl(action) {
     return;
   }
   if (action === 'menu' && pop.open && modalStack.current !== 'Pause Menu') return;
-  if (workoutLoggerOverlay) closeWorkoutLogger();
+  if (fitathlonUi.isOpen()) fitathlonUi.close();
+  else if (workoutLoggerOverlay) closeWorkoutLogger();
   else if (colosseumOverlay) closeColosseumOverlay();
   else if (devMode.getState().open) devMode.setOpen(false);
   else if (pop.open) {
@@ -3300,7 +3459,7 @@ function pollOverworldGamepad() {
     if (command) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: controllerKeys[command], bubbles: true, cancelable: true }));
     return null;
   }
-  const modal = pop.open ? pop : workoutLoggerOverlay || colosseumOverlay;
+  const modal = pop.open ? pop : fitathlonUi.element() || workoutLoggerOverlay || colosseumOverlay;
   if (modal && (navDir || action === 'confirm')) {
     const buttons = [...modal.querySelectorAll('button:not(:disabled)')].filter(btn => btn.getClientRects().length);
     const current = buttons.indexOf(document.activeElement);
@@ -3367,6 +3526,7 @@ window.addEventListener('storage', e => {
   if (!accountIsOpen()) pop.close();
   cur = null;
   render();
+  fitathlonUi.update();
   notice('Updated from another tab.');
 });
 
@@ -3377,6 +3537,7 @@ document.addEventListener('visibilitychange', () => {
   } else {
     clock();
     overworld?.resume?.();
+    syncTrainerCrown();
     syncPwaUi();
     resumeGuildSync();
   }
@@ -3385,6 +3546,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', () => {
   clock();
   overworld?.resume?.();
+  syncTrainerCrown();
   syncPwaUi();
   resumeGuildSync();
 });
@@ -3406,6 +3568,15 @@ window.addEventListener('offline', () => {
 });
 
 document.addEventListener('submit', event => {
+  if (event.target.matches('[data-weigh-in]')) {
+    event.preventDefault();
+    const form = event.target;
+    const result = readWeighIn(Object.fromEntries(new FormData(form)));
+    const status = form.querySelector('[data-weigh-in-error]');
+    status.textContent = result.error || (store.updateIdentity(result) ? 'Weigh-in saved.' : 'Could not save your weigh-in.');
+    status.classList.toggle('warn', Boolean(result.error));
+    return;
+  }
   if (event.target.matches('[data-card-rename]')) {
     event.preventDefault();
     const form = event.target;
@@ -3438,18 +3609,34 @@ document.addEventListener('submit', event => {
 
 document.addEventListener('input', event => {
   const creator = event.target.closest('[data-creator-form]');
-  if (creator) updatePreview(creator, event.target);
+  if (creator) {
+    if (event.target.name === 'dotsDivision') event.target.dataset.chosen = 'true';
+    const division = creator.elements.dotsDivision;
+    if (event.target.name === 'trainer.gender' && division && !division.dataset.chosen) {
+      division.value = defaultDotsDivision(event.target.value);
+    }
+    updatePreview(creator, event.target);
+  }
   if (!event.target.matches('[data-guild-form] [name=code]')) return;
   const code = normalizeCode(event.target.value);
   if (event.target.value !== code) event.target.value = code;
 });
 
+document.addEventListener('change', event => {
+  if (event.target.name !== 'weightUnit') return;
+  const weight = event.target.form?.elements.bodyweight;
+  if (weight?.value) {
+    const converted = Number(weight.value) * (event.target.value === 'kg' ? KG_PER_LB : 1 / KG_PER_LB);
+    weight.value = Number(converted.toFixed(3));
+  }
+});
 document.addEventListener('click', event => fittingClick(event.target));
 document.addEventListener('invalid', event => {
   const pane = event.target.closest('[data-creator-form] > [data-pane][hidden]');
   if (pane) pane.parentElement.querySelector('[data-panel="' + pane.dataset.pane + '"]').click();
 }, true);
 startPortraits();
+setInterval(fitathlonUi.tick, 1000);
 
 const viewport = window.visualViewport;
 function syncGuildViewport() {

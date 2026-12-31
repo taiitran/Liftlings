@@ -331,6 +331,15 @@ export function renderDevDrawer(db, { enabled = false, open = false, selectedSpe
         <button type="button" class="btn sm wide" data-dev="trn:clear">Clear 7-Day Logs</button>
       </section>
 
+      <section class="dev-group">
+        <h4>Fitathlon QA</h4>
+        <button type="button" class="btn sm wide" data-dev="fitathlon:add-player">Add Dev Test Player to Lobby</button>
+        <button type="button" class="btn sm wide" data-dev="fitathlon:ready-player">Toggle Dev Player Ready</button>
+        <button type="button" class="btn sm wide" data-dev="fitathlon:warp">Warp to Plaza Interior</button>
+        <button type="button" class="btn gold sm wide" data-dev="fitathlon:win">Simulate Winning Day (Award Crown + 500 FP)</button>
+        <button type="button" class="btn sm wide" data-dev="fitathlon:clear">Clear Daily Crown</button>
+      </section>
+
       <section class="dev-group dev-danger-group">
         <button type="button" class="btn danger sm wide" data-dev="fullreset">Full Reset (Start Over)</button>
       </section>

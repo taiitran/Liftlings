@@ -1,3 +1,4 @@
+import { renderGoldCrown } from '../world/goldCrown.js';
 import { STORY_MAPS } from '../world/maps.js';
 import { CONTROL_MODES, directionFromAxes } from '../world/controls.js';
 import { renderVirtualPad } from './battle.js';
@@ -13,7 +14,7 @@ export function renderGameShell(trainer, zone, {
         <button type="button" data-act="card" class="trainer-pill" aria-label="Open Trainer Card">
           ${renderTrainerAvatar(trainer)}
           <span><strong>${esc(trainer.name)}</strong><small>${esc(zoneDisplay)}</small></span>
-          <span class="trainer-crown-slot" aria-hidden="true"></span>
+          <span class="trainer-crown-slot">${renderGoldCrown()}</span>
         </button>
         <nav aria-label="Game actions">
           ${tool('wlog', 'Workout Lab', 'weight')}

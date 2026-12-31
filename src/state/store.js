@@ -1,5 +1,12 @@
 import { GEAR, SLOTS, legacyLook, rivalPreset, gearFor } from '../data/wardrobe.js';
 import { wardrobe } from './wardrobe.js';
+import { buyFitathlonPrize, fitathlonWorkoutReward, settleFitathlon, simulateFitathlonWin } from './fitathlon.js';
+import {
+  beginFitathlon, createFitathlonLobby, fitathlonEnded, fitathlonNotice, fitathlonParticipant,
+  fitathlonSubmission, fitathlonWorkingSets, normalizeFitathlonRules, sanitizeFitathlonLobby
+} from '../training/fitathlon.js';
+import { validateFitathlonWorkout } from '../training/fitathlonCourses.js';
+import { filterChatMessage } from '../net/chatFilter.js';
 import { CONTROL_MODES } from '../world/controls.js';
 import { STORY_MAPS } from '../world/maps.js';
 import { sanitizeLiftlingCondition } from './liftlingCondition.js';
@@ -533,6 +540,10 @@ export function createStore(storage = globalThis.localStorage) {
       next.identityEditedAt = changedIdentity ? time : old.identityEditedAt;
       next.editedAt = changedLook || changedIdentity ? time : old.editedAt;
     }
+    if (nextTrainer.bodyweightLbs !== db.trainer.bodyweightLbs || nextTrainer.dotsDivision !== db.trainer.dotsDivision) {
+      nextTrainer.weighInEditedAt = Math.max(clock, db.trainer.weighInEditedAt + 1);
+      nextTrainer.editedAt = Math.max(nextTrainer.editedAt, nextTrainer.weighInEditedAt);
+    }
     const starter = finishIntro && db.pet === null ? withStarter(petIdx, nickname || '') : {};
     if (!finishIntro && nickname !== undefined) {
       const lead = db.roster.find(item => item.uid === db.party[0]);
@@ -1017,9 +1028,28 @@ export function createStore(storage = globalThis.localStorage) {
   }
 
   function addWorkoutLog(entryInput = {}) {
+    const lobby = db.fitathlon.activeLobby;
+    if (entryInput.fitathlonLobbyId) {
+      const now = Date.now();
+      if (lobby?.id !== entryInput.fitathlonLobbyId || lobby.status !== 'active' || fitathlonEnded(lobby, now)
+        || lobby.participants.find(player => player.id === lobby.selfId).lockedAt) {
+        return { error: 'This Fitathlon match or session is closed for logging.' };
+      }
+      const invalid = validateFitathlonWorkout(entryInput.exercises, lobby.rules, fitathlonWorkingSets(db, lobby, now));
+      if (invalid) return invalid;
+    }
     const entry = createWorkoutLogEntry(entryInput);
     if (!entry.exercises.length) return null;
-    if (!replaceDb({ ...db, workoutLogs: [...db.workoutLogs, entry] })) return null;
+    if (db.workoutLogs.some(log => log.id === entry.id)) return null;
+    let fitathlon = fitathlonWorkoutReward(db, entry);
+    if (lobby?.status === 'active' && !lobby.remote && !fitathlonEnded(lobby, entry.timestamp)) {
+      const logs = [...db.workoutLogs, entry];
+      if (fitathlonSubmission({ ...db, workoutLogs: logs }, lobby, entry.timestamp).logIds.includes(entry.id)) {
+        fitathlon = { ...fitathlon, activeLobby: fitathlonNotice(lobby, lobby.selfId, `${db.trainer.name} logged a workout.`, entry.timestamp),
+          lobbyUpdatedAt: Math.max(entry.timestamp, fitathlon.lobbyUpdatedAt + 1) };
+      }
+    }
+    if (!replaceDb({ ...db, fitathlon, workoutLogs: [...db.workoutLogs, entry] })) return null;
     return { entry, snapshot: db.trainingSnapshot };
   }
 
@@ -1030,6 +1060,111 @@ export function createStore(storage = globalThis.localStorage) {
       ...db,
       settings: { ...db.settings, controlMode: mode, controlModeEditedAt: Math.max(Date.now(), db.settings.controlModeEditedAt + 1) }
     });
+  }
+
+  function saveFitathlonLobby(activeLobby, now = Date.now()) {
+    if (JSON.stringify(db.fitathlon.activeLobby) === JSON.stringify(activeLobby)) return true;
+    return replaceDb({ ...db, fitathlon: { ...db.fitathlon, activeLobby,
+      lobbyUpdatedAt: Math.max(now, db.fitathlon.lobbyUpdatedAt + 1) } });
+  }
+
+  function startFitathlon(rules, now = Date.now()) {
+    return !db.fitathlon.activeLobby && saveFitathlonLobby(createFitathlonLobby(rules, db, now), now);
+  }
+
+  function leaveFitathlon(now = Date.now()) {
+    return saveFitathlonLobby(null, now);
+  }
+
+  function editFitathlon(raw, now = Date.now()) {
+    const lobby = db.fitathlon.activeLobby;
+    if (!lobby?.isPlayerLeader || lobby.status !== 'waiting' || lobby.remote) return false;
+    const rules = normalizeFitathlonRules(raw);
+    if (rules.size < lobby.participants.length) return false;
+    const participants = lobby.participants.map(player => ({ ...player, ready: false }));
+    return saveFitathlonLobby(fitathlonNotice({ ...lobby, rules, participants }, lobby.leaderId, 'Lobby rules updated.', now), now);
+  }
+
+  function applyRemoteFitathlon(raw, userId) {
+    const lobby = sanitizeFitathlonLobby({ ...raw, remote: true, selfId: userId });
+    if (!lobby) return false;
+    if (db.fitathlon.matchHistory.some(match => match.id === lobby.id)) return true;
+    return saveFitathlonLobby(lobby);
+  }
+
+  function readyFitathlon(now = Date.now()) {
+    const lobby = db.fitathlon.activeLobby;
+    if (lobby?.status !== 'waiting' || lobby.remote) return false;
+    const participants = lobby.participants.map(player => player.id === lobby.selfId
+      ? { ...player, ...fitathlonParticipant(db, player.id), ready: !player.ready } : player);
+    const ready = participants.find(player => player.id === lobby.selfId).ready;
+    return saveFitathlonLobby(fitathlonNotice({ ...lobby, participants }, lobby.selfId,
+      `${db.trainer.name} is ${ready ? 'ready' : 'no longer ready'}.`, now), now);
+  }
+
+  function beginFitathlonMatch({ confirm = false, allowDev = false, now = Date.now() } = {}) {
+    const lobby = db.fitathlon.activeLobby;
+    if (!lobby || lobby.remote) return { ok: false, reason: 'Open a local waiting room first.' };
+    const participants = lobby.participants.map(player => player.id === lobby.selfId
+      ? { ...player, ...fitathlonParticipant(db, player.id) } : player);
+    const result = beginFitathlon({ ...lobby, participants }, now, { confirm, allowDev });
+    return result.ok && !saveFitathlonLobby(result.lobby, now)
+      ? { ok: false, reason: 'Could not save the match.' } : result;
+  }
+
+  function lockFitathlonSession(now = Date.now()) {
+    const lobby = db.fitathlon.activeLobby;
+    if (lobby?.status !== 'active' || lobby.remote || lobby.rules.window !== 'session' || fitathlonEnded(lobby, now)) return false;
+    const { values } = fitathlonSubmission(db, lobby, now);
+    const participants = lobby.participants.map(player => player.id === lobby.selfId && !player.lockedAt
+      ? { ...player, lockedAt: now, values } : player);
+    return saveFitathlonLobby(fitathlonNotice({ ...lobby, participants }, lobby.selfId, `${db.trainer.name} locked in their session.`, now), now);
+  }
+
+  function sendFitathlonChat(message, now = Date.now()) {
+    const lobby = db.fitathlon.activeLobby;
+    const filtered = filterChatMessage(message);
+    if (!filtered.ok) return filtered;
+    if (!lobby || lobby.remote || lobby.status === 'finished') return { ok: false, reason: 'Join a lobby to send messages.' };
+    return saveFitathlonLobby(fitathlonNotice(lobby, lobby.selfId, filtered.text, now, false), now)
+      ? filtered : { ok: false, reason: 'Could not save the message.' };
+  }
+
+  function devFitathlonPlayer(toggle = false, now = Date.now()) {
+    const lobby = db.fitathlon.activeLobby;
+    if (!lobby || lobby.remote) return false;
+    const id = 'fit-dev-player';
+    const dev = lobby.participants.find(player => player.id === id);
+    if (!toggle && !dev && lobby.status === 'waiting' && lobby.participants.length < lobby.rules.size) {
+      const player = { ...fitathlonParticipant(db, id), dev: true, name: 'Dev Test Player', bodyweightKg: 75 };
+      return saveFitathlonLobby(fitathlonNotice({ ...lobby, participants: [...lobby.participants, player] }, id,
+        'Dev Test Player joined the lobby!', now), now);
+    }
+    if (!toggle || !dev) return false;
+    const waiting = lobby.status === 'waiting';
+    if (!waiting && (lobby.status !== 'active' || lobby.rules.window !== 'session' || dev.lockedAt)) return false;
+    const participants = lobby.participants.map(player => player.id !== id ? player
+      : waiting ? { ...player, ready: !player.ready } : { ...player, lockedAt: now });
+    return saveFitathlonLobby(fitathlonNotice({ ...lobby, participants }, id, waiting
+      ? `Dev Test Player is ${dev.ready ? 'no longer ready' : 'ready'}.` : 'Dev Test Player locked in their session.', now), now);
+  }
+
+  function finishFitathlon(now = Date.now()) {
+    const result = settleFitathlon(db, now);
+    if (!result.ok) return result;
+    return replaceDb({ ...db, fitathlon: result.fitathlon }) ? result : { ok: false, reason: 'Could not save the result.' };
+  }
+
+  function purchaseFitathlonPrize(id, now = Date.now()) {
+    const result = buyFitathlonPrize(db, id, now);
+    if (!result.ok) return result;
+    const { fitathlon, inventory } = result;
+    return replaceDb({ ...db, fitathlon, inventory }) ? result : { ok: false, reason: 'Could not save the purchase.' };
+  }
+
+  function devFitathlonCrown(clear = false, now = Date.now()) {
+    const fitathlon = clear ? { ...db.fitathlon, crownClearedAt: now } : simulateFitathlonWin(db, now);
+    return replaceDb({ ...db, fitathlon });
   }
 
   function saveWorkoutRoutine({ id, name, exercises } = {}) {
@@ -1401,6 +1536,18 @@ export function createStore(storage = globalThis.localStorage) {
     recordBattleResult,
     recordColosseumProgress,
     addWorkoutLog,
+    startFitathlon,
+    leaveFitathlon,
+    editFitathlon,
+    applyRemoteFitathlon,
+    readyFitathlon,
+    beginFitathlonMatch,
+    lockFitathlonSession,
+    sendFitathlonChat,
+    devFitathlonPlayer,
+    finishFitathlon,
+    purchaseFitathlonPrize,
+    devFitathlonCrown,
     setControlMode,
     saveWorkoutRoutine,
     deleteWorkoutRoutine,

@@ -1,3 +1,4 @@
+import { renderWeighInFields } from './weighIn.js';
 import { wardrobe } from '../state/wardrobe.js';
 import { editor, tabs } from './wardrobe.js';
 import {
@@ -18,7 +19,8 @@ function trainerFields(trainer, { includeName = true, locks } = {}) {
     <input id="creator-trainer-name" name="trainerName" maxlength="24" value="${esc(trainer.name)}" autocomplete="off" required>` : ''}
     <div><label for="creator-title">Guild title</label>
     <div class="identity-choice"><select id="creator-title" name="title">${renderOptions(GUILD_TITLES, trainer.title)}</select>
-      <span aria-hidden="true">${esc(GUILD_TITLES[trainer.title])}</span></div></div>`, locks);
+      <span aria-hidden="true">${esc(GUILD_TITLES[trainer.title])}</span></div></div>
+    ${includeName ? renderWeighInFields(trainer) : ''}`, locks);
 }
 
 function rivalFields(rival) {

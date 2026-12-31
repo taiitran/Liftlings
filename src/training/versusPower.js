@@ -5,6 +5,7 @@
 // Pure module — zero DOM dependencies, zero ctx.getImageData().
 
 import { createEmptySplitCounts, summarizeRollingWindow } from './workoutLog.js';
+import { buildFitathlonSnapshot } from './fitathlon.js';
 import { publicAppearance } from '../data/wardrobe.js';
 
 export const LEAGUE_MODES = [
@@ -264,6 +265,7 @@ export function buildTrainingSnapshot(db = {}, { now = null, leagueMode = 'open'
     prevVolume7d: power.prevVolume7d,
     prSurge: power.prSurge,
     powerRating: power.powerRating,
-    updatedAt: power.updatedAt
+    updatedAt: power.updatedAt,
+    fitathlon: buildFitathlonSnapshot(db, now ?? Date.now())
   };
 }

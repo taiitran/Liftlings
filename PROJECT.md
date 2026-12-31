@@ -32,10 +32,13 @@ The app runs as a true full-screen handheld game (`100dvw × 100dvh`, zero webpa
 
 3. **East Wing — Multiplayer Plaza (Fitathlon + Creature Versus)**
    - **Fitathlon (Pokéathlon-Style Workout PvP):**
-     - Supports **1v1, 2v2, 3v3, and up to 8-player** lobbies (free-for-all or teams) with customizable match windows (Single Session, Today, 3-Day, 7-Day Cup).
-     - **5 Courses:** `Power` (heaviest lift), `Volume` (total tonnage), `Stamina` (cardio), `Hustle` (sets/consistency), and `Hybrid / Tri-Event` (3-event combined score).
-     - **Fair-Play Toggle:** `Open Weight` (raw volume/weight wins) or `Relative PR Mode` (beats your own 30-day baseline).
-     - **Rewards & Replayability:** Visible **pixel Gold Crown** worn over the winner's Mana Seed sprite for 24 hours, **Fitathlon Points**, a **Daily Rotating Prize Shop**, and a permanent **Trophy Case & Record Board**.
+     - **Waiting Room:** Share a Lobby Code with signed-in trainers. Formats support 1v1, 2v2, 3v3, or up to eight players. The leader can edit rules until everyone is ready or the leader confirms the roster and starts with at least two players. Local Dev Mode can supply a test opponent.
+     - **Power:** Score the sum of the best estimated one-rep max for each selected lift with 2019 DOTS. Choose the Powerlifting Big 3, Olympic lifts, or one preset lift. Actual singles count as entered, and sets of 2–8 use Epley. Trainer enrollment, Settings, and Trainer Card accept 66–550 lbs or 30–250 kg and a DOTS division. Match start freezes both values for each player.
+     - **Volume:** Score eligible weighted sets as kilograms divided by 35 in Open Weight or DOTS-scaled kilograms divided by 25. All Equipment credits machines and sleds at 0.6×. Free Weights Only accepts barbell, dumbbell, and other free-weight lifts. The logger rejects loads over 1,200 lbs (200 lbs per dumbbell hand), over 50 reps, over 12 sets per exercise, over 35 daily working sets, and over 15,000 lbs per set.
+     - **Cardio:** Select treadmill, cycling, rowing or SkiErg, StairMaster, or swimming. Multiply duration by an intensity factor for the selected template. The logger checks the 240-minute, 15 mph and 30% ceilings and rejects impossible sustained paces.
+     - **Formats and timers:** Single Event scores one course. Tri-Event Cup ranks Power, Volume and Cardio separately with 100/80/65/50/40/30/20/10 placement points. Unlogged courses score zero. Each trainer who logs all three courses earns 25 All-Rounder points. Overall ties use combined course scores normalized against 500 Power, 500 Volume and 240 Cardio points. Players begin at 0–0 and earn match points from eligible logs at or after Start Match. Windows last exactly 3h (Single Session), 24h (Today’s Battle), 72h (3-Day Clash), and 168h (7-Day Cup). Single Session also settles when everyone locks in.
+     - **Chat and Inspector:** Lobby chat shows status notices and player messages with Mana Seed avatars. Chat blocks slurs and hate speech and masks general profanity. Player Inspector shows Trainer Card details and up to four Story Mode Liftlings. Shared lobbies receive match aggregates and profile fields. Private workout notes and exercise rows stay in Workout Lab saves.
+     - **Rewards:** The podium pays 300 / 120 / 60 Fitathlon Points. Eligible Workout Lab sessions still award 20 FP, up to two sessions per local day. The winner wears the pixel Gold Crown for 24 hours. The Plaza houses the Daily Rotating Prize Shop, Trophy Case, and Record Board.
    - **Creature Versus Arena (1v1 & 2v2):**
      - Battle friends using Story-collected Exercise creatures in **1v1 Singles** and **2v2 Doubles** on the PokéRogue battle engine.
 
@@ -64,8 +67,8 @@ All new milestones reuse these completed `overhaul/v2-gen5-rpg` systems:
 
 - [x] **Milestone 1 — Full-Screen Shell, Controls, 3-Wing Spawn Hub & Workout Lab**
   - `100dvw × 100dvh` live canvas, `Tap / D-Pad / Joystick` controls, floating RPG HUD + Trainer Card, walkable 3-wing Spawn Hub, and Workout Lab (custom programs + exercise/cardio logger).
-- [ ] **Milestone 2 — Fitathlon Multiplayer v1**
-  - Customizable 1v1–8-player rulesets, 5 Fitathlon courses, Open Weight vs. Relative PR scoring, daily Gold Crown overlay on Trainer sprites, Fitathlon Points, Trophy Case, and Daily Rotating Prize Shop.
+- [x] **Milestone 2 — Fitathlon Multiplayer v1**
+  - Milestone 2B Final adds the real-player Waiting Room, one- or three-course formats, exact match countdowns, course-locked validation, DOTS weigh-ins, filtered chat, and Player Inspector. Install the additive Fitathlon SQL in `supabase/schema.sql` for shared lobbies. Local saves migrate to v17 and keep prior workout history, rewards, and Crown progress.
 - [ ] **Milestone 3 — Road to Mr. Olympia Story Mode**
   - Rename types & movesets to fitness themes, wire the 8 Fitness Gyms → Certificates → Wardrobe gear unlocks → Rival → Mr. Olympia campaign, and prepare the 100-creature Dex schema (starting with the 36 active slots).
 - [ ] **Milestone 4 — Creature Versus (1v1 & 2v2)**

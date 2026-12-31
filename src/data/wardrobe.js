@@ -73,7 +73,14 @@ export const GEAR = {
   tiny: { slot: 'partner', label: 'Tiny Crown', badges: 1 },
   ribbon: { slot: 'partner', label: 'Silk Ribbon', cost: 1 },
   cuffs: { slot: 'partner', label: 'Iron Wristbands', chapters: 2 },
-  star: { slot: 'partner', label: 'Star Scarf', stamps: 3 }
+  star: { slot: 'partner', label: 'Star Scarf', stamps: 3 },
+  'plaza-track': { slot: 'outfit', label: 'Midnight Track Suit', fitathlon: true, sprite: 'track', color: 'slate' },
+  'plaza-cap': { slot: 'hat', label: 'Cyan Circuit Cap', fitathlon: true, sprite: 'cap', color: 'sky' },
+  'plaza-jacket': { slot: 'outfit', label: 'Champion Jacket', fitathlon: true, sprite: 'jacket', color: 'sun' },
+  'plaza-scarf': { slot: 'back', label: 'Podium Scarf', fitathlon: true, sprite: 'scarf', color: 'sky' },
+  'plaza-cloak': { slot: 'outfit', label: 'Stadium Cloak', fitathlon: true, sprite: 'cloak', color: 'iris' },
+  'plaza-band': { slot: 'hat', label: 'Victory Headband', fitathlon: true, sprite: 'band', color: 'sun' },
+  'plaza-cape': { slot: 'back', label: 'Gold Medal Cape', fitathlon: true, sprite: 'cape', color: 'sun' }
 };
 
 const legacyEyewear = { bandage: 'blush', round: 'glasses' };

@@ -3,6 +3,7 @@ import { DEFAULT_REGION_ID } from '../data/plans/index.js';
 import { BADGE_TIERS, migrateSave } from './schema.js';
 import { getLevel, isFrontierKey } from './selectors.js';
 import { sanitizeWorkoutRoutines } from '../training/workoutLog.js';
+import { mergeFitathlon, reconcileFitathlonPack, sanitizeFitathlon } from './fitathlon.js';
 
 export function sameSave(left, right) {
   if (left === right) return true;
@@ -143,13 +144,15 @@ export function mergeSaveProgress(older, newer) {
   for (const [key, count] of Object.entries(newer.raidState.strikesByWeek)) {
     strikesByWeek[key] = Math.max(count, strikesByWeek[key] || 0);
   }
+  const weighIn = older.trainer.weighInEditedAt > newer.trainer.weighInEditedAt ? older.trainer : newer.trainer;
   const storyLocation = older.lastStoryLocation && (!newer.lastStoryLocation
     || older.lastStoryLocationAt > newer.lastStoryLocationAt) ? older : newer;
   const merged = {
     ...older, ...newer,
     ...active,
     pet: newer.pet ?? older.pet,
-    trainer: mergeIdentity(older.trainer, newer.trainer),
+    trainer: { ...mergeIdentity(older.trainer, newer.trainer), bodyweightLbs: weighIn.bodyweightLbs,
+      dotsDivision: weighIn.dotsDivision, weighInEditedAt: weighIn.weighInEditedAt },
     rival: mergeIdentity(older.rival, newer.rival),
     purchases: Object.fromEntries(byId(Object.entries(older.purchases || {}), Object.entries(newer.purchases || {}),
       ([id]) => id, (a, b) => a[1] < b[1] ? a : b)),
@@ -215,6 +218,10 @@ export function mergeSaveProgress(older, newer) {
         .filter(strike => !submitted.includes(strike.visitFingerprint))
     }
   };
+  const oldFitathlon = older.fitathlon || sanitizeFitathlon(null, older.workoutLogs);
+  const newFitathlon = newer.fitathlon || sanitizeFitathlon(null, newer.workoutLogs);
+  merged.fitathlon = mergeFitathlon(oldFitathlon, newFitathlon, merged.workoutLogs);
+  merged.inventory = reconcileFitathlonPack(merged.inventory, newFitathlon, merged.fitathlon);
   const changedStarter = older.pet != null && newer.pet != null && older.pet !== newer.pet;
   const olderRoster = older.roster.map(entry => changedStarter && entry.uid === 'starter-0'
     ? { ...entry, uid: `starter-${older.pet}` } : entry);

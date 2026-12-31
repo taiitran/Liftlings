@@ -2068,13 +2068,13 @@ body:has(#world-controls:is([data-control-mode="dpad"],[data-control-mode="joyst
 .wl-history-entry summary { cursor: pointer; min-height: 32px; }
 .wl-history-entry summary span { display: inline-block; margin-left: 8px; font-size: 13px; color: #c6d0e5; }
 .wl-history-entry ul { padding: 6px 0 0 20px; }
-.wl-ex-nums.is-cardio { grid-template-columns: repeat(3, minmax(0, 1fr)) 94px; }
+.wl-ex-nums.is-cardio { grid-template-columns: repeat(4, minmax(0, 1fr)) 94px; }
 .wl-summary-bar [hidden], #wl-status:empty { display: none; }
 #wl-status { color: #ffe082; }
 
 @media (max-width: 460px) {
   .wl-program-grid { grid-template-columns: 1fr; }
-  .wl-ex-nums.is-cardio { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wl-ex-nums.is-cardio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trainer-crown-slot { flex-basis: 8px; }
   .game-hud nav { gap: 4px; }
 }
@@ -2109,3 +2109,22 @@ body:has(#world-controls:is([data-control-mode="dpad"],[data-control-mode="joyst
 #world-interaction.proximity kbd { display: none; }
 @media (prefers-reduced-motion: no-preference) { #world-interaction:not([hidden]) { animation: prompt-appear 140ms ease-out; } }
 @keyframes prompt-appear { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* Empty status elements must not create a floating box. */
+.warn:empty, #toast:empty, #status:empty, #world-interaction:empty,
+#world-interaction:has([data-prompt-label]:empty) { display: none !important; }
+
+/* Overworld prompts and toasts never cover an open overlay. */
+body:has(dialog[open], .col-overlay, .evo-overlay, #battle-overlay, #dialogue-root:not([hidden])) #world-interaction,
+body:has(dialog[open], .col-overlay, .evo-overlay, #battle-overlay, #dialogue-root:not([hidden])) #toast {
+  display: none !important;
+}
+
+[data-weigh-in-error]:not(:empty) {
+  position: static;
+  transform: none;
+  width: auto;
+  max-width: none;
+  margin: 8px 0;
+  pointer-events: auto;
+}
